@@ -88,7 +88,9 @@ export async function POST(request: Request) {
 
   const provider = process.env.AI_PROVIDER || 'openrouter'
   const { generatedText, model, mode } =
-    provider === 'groq'
+    provider === 'deepseek'
+      ? await generateWithDeepSeek({ prompt, platform, topic, audience, tone, language, length })
+      : provider === 'groq'
       ? await generateWithGroq({ prompt, platform, topic, audience, tone, language, length })
       : provider === 'gemini'
       ? await generateWithGemini({ prompt, platform, topic, audience, tone, language, length })
@@ -503,6 +505,85 @@ function generateDemoPost({
     '',
     language === 'ar' ? '#مشاريع_صغيرة #تسويق #MENA' : '#MENA #SmallBusiness #Marketing',
   ].join('\n')
+}
+
+// ──── DeepSeek Provider ────
+
+async function generateWithDeepSeek({
+  prompt,
+  platform,
+  topic,
+  audience,
+  tone,
+  language,
+  length,
+}: {
+  prompt: string
+  platform: string
+  topic: string
+  audience: string
+  tone: string
+  language: string
+  length: string
+}) {
+  const apiKey = process.env.DEEPSEEK_API_KEY
+  const model = process.env.DEEPSEEK_MODEL || 'deepseek-chat'
+
+  if (!apiKey) {
+    return {
+      generatedText: generateDemoPost({ platform, topic, audience, tone, language, length }),
+      model: 'deepseek:demo-fallback',
+      mode: 'demo',
+    }
+  }
+
+  try {
+    const response = await fetch('https://api.deepseek.com/chat/completions', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0.7,
+        max_tokens: 1024,
+        messages: [
+          {
+            role: 'system',
+            content:
+              'You are a MENA-focused social media copywriter for small and medium businesses. Be practical, local, concise, and commercially useful.',
+          },
+          { role: 'user', content: prompt },
+        ],
+      }),
+    })
+
+    if (!response.ok) {
+      const errText = await response.text()
+      throw new Error(`DeepSeek error ${response.status}: ${errText}`)
+    }
+
+    const data = await response.json()
+    const generatedText =
+      typeof data?.choices?.[0]?.message?.content === 'string'
+        ? data.choices[0].message.content.trim()
+        : ''
+
+    if (!generatedText) throw new Error('DeepSeek returned an empty response.')
+
+    console.log('[DeepSeek] OK | model:', model)
+    return { generatedText, model: `deepseek:${model}`, mode: 'ai' }
+  } catch (error) {
+    console.error('[DeepSeek] generation error:', error)
+    if (process.env.AI_ALLOW_DEMO_FALLBACK === 'false') throw error
+
+    return {
+      generatedText: generateDemoPost({ platform, topic, audience, tone, language, length }),
+      model: `deepseek:${model}:demo-fallback`,
+      mode: 'demo',
+    }
+  }
 }
 
 // ──── Groq Provider ────

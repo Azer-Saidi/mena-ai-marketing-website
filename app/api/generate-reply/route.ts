@@ -68,7 +68,9 @@ export async function POST(request: Request) {
 
   const provider = process.env.AI_PROVIDER || 'openrouter'
   const { generatedText, model, mode } =
-    provider === 'groq'
+    provider === 'deepseek'
+      ? await generateWithDeepSeek(prompt)
+      : provider === 'groq'
       ? await generateWithGroq(prompt)
       : provider === 'gemini'
       ? await generateWithGeminiReply(prompt)
@@ -240,6 +242,54 @@ function generateDemoReplies({
 }
 
 // ──── AI Providers ────
+
+async function generateWithDeepSeek(prompt: string) {
+  const apiKey = process.env.DEEPSEEK_API_KEY
+  const model = process.env.DEEPSEEK_MODEL || 'deepseek-chat'
+
+  if (!apiKey) {
+    return { generatedText: '', model: 'deepseek:demo-fallback', mode: 'demo' as const }
+  }
+
+  try {
+    const response = await fetch('https://api.deepseek.com/chat/completions', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0.75,
+        max_tokens: 1024,
+        messages: [
+          {
+            role: 'system',
+            content:
+              'You are a MENA-focused customer service assistant for small businesses. Generate concise, professional, culturally appropriate reply suggestions.',
+          },
+          { role: 'user', content: prompt },
+        ],
+      }),
+    })
+
+    if (!response.ok) throw new Error(await response.text())
+
+    const data = await response.json()
+    const generatedText =
+      typeof data?.choices?.[0]?.message?.content === 'string'
+        ? data.choices[0].message.content.trim()
+        : ''
+
+    if (!generatedText) throw new Error('Empty response from DeepSeek.')
+
+    console.log('[DeepSeek/reply] OK | model:', model)
+    return { generatedText, model: `deepseek:${model}`, mode: 'ai' as const }
+  } catch (error) {
+    console.error('[DeepSeek/reply] error:', error)
+    return { generatedText: '', model: `deepseek:${model}:demo-fallback`, mode: 'demo' as const }
+  }
+}
 
 async function generateWithOpenRouter(prompt: string) {
   const apiKey = process.env.OPENROUTER_API_KEY
