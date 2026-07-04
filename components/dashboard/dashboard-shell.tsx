@@ -12,6 +12,7 @@ import {
   LogOut,
   MessageSquareText,
   Moon,
+  Palette,
   PanelLeftClose,
   PanelLeftOpen,
   Search,
@@ -29,6 +30,7 @@ const navItems = [
   { href: '/dashboard', label: 'Overview', icon: LayoutDashboard, exact: true },
   { href: '/dashboard/post-generator', label: 'Post Generator', icon: Sparkles },
   { href: '/dashboard/reply-bot', label: 'Reply Bot', icon: MessageSquareText },
+  { href: '/dashboard/visuals', label: 'Visual Studio', icon: Palette },
   { href: '/dashboard/inbox', label: 'Inbox', icon: Inbox },
   { href: '/dashboard/profile', label: 'Business Profile', icon: Settings },
 ]

@@ -1,12 +1,13 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
-import { Inter, Cairo, Geist_Mono } from 'next/font/google'
+import { Inter, Cairo, Amiri, Geist_Mono } from 'next/font/google'
 import { Providers } from '@/components/providers'
 import { Toaster } from '@/components/ui/sonner'
 import './globals.css'
 
 const inter = Inter({ variable: '--font-inter', subsets: ['latin'] })
 const cairo = Cairo({ variable: '--font-cairo', subsets: ['latin', 'arabic'] })
+const amiri = Amiri({ variable: '--font-amiri', subsets: ['latin', 'arabic'], weight: ['400', '700'] })
 const geistMono = Geist_Mono({
   variable: '--font-geist-mono',
   subsets: ['latin'],
@@ -36,7 +37,7 @@ export default function RootLayout({
     <html
       lang="en"
       dir="ltr"
-      className={`${inter.variable} ${cairo.variable} ${geistMono.variable} bg-background`}
+      className={`${inter.variable} ${cairo.variable} ${amiri.variable} ${geistMono.variable} bg-background`}
       suppressHydrationWarning
     >
       <body className="font-sans antialiased" suppressHydrationWarning>
