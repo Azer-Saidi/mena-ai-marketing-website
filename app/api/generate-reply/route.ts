@@ -1,0 +1,460 @@
+import { NextResponse } from 'next/server'
+import { createClient } from '@/lib/supabase/server'
+import { isSupabaseConfigured } from '@/lib/supabase/config'
+
+type GenerateReplyRequest = {
+  customerMessage?: string
+  tone?: string
+  language?: string
+  businessContext?: string
+  count?: number
+}
+
+const FREE_REPLY_LIMIT = 20
+
+export async function POST(request: Request) {
+  const body = (await request.json()) as GenerateReplyRequest
+  const customerMessage = body.customerMessage?.trim()
+  const tone = body.tone?.trim() || 'Friendly'
+  const language = body.language?.trim().toLowerCase() === 'english' ? 'en' : 'ar'
+  const businessContext = body.businessContext?.trim() || ''
+  const count = Math.min(Math.max(body.count ?? 3, 1), 4)
+
+  if (!customerMessage) {
+    return NextResponse.json({ error: 'Customer message is required.' }, { status: 400 })
+  }
+
+  if (!isSupabaseConfigured) {
+    return NextResponse.json({
+      replies: generateDemoReplies({ customerMessage, tone, language }).slice(0, count),
+      mode: 'demo',
+      model: 'demo:supabase-not-configured',
+      remaining: null,
+      warning:
+        'Supabase is not configured. Showing demo replies so you can test the workflow.',
+    })
+  }
+
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  if (!user) {
+    return NextResponse.json({ error: 'You must sign in first.' }, { status: 401 })
+  }
+
+  // Check usage limits
+  const plan = await getUserPlan(supabase, user.id)
+  const usageCount = await getMonthlyUsageCount(supabase, user.id)
+
+  if (plan === 'free' && usageCount >= FREE_REPLY_LIMIT) {
+    return NextResponse.json(
+      { error: `Free plan limit reached: ${FREE_REPLY_LIMIT} AI replies this month.` },
+      { status: 429 },
+    )
+  }
+
+  const businessProfile = await getBusinessProfile(supabase, user.id)
+
+  const prompt = buildReplyPrompt({
+    customerMessage,
+    tone,
+    language,
+    businessContext,
+    count,
+    businessProfile,
+  })
+
+  const provider = process.env.AI_PROVIDER || 'openrouter'
+  const { generatedText, model, mode } =
+    provider === 'groq'
+      ? await generateWithGroq(prompt)
+      : provider === 'gemini'
+      ? await generateWithGeminiReply(prompt)
+      : provider === 'openrouter'
+      ? await generateWithOpenRouter(prompt)
+      : provider === 'openai'
+      ? await generateWithOpenAI(prompt)
+      : await generateWithOllama(prompt)
+
+  // Parse replies from the generated text
+  const replies = parseReplies(generatedText, count, { customerMessage, tone, language })
+
+  // Log usage
+  await supabase.from('usage_logs').insert({
+    user_id: user.id,
+    feature: 'generate_reply',
+    model,
+  })
+
+  return NextResponse.json({
+    replies,
+    mode,
+    model,
+    remaining: plan === 'free' ? FREE_REPLY_LIMIT - usageCount - 1 : null,
+  })
+}
+
+// ──── Helpers ────
+
+async function getUserPlan(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
+  const { data } = await supabase.from('profiles').select('plan').eq('id', userId).maybeSingle()
+  return data?.plan === 'pro' || data?.plan === 'agency' ? data.plan : 'free'
+}
+
+async function getMonthlyUsageCount(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+) {
+  const startOfMonth = new Date()
+  startOfMonth.setUTCDate(1)
+  startOfMonth.setUTCHours(0, 0, 0, 0)
+
+  const { count } = await supabase
+    .from('usage_logs')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', userId)
+    .eq('feature', 'generate_reply')
+    .gte('created_at', startOfMonth.toISOString())
+
+  return count ?? 0
+}
+
+async function getBusinessProfile(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+) {
+  const { data } = await supabase
+    .from('business_profiles')
+    .select(
+      'business_name, industry, country, city, target_customers, brand_tone, primary_language, arabic_dialect, business_description',
+    )
+    .eq('user_id', userId)
+    .maybeSingle()
+
+  return data
+}
+
+function buildReplyPrompt({
+  customerMessage,
+  tone,
+  language,
+  businessContext,
+  count,
+  businessProfile,
+}: {
+  customerMessage: string
+  tone: string
+  language: string
+  businessContext: string
+  count: number
+  businessProfile: Record<string, string | null> | null
+}) {
+  return [
+    'Business context:',
+    `Business name: ${businessProfile?.business_name ?? 'Not provided'}`,
+    `Industry: ${businessProfile?.industry ?? 'Not provided'}`,
+    `Location: ${[businessProfile?.city, businessProfile?.country].filter(Boolean).join(', ') || 'Not provided'}`,
+    `Brand tone: ${businessProfile?.brand_tone ?? tone}`,
+    `Preferred dialect: ${businessProfile?.arabic_dialect ?? 'Not provided'}`,
+    businessContext ? `Additional context: ${businessContext}` : '',
+    '',
+    'Customer message:',
+    `"${customerMessage}"`,
+    '',
+    `Generate exactly ${count} distinct reply suggestions.`,
+    `Tone: ${tone}`,
+    `Language: ${language === 'ar' ? 'Arabic' : 'English'}`,
+    '',
+    'Rules:',
+    '- Each reply should be a complete, ready-to-send message.',
+    '- Keep replies concise and practical for a busy business owner.',
+    '- Make replies sound natural and culturally appropriate for MENA businesses.',
+    '- If Arabic, use clear Arabic text and avoid broken RTL.',
+    '- Vary the style: one direct, one warm, one with a question, etc.',
+    '',
+    'Format: Return each reply on its own line, separated by "---" on a line by itself.',
+    'Do NOT number them. Do NOT add labels. Just the reply text separated by ---.',
+  ]
+    .filter(Boolean)
+    .join('\n')
+}
+
+function parseReplies(
+  text: string,
+  expectedCount: number,
+  fallback: { customerMessage: string; tone: string; language: string },
+): string[] {
+  // Try splitting by ---
+  let replies = text
+    .split(/\n-{3,}\n/)
+    .map((r) => r.trim())
+    .filter(Boolean)
+
+  // If that didn't work, try splitting by numbered list
+  if (replies.length < 2) {
+    replies = text
+      .split(/\n?\d+[\.\)]\s+/)
+      .map((r) => r.trim())
+      .filter(Boolean)
+  }
+
+  // If still only one, split by double newline
+  if (replies.length < 2) {
+    replies = text
+      .split(/\n\n+/)
+      .map((r) => r.trim())
+      .filter(Boolean)
+  }
+
+  // Fallback demo replies
+  if (replies.length === 0) {
+    replies = generateDemoReplies(fallback)
+  }
+
+  return replies.slice(0, expectedCount)
+}
+
+function generateDemoReplies({
+  customerMessage,
+  tone,
+  language,
+}: {
+  customerMessage: string
+  tone: string
+  language: string
+}): string[] {
+  if (language === 'ar') {
+    return [
+      `أهلاً وسهلاً! شكراً لتواصلك معنا. بخصوص "${customerMessage.slice(0, 40)}..." — نعم متوفر! تقدر تطلب الحين وسنوصلك في أسرع وقت.`,
+      `مرحبا! يسعدنا خدمتك. خلني أتأكد من التفاصيل وأرد عليك خلال دقائق إن شاء الله.`,
+      `هلا! استلمنا رسالتك. لو تبي تفاصيل أكثر أو عندك سؤال ثاني، لا تتردد تراسلنا.`,
+    ]
+  }
+  return [
+    `Hi there! Thanks for reaching out. Regarding "${customerMessage.slice(0, 40)}..." — yes, that's available! Feel free to place your order anytime.`,
+    `Hello! Happy to help. Let me confirm the details and get back to you within a few minutes.`,
+    `Hey! We received your message. If you need more details or have other questions, don't hesitate to ask.`,
+  ]
+}
+
+// ──── AI Providers ────
+
+async function generateWithOpenRouter(prompt: string) {
+  const apiKey = process.env.OPENROUTER_API_KEY
+  const model = process.env.OPENROUTER_MODEL || 'meta-llama/llama-3.3-70b-instruct:free'
+
+  if (!apiKey) {
+    return { generatedText: '', model: 'openrouter:demo-fallback', mode: 'demo' as const }
+  }
+
+  const makeRequest = () =>
+    fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+        'HTTP-Referer': process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000',
+        'X-Title': 'MENA AI',
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0.75,
+        messages: [
+          {
+            role: 'system',
+            content:
+              'You are a MENA-focused customer service assistant for small businesses. Generate concise, professional, culturally appropriate reply suggestions.',
+          },
+          { role: 'user', content: prompt },
+        ],
+      }),
+    })
+
+  try {
+    let response = await makeRequest()
+
+    if (response.status === 429) {
+      console.warn('[OpenRouter/reply] Rate limited (429), retrying in 3s...')
+      await new Promise((r) => setTimeout(r, 3000))
+      response = await makeRequest()
+    }
+
+    if (!response.ok) throw new Error(await response.text())
+
+    const data = await response.json()
+    const generatedText =
+      typeof data?.choices?.[0]?.message?.content === 'string'
+        ? data.choices[0].message.content.trim()
+        : ''
+
+    if (!generatedText) throw new Error('Empty response from OpenRouter.')
+
+    return { generatedText, model: `openrouter:${model}`, mode: 'ai' as const }
+  } catch (error) {
+    console.error('[OpenRouter/reply] error:', error)
+    return { generatedText: '', model: `openrouter:${model}:demo-fallback`, mode: 'demo' as const }
+  }
+}
+
+async function generateWithOllama(prompt: string) {
+  const baseUrl = process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434'
+  const model = process.env.OLLAMA_MODEL || 'llama3.2'
+
+  try {
+    const response = await fetch(`${baseUrl}/api/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model,
+        stream: false,
+        system:
+          'You are a MENA-focused customer service assistant for small businesses. Generate concise, professional, culturally appropriate reply suggestions.',
+        prompt,
+      }),
+    })
+
+    if (!response.ok) throw new Error(await response.text())
+
+    const data = await response.json()
+    const generatedText = typeof data.response === 'string' ? data.response.trim() : ''
+    if (!generatedText) throw new Error('Empty response from Ollama.')
+
+    return { generatedText, model: `ollama:${model}`, mode: 'ai' as const }
+  } catch {
+    return { generatedText: '', model: `ollama:${model}:demo-fallback`, mode: 'demo' as const }
+  }
+}
+
+async function generateWithOpenAI(prompt: string) {
+  const model = process.env.OPENAI_MODEL || 'gpt-4o-mini'
+  const apiKey = process.env.OPENAI_API_KEY
+
+  if (!apiKey) {
+    return { generatedText: '', model: 'openai:demo-fallback', mode: 'demo' as const }
+  }
+
+  try {
+    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0.75,
+        messages: [
+          {
+            role: 'system',
+            content:
+              'You are a MENA-focused customer service assistant for small businesses. Generate concise, professional, culturally appropriate reply suggestions.',
+          },
+          { role: 'user', content: prompt },
+        ],
+      }),
+    })
+
+    if (!response.ok) throw new Error(await response.text())
+
+    const data = await response.json()
+    const generatedText =
+      typeof data?.choices?.[0]?.message?.content === 'string'
+        ? data.choices[0].message.content.trim()
+        : ''
+
+    if (!generatedText) throw new Error('Empty response from OpenAI.')
+
+    return { generatedText, model: `openai:${model}`, mode: 'ai' as const }
+  } catch {
+    return { generatedText: '', model: `openai:${model}:demo-fallback`, mode: 'demo' as const }
+  }
+}
+
+async function generateWithGroq(prompt: string) {
+  const apiKey = process.env.GROQ_API_KEY
+  const model = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile'
+
+  if (!apiKey) {
+    return { generatedText: '', model: 'groq:demo-fallback', mode: 'demo' as const }
+  }
+
+  try {
+    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model,
+        temperature: 0.75,
+        max_tokens: 1024,
+        messages: [
+          {
+            role: 'system',
+            content:
+              'You are a MENA-focused customer service assistant for small businesses. Generate concise, professional, culturally appropriate reply suggestions.',
+          },
+          { role: 'user', content: prompt },
+        ],
+      }),
+    })
+
+    if (!response.ok) throw new Error(await response.text())
+
+    const data = await response.json()
+    const generatedText =
+      typeof data?.choices?.[0]?.message?.content === 'string'
+        ? data.choices[0].message.content.trim()
+        : ''
+
+    if (!generatedText) throw new Error('Empty response from Groq.')
+
+    console.log('[Groq/reply] OK | model:', model)
+    return { generatedText, model: `groq:${model}`, mode: 'ai' as const }
+  } catch (error) {
+    console.error('[Groq/reply] error:', error)
+    return { generatedText: '', model: `groq:${model}:demo-fallback`, mode: 'demo' as const }
+  }
+}
+
+async function generateWithGeminiReply(prompt: string) {
+  const apiKey = process.env.GEMINI_API_KEY
+  const model = process.env.GEMINI_MODEL || 'gemini-2.0-flash'
+
+  if (!apiKey) {
+    return { generatedText: '', model: 'gemini:demo-fallback', mode: 'demo' as const }
+  }
+
+  try {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          systemInstruction: {
+            parts: [
+              {
+                text: 'You are a MENA-focused customer service assistant for small businesses. Generate concise, professional, culturally appropriate reply suggestions.',
+              },
+            ],
+          },
+          generationConfig: { temperature: 0.75, maxOutputTokens: 1024 },
+        }),
+      },
+    )
+
+    if (!response.ok) throw new Error(await response.text())
+
+    const data = await response.json()
+    const generatedText = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ?? ''
+
+    if (!generatedText) throw new Error('Empty response from Gemini.')
+
+    return { generatedText, model: `gemini:${model}`, mode: 'ai' as const }
+  } catch (error) {
+    console.error('[Gemini/reply] error:', error)
+    return { generatedText: '', model: `gemini:${model}:demo-fallback`, mode: 'demo' as const }
+  }
+}

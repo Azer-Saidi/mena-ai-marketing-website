@@ -1,0 +1,51 @@
+import { Analytics } from '@vercel/analytics/next'
+import type { Metadata, Viewport } from 'next'
+import { Inter, Cairo, Geist_Mono } from 'next/font/google'
+import { Providers } from '@/components/providers'
+import { Toaster } from '@/components/ui/sonner'
+import './globals.css'
+
+const inter = Inter({ variable: '--font-inter', subsets: ['latin'] })
+const cairo = Cairo({ variable: '--font-cairo', subsets: ['latin', 'arabic'] })
+const geistMono = Geist_Mono({
+  variable: '--font-geist-mono',
+  subsets: ['latin'],
+})
+
+export const metadata: Metadata = {
+  title: 'MENA AI — Your AI-powered digital workforce for MENA businesses',
+  description:
+    'Dialect-aware AI content, WhatsApp & Instagram automation, and zero-friction setup for small and medium businesses across the Middle East and North Africa.',
+  generator: 'v0.app',
+}
+
+export const viewport: Viewport = {
+  colorScheme: 'light dark',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#0e7c86' },
+    { media: '(prefers-color-scheme: dark)', color: '#0b2027' },
+  ],
+}
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode
+}>) {
+  return (
+    <html
+      lang="en"
+      dir="ltr"
+      className={`${inter.variable} ${cairo.variable} ${geistMono.variable} bg-background`}
+      suppressHydrationWarning
+    >
+      <body className="font-sans antialiased" suppressHydrationWarning>
+        <Providers>
+          {children}
+          <Toaster />
+        </Providers>
+        {process.env.NODE_ENV === 'production' && <Analytics />}
+      </body>
+    </html>
+  )
+}
