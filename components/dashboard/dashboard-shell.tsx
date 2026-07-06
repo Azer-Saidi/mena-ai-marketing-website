@@ -26,10 +26,13 @@ import { Logo } from '@/components/logo'
 import { cn } from '@/lib/utils'
 import { useApp } from '@/components/providers'
 
+import { CalendarDays } from 'lucide-react'
+
 const navItems = [
   { href: '/dashboard', label: 'Overview', icon: LayoutDashboard, exact: true },
   { href: '/dashboard/post-generator', label: 'Post Generator', icon: Sparkles },
   { href: '/dashboard/reply-bot', label: 'Reply Bot', icon: MessageSquareText },
+  { href: '/dashboard/calendar', label: 'Calendar', icon: CalendarDays },
   { href: '/dashboard/visuals', label: 'Visual Studio', icon: Palette },
   { href: '/dashboard/inbox', label: 'Inbox', icon: Inbox },
   { href: '/dashboard/profile', label: 'Business Profile', icon: Settings },

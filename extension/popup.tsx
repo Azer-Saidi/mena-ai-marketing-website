@@ -2,13 +2,17 @@ import { useState, useEffect } from "react"
 
 const DEFAULT_SERVER = "http://127.0.0.1:3000"
 
+interface MenaAiStorage {
+  menaAiServer?: string
+}
+
 function IndexPopup() {
   const [serverUrl, setServerUrl] = useState(DEFAULT_SERVER)
   const [status, setStatus] = useState<"idle" | "checking" | "ok" | "error">("idle")
   const [saved, setSaved] = useState(false)
 
   useEffect(() => {
-    chrome.storage.sync.get(["menaAiServer"], (result) => {
+    chrome.storage.sync.get(["menaAiServer"], (result: MenaAiStorage) => {
       if (result.menaAiServer) {
         setServerUrl(result.menaAiServer)
       }

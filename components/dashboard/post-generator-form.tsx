@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { Check, Copy, Loader2, RefreshCw, Save, Sparkles, Wand2 } from 'lucide-react'
+import { CalendarDays, Check, Copy, Loader2, RefreshCw, Save, Sparkles, Wand2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const platforms = ['Instagram', 'Facebook', 'WhatsApp Status']
@@ -50,6 +50,11 @@ export function PostGeneratorForm() {
 
       const data = await response.json()
 
+      if (response.status === 429 && data.error?.startsWith('Too many requests')) {
+        setError("You're generating requests too quickly — please wait a few seconds.")
+        return
+      }
+
       if (!response.ok) {
         throw new Error(data.error || 'Unable to generate a post.')
       }
@@ -79,6 +84,30 @@ export function PostGeneratorForm() {
     setStatus('Copied to clipboard.')
     setTimeout(() => setCopied(false), 2000)
   }, [draft])
+
+  const saveToCalendar = React.useCallback(async () => {
+    if (!draft) return
+    setError('')
+    try {
+      const response = await fetch('/api/calendar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: topic || 'Untitled Post',
+          content: draft,
+          platform: platform.toLowerCase().replace(' ', '_'),
+          status: 'draft',
+        }),
+      })
+      const data = await response.json()
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to save to calendar.')
+      }
+      setStatus('Saved to calendar!')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save to calendar.')
+    }
+  }, [draft, platform, topic])
 
   return (
     <section id="post-generator" className="scroll-mt-20">
@@ -292,6 +321,16 @@ export function PostGeneratorForm() {
                 >
                   <Save className="size-3.5" />
                   {postId ? 'Saved' : 'Save'}
+                </button>
+                <button
+                  type="button"
+                  disabled={!draft}
+                  onClick={() => saveToCalendar()}
+                  suppressHydrationWarning
+                  className="inline-flex h-9 items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3.5 text-sm font-medium text-primary transition-all hover:bg-primary/10 hover:text-primary disabled:opacity-40 disabled:pointer-events-none"
+                >
+                  <CalendarDays className="size-3.5" />
+                  Save to Calendar
                 </button>
                 <button
                   type="button"

@@ -68,10 +68,11 @@ export function TestimonialsSection() {
                 </div>
                 <div className="mt-5 flex items-center gap-3 border-t border-border pt-5">
                   <Image
-                    src={item.avatar || '/placeholder.svg'}
-                    alt={item.name}
+                    src={item.avatar || '/placeholder-user.jpg'}
+                    alt={`Portrait of ${item.name}, ${item.role} in ${item.location}`}
                     width={44}
                     height={44}
+                    sizes="44px"
                     className="size-11 rounded-full object-cover"
                   />
                   <div>

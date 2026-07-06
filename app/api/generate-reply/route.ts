@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
+import { enforceIpRateLimit, enforceUserRateLimit } from '@/lib/rate-limit'
 
 type GenerateReplyRequest = {
   customerMessage?: string
@@ -24,6 +25,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Customer message is required.' }, { status: 400 })
   }
 
+  const ipRateLimit = await enforceIpRateLimit(request, 'generateReply')
+  if (ipRateLimit) return ipRateLimit
+
   if (!isSupabaseConfigured) {
     return NextResponse.json({
       replies: generateDemoReplies({ customerMessage, tone, language }).slice(0, count),
@@ -43,6 +47,9 @@ export async function POST(request: Request) {
   if (!user) {
     return NextResponse.json({ error: 'You must sign in first.' }, { status: 401 })
   }
+
+  const userRateLimit = await enforceUserRateLimit(user.id, 'generateReply')
+  if (userRateLimit) return userRateLimit
 
   // Check usage limits
   const plan = await getUserPlan(supabase, user.id)
@@ -79,6 +86,13 @@ export async function POST(request: Request) {
       : provider === 'openai'
       ? await generateWithOpenAI(prompt)
       : await generateWithOllama(prompt)
+
+  if (mode === 'ai' && !isValidAIResponse(generatedText)) {
+    return NextResponse.json(
+      { error: 'AI provider returned a malformed or invalid response. Please try again.' },
+      { status: 502 }
+    )
+  }
 
   // Parse replies from the generated text
   const replies = parseReplies(generatedText, count, { customerMessage, tone, language })
@@ -188,6 +202,8 @@ function parseReplies(
   expectedCount: number,
   fallback: { customerMessage: string; tone: string; language: string },
 ): string[] {
+  if (!text) return generateDemoReplies(fallback).slice(0, expectedCount)
+
   // Try splitting by ---
   let replies = text
     .split(/\n-{3,}\n/)
@@ -210,9 +226,20 @@ function parseReplies(
       .filter(Boolean)
   }
 
-  // Fallback demo replies
-  if (replies.length === 0) {
-    replies = generateDemoReplies(fallback)
+  // Filter out any empty lines or lines consisting of only dashes
+  replies = replies
+    .map((r) => r.replace(/^-\s+/, '').trim())
+    .filter((r) => r.length > 0 && r !== '---')
+
+  // If still fewer than expectedCount, pad with demo replies
+  if (replies.length < expectedCount) {
+    const demos = generateDemoReplies(fallback)
+    for (const demo of demos) {
+      if (replies.length >= expectedCount) break
+      if (!replies.includes(demo)) {
+        replies.push(demo)
+      }
+    }
   }
 
   return replies.slice(0, expectedCount)
@@ -507,4 +534,29 @@ async function generateWithGeminiReply(prompt: string) {
     console.error('[Gemini/reply] error:', error)
     return { generatedText: '', model: `gemini:${model}:demo-fallback`, mode: 'demo' as const }
   }
+}
+
+function isValidAIResponse(text: string | null | undefined): boolean {
+  if (!text || typeof text !== 'string') return false
+  const trimmed = text.trim()
+  if (trimmed.length === 0) return false
+  
+  // Check if it looks like an HTML page
+  if (trimmed.toLowerCase().startsWith('<!doctype') || trimmed.toLowerCase().startsWith('<html')) {
+    return false
+  }
+
+  // Check if it is a JSON error object
+  if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+    try {
+      const parsed = JSON.parse(trimmed)
+      if (parsed && (parsed.error || parsed.message || parsed.errorMessage)) {
+        return false
+      }
+    } catch {
+      // Not valid JSON, which is fine since we expected raw text anyway
+    }
+  }
+
+  return true
 }

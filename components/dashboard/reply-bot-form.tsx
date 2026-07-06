@@ -52,6 +52,11 @@ export function ReplyBotForm() {
 
       const data = await response.json()
 
+      if (response.status === 429 && data.error?.startsWith('Too many requests')) {
+        setError("You're generating requests too quickly — please wait a few seconds.")
+        return
+      }
+
       if (!response.ok) {
         throw new Error(data.error || 'Unable to generate replies.')
       }

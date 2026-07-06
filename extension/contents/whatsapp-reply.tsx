@@ -19,10 +19,14 @@ type GenerateReplyResponse = {
   error?: string
 }
 
+interface MenaAiStorage {
+  menaAiServer?: string
+}
+
 // ──── Helper: get server URL from storage ────
 function getServerUrl(): Promise<string> {
   return new Promise((resolve) => {
-    chrome.storage.sync.get(["menaAiServer"], (result) => {
+    chrome.storage.sync.get(["menaAiServer"], (result: MenaAiStorage) => {
       resolve(result.menaAiServer || DEFAULT_SERVER)
     })
   })

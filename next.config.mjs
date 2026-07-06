@@ -9,10 +9,7 @@ const nextConfig = {
     root: projectRoot,
   },
   typescript: {
-    ignoreBuildErrors: true,
-  },
-  images: {
-    unoptimized: true,
+    ignoreBuildErrors: false,
   },
 }
 

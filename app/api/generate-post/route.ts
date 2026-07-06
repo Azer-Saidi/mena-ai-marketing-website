@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
+import { enforceIpRateLimit, enforceUserRateLimit } from '@/lib/rate-limit'
 
 type GeneratePostRequest = {
   platform?: string
@@ -45,6 +46,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Topic is required.' }, { status: 400 })
   }
 
+  const ipRateLimit = await enforceIpRateLimit(request, 'generatePost')
+  if (ipRateLimit) return ipRateLimit
+
   if (!isSupabaseConfigured) {
     return NextResponse.json({
       text: generateDemoPost({ platform, topic, audience, tone, language, length, dialect }),
@@ -64,6 +68,9 @@ export async function POST(request: Request) {
   if (!user) {
     return NextResponse.json({ error: 'You must sign in first.' }, { status: 401 })
   }
+
+  const userRateLimit = await enforceUserRateLimit(user.id, 'generatePost')
+  if (userRateLimit) return userRateLimit
 
   const plan = await getUserPlan(supabase, user.id)
   const usageCount = await getMonthlyUsageCount(supabase, user.id)
@@ -99,6 +106,13 @@ export async function POST(request: Request) {
       : provider === 'openai'
       ? await generateWithOptionalOpenAI({ prompt, platform, topic, audience, tone, language, length })
       : await generateWithOllama({ prompt, platform, topic, audience, tone, language, length })
+
+  if (mode === 'ai' && !isValidAIResponse(generatedText)) {
+    return NextResponse.json(
+      { error: 'AI provider returned a malformed or invalid response. Please try again.' },
+      { status: 502 }
+    )
+  }
 
   const { data: post, error: postError } = await supabase
     .from('posts')
@@ -738,4 +752,29 @@ async function generateWithGemini({
       mode: 'demo',
     }
   }
+}
+
+function isValidAIResponse(text: string | null | undefined): boolean {
+  if (!text || typeof text !== 'string') return false
+  const trimmed = text.trim()
+  if (trimmed.length === 0) return false
+  
+  // Check if it looks like an HTML page
+  if (trimmed.toLowerCase().startsWith('<!doctype') || trimmed.toLowerCase().startsWith('<html')) {
+    return false
+  }
+
+  // Check if it is a JSON error object
+  if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+    try {
+      const parsed = JSON.parse(trimmed)
+      if (parsed && (parsed.error || parsed.message || parsed.errorMessage)) {
+        return false
+      }
+    } catch {
+      // Not valid JSON, which is fine since we expected raw text anyway
+    }
+  }
+
+  return true
 }
