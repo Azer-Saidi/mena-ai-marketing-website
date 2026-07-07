@@ -57,6 +57,18 @@ create table if not exists public.business_profiles (
   whatsapp_number text,
   instagram_handle text,
   facebook_page text,
+  tiktok_handle text,
+  logo_url text,
+  currency text,
+  price_range text check (price_range is null or price_range in ('budget', 'mid_range', 'premium')),
+  posting_frequency text check (
+    posting_frequency is null
+    or posting_frequency in ('daily', 'few_times_week', 'weekly')
+  ),
+  operating_hours text,
+  avoid_mentioning text,
+  sheet_url text,
+  last_synced_at timestamptz,
   business_description text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
