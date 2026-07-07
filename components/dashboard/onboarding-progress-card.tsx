@@ -100,7 +100,9 @@ export function OnboardingProgressCard({ steps, dismissAction }: OnboardingProgr
           <ProgressLabel className="text-sm font-medium text-foreground">
             {completedCount} of {totalSteps} completed
           </ProgressLabel>
-          <ProgressValue>{progressPercent}%</ProgressValue>
+          <ProgressValue>
+            {(_formattedValue, value) => `${value ?? progressPercent}%`}
+          </ProgressValue>
         </Progress>
 
         <div className="space-y-2">
