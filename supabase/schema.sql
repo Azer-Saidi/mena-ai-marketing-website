@@ -7,6 +7,8 @@ create table if not exists public.profiles (
   business_name text,
   locale text not null default 'en',
   plan text not null default 'free' check (plan in ('free', 'pro', 'agency')),
+  onboarding_dismissed boolean not null default false,
+  extension_connected_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -21,7 +23,10 @@ create table if not exists public.posts (
   language text not null check (language in ('ar', 'en', 'fr')),
   length text not null check (length in ('short', 'medium', 'long')),
   generated_text text not null,
-  status text not null default 'draft' check (status in ('draft', 'saved', 'published')),
+  status text not null default 'draft' check (status in ('draft', 'scheduled', 'published', 'failed')),
+  scheduled_for timestamptz,
+  publish_method text not null default 'manual',
+  platform_post_id text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

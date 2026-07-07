@@ -2,17 +2,16 @@
 
 import * as React from 'react'
 import {
-  CalendarDays,
   ChevronLeft,
   ChevronRight,
-  Clock,
-  Copy,
-  Edit2,
-  MoreHorizontal,
+  CircleAlert,
+  Clock3,
+  Info,
   Plus,
-  Trash2,
   X,
 } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 const Facebook = ({ className }: { className?: string }) => (
@@ -34,8 +33,8 @@ type CalendarItem = {
   title: string
   content: string
   platform: string
-  scheduled_date: string | null
-  status: 'draft' | 'scheduled' | 'published'
+  scheduled_for: string | null
+  status: 'draft' | 'scheduled' | 'published' | 'failed'
   created_at: string
 }
 
@@ -56,15 +55,17 @@ const platformLabels: Record<string, string> = {
 }
 
 const statusColors: Record<string, string> = {
-  draft: 'bg-muted text-muted-foreground',
-  scheduled: 'bg-blue-500/10 text-blue-700 dark:text-blue-400',
-  published: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
+  draft: 'bg-muted text-muted-foreground border-border',
+  scheduled: 'bg-primary/10 text-primary border-primary/20',
+  published: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20',
+  failed: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20',
 }
 
 const statusLabels: Record<string, string> = {
   draft: 'Draft',
   scheduled: 'Scheduled',
   published: 'Published',
+  failed: 'Failed',
 }
 
 function getDaysInMonth(year: number, month: number) {
@@ -86,18 +87,9 @@ export function CalendarView() {
   const [currentMonth, setCurrentMonth] = React.useState(today.getMonth())
   const [items, setItems] = React.useState<CalendarItem[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
-  const [isAddOpen, setIsAddOpen] = React.useState(false)
-  const [isEditOpen, setIsEditOpen] = React.useState(false)
-  const [selectedItem, setSelectedItem] = React.useState<CalendarItem | null>(null)
+  const [selectedDateKey, setSelectedDateKey] = React.useState<string | null>(null)
   const [warning, setWarning] = React.useState('')
-
-  // Form states
-  const [formTitle, setFormTitle] = React.useState('')
-  const [formContent, setFormContent] = React.useState('')
-  const [formPlatform, setFormPlatform] = React.useState('instagram')
-  const [formDate, setFormDate] = React.useState('')
-  const [formStatus, setFormStatus] = React.useState<'draft' | 'scheduled' | 'published'>('draft')
-  const [isSaving, setIsSaving] = React.useState(false)
+  const [isSaving, setIsSaving] = React.useState<string | null>(null)
 
   const fetchItems = React.useCallback(async () => {
     setIsLoading(true)
@@ -105,6 +97,10 @@ export function CalendarView() {
       const monthStr = String(currentMonth + 1).padStart(2, '0')
       const response = await fetch(`/api/calendar?year=${currentYear}&month=${monthStr}`)
       const data = await response.json()
+      if (response.status === 401) {
+        window.location.href = '/login?next=/dashboard/calendar'
+        return
+      }
       if (response.ok) {
         setItems(data.items || [])
         setWarning(data.warning || '')
@@ -138,77 +134,27 @@ export function CalendarView() {
     }
   }
 
-  const handleAddItem = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!formTitle.trim()) return
-    setIsSaving(true)
-
+  const handleReschedule = async (id: string, dateTime: string) => {
+    if (!dateTime) return
+    setIsSaving(id)
     try {
-      const response = await fetch('/api/calendar', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: formTitle,
-          content: formContent,
-          platform: formPlatform,
-          scheduledDate: formDate || null,
-          status: formStatus,
-        }),
-      })
-
-      if (response.ok) {
-        const data = await response.json()
-        setItems((prev) => [...prev, data.item])
-        setIsAddOpen(false)
-        resetForm()
-      }
-    } catch (e) {
-      console.error(e)
-    } finally {
-      setIsSaving(false)
-    }
-  }
-
-  const handleEditItem = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!selectedItem || !formTitle.trim()) return
-    setIsSaving(true)
-
-    try {
-      const response = await fetch(`/api/calendar/${selectedItem.id}`, {
+      const response = await fetch(`/api/calendar/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          title: formTitle,
-          content: formContent,
-          platform: formPlatform,
-          scheduledDate: formDate || null,
-          status: formStatus,
+          scheduledFor: new Date(dateTime).toISOString(),
+          status: 'scheduled',
         }),
       })
 
       if (response.ok) {
         const data = await response.json()
-        setItems((prev) => prev.map((item) => (item.id === selectedItem.id ? data.item : item)))
-        setIsEditOpen(false)
-        resetForm()
+        setItems((prev) => prev.map((item) => (item.id === id ? data.item : item)))
       }
     } catch (e) {
       console.error(e)
     } finally {
-      setIsSaving(false)
-    }
-  }
-
-  const handleDeleteItem = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this calendar item?')) return
-    try {
-      const response = await fetch(`/api/calendar/${id}`, { method: 'DELETE' })
-      if (response.ok) {
-        setItems((prev) => prev.filter((item) => item.id !== id))
-      }
-    } catch (e) {
-      console.error(e)
+      setIsSaving(null)
     }
   }
 
@@ -228,31 +174,6 @@ export function CalendarView() {
     }
   }
 
-  const resetForm = () => {
-    setFormTitle('')
-    setFormContent('')
-    setFormPlatform('instagram')
-    setFormDate('')
-    setFormStatus('draft')
-    setSelectedItem(null)
-  }
-
-  const openEditModal = (item: CalendarItem) => {
-    setSelectedItem(item)
-    setFormTitle(item.title)
-    setFormContent(item.content)
-    setFormPlatform(item.platform)
-    setFormDate(item.scheduled_date || '')
-    setFormStatus(item.status)
-    setIsEditOpen(true)
-  }
-
-  const openAddModal = () => {
-    resetForm()
-    setFormDate(new Date().toISOString().split('T')[0])
-    setIsAddOpen(true)
-  }
-
   // Build calendar grid
   const daysInMonth = getDaysInMonth(currentYear, currentMonth)
   const firstDay = getFirstDayOfMonth(currentYear, currentMonth)
@@ -261,7 +182,7 @@ export function CalendarView() {
   const itemMap = React.useMemo(() => {
     const map: Record<string, CalendarItem[]> = {}
     for (const item of items) {
-      const key = formatDateKey(item.scheduled_date)
+      const key = formatDateKey(item.scheduled_for)
       if (key) {
         if (!map[key]) map[key] = []
         map[key].push(item)
@@ -291,6 +212,8 @@ export function CalendarView() {
   }
 
   const todayKey = new Date().toISOString().split('T')[0]
+  const selectedItems = selectedDateKey ? itemMap[selectedDateKey] || [] : []
+  const now = Date.now()
 
   return (
     <div className="grid gap-6">
@@ -324,13 +247,18 @@ export function CalendarView() {
             <ChevronRight className="size-4" />
           </button>
         </div>
-        <button
-          onClick={openAddModal}
+        <a
+          href="/dashboard/post-generator"
           className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground shadow-sm transition-all hover:bg-primary/90 hover:shadow-md"
         >
           <Plus className="size-4" />
           New Post
-        </button>
+        </a>
+      </div>
+
+      <div className="flex items-center gap-2 rounded-xl border border-primary/15 bg-primary/5 p-3 text-xs text-muted-foreground">
+        <Info className="size-4 text-primary" />
+        Scheduled posts are planning reminders only - they do not auto-publish to social platforms yet.
       </div>
 
       {/* Calendar Grid */}
@@ -389,9 +317,11 @@ export function CalendarView() {
                               ? 'border-emerald-500/20 bg-emerald-500/5 hover:bg-emerald-500/10'
                               : item.status === 'scheduled'
                                 ? 'border-blue-500/20 bg-blue-500/5 hover:bg-blue-500/10'
+                                : item.status === 'failed'
+                                  ? 'border-amber-500/20 bg-amber-500/5 hover:bg-amber-500/10'
                                 : 'border-border/50 bg-muted/30 hover:bg-muted/50',
                           )}
-                          onClick={() => openEditModal(item)}
+                          onClick={() => setSelectedDateKey(cell.dateKey)}
                         >
                           <div className="flex items-center gap-1.5">
                             <span className="text-muted-foreground">
@@ -402,17 +332,34 @@ export function CalendarView() {
                             </span>
                           </div>
                           <div className="flex items-center gap-1 mt-0.5">
-                            <span
-                              className={cn(
-                                'inline-flex rounded px-1 py-0.5 text-[9px] font-semibold uppercase',
-                                statusColors[item.status],
-                              )}
-                            >
-                              {statusLabels[item.status]}
-                            </span>
+                            {item.status === 'scheduled' &&
+                            item.scheduled_for &&
+                            new Date(item.scheduled_for).getTime() < now ? (
+                              <span className="inline-flex rounded px-1 py-0.5 text-[9px] font-semibold uppercase bg-amber-500/10 text-amber-700 dark:text-amber-400">
+                                Past due
+                              </span>
+                            ) : (
+                              <span
+                                className={cn(
+                                  'inline-flex rounded px-1 py-0.5 text-[9px] font-semibold uppercase',
+                                  statusColors[item.status],
+                                )}
+                              >
+                                {statusLabels[item.status]}
+                              </span>
+                            )}
                           </div>
                         </div>
                       ))}
+                      {cell.dateKey && (
+                        <a
+                          href={`/dashboard/post-generator?scheduledFor=${encodeURIComponent(`${cell.dateKey}T10:00`)}`}
+                          className="mt-1 inline-flex h-6 items-center justify-center rounded-md border border-dashed border-primary/30 bg-primary/5 text-[10px] font-medium text-primary transition hover:bg-primary/10"
+                        >
+                          <Plus className="size-3" />
+                          Schedule Post
+                        </a>
+                      )}
                     </div>
                   </>
                 )}
@@ -422,261 +369,104 @@ export function CalendarView() {
         </div>
       </div>
 
-      {/* Upcoming Items List */}
-      <div className="rounded-2xl border border-border/50 bg-card shadow-sm p-5">
-        <h3 className="font-heading text-lg font-semibold text-foreground mb-4">Upcoming Posts</h3>
-        {items.filter((i) => i.status !== 'published').length === 0 ? (
-          <div className="text-center py-8 text-muted-foreground text-sm">
-            No upcoming posts. Click "New Post" to add one.
-          </div>
-        ) : (
-          <div className="grid gap-3">
-            {items
-              .filter((i) => i.status !== 'published')
-              .sort((a, b) => {
-                const dateA = a.scheduled_date ? new Date(a.scheduled_date).getTime() : Infinity
-                const dateB = b.scheduled_date ? new Date(b.scheduled_date).getTime() : Infinity
-                return dateA - dateB
-              })
-              .map((item) => (
-                <div
-                  key={item.id}
-                  className="flex items-center gap-4 rounded-xl border border-border/50 bg-muted/20 p-4 hover:bg-muted/30 transition-colors"
-                >
-                  <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary shrink-0">
-                    {platformIcons[item.platform] || platformIcons.whatsapp_status}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium text-foreground text-sm truncate">{item.title}</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      {item.scheduled_date
-                        ? new Date(item.scheduled_date).toLocaleDateString('en-US', {
-                            month: 'short',
-                            day: 'numeric',
-                            year: 'numeric',
-                          })
-                        : 'No date'}
-                      {' · '}
-                      <span className={cn('font-medium', statusColors[item.status])}>
-                        {statusLabels[item.status]}
-                      </span>
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      onClick={() => handleStatusChange(item.id, 'published')}
-                      className="flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-emerald-500/10 hover:text-emerald-600 transition-colors"
-                      title="Mark as published"
-                    >
-                      <Clock className="size-4" />
-                    </button>
-                    <button
-                      onClick={() => openEditModal(item)}
-                      className="flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-                      title="Edit"
-                    >
-                      <Edit2 className="size-4" />
-                    </button>
-                    <button
-                      onClick={() => handleDeleteItem(item.id)}
-                      className="flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
-                      title="Delete"
-                    >
-                      <Trash2 className="size-4" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-          </div>
-        )}
-      </div>
-
-      {/* Add Modal */}
-      {isAddOpen && (
-        <CalendarModal
-          title="New Calendar Post"
-          onSubmit={handleAddItem}
-          onClose={() => { setIsAddOpen(false); resetForm() }}
-          formTitle={formTitle}
-          setFormTitle={setFormTitle}
-          formContent={formContent}
-          setFormContent={setFormContent}
-          formPlatform={formPlatform}
-          setFormPlatform={setFormPlatform}
-          formDate={formDate}
-          setFormDate={setFormDate}
-          formStatus={formStatus}
-          setFormStatus={setFormStatus}
-          isSaving={isSaving}
-        />
-      )}
-
-      {/* Edit Modal */}
-      {isEditOpen && selectedItem && (
-        <CalendarModal
-          title="Edit Calendar Post"
-          onSubmit={handleEditItem}
-          onClose={() => { setIsEditOpen(false); resetForm() }}
-          formTitle={formTitle}
-          setFormTitle={setFormTitle}
-          formContent={formContent}
-          setFormContent={setFormContent}
-          formPlatform={formPlatform}
-          setFormPlatform={setFormPlatform}
-          formDate={formDate}
-          setFormDate={setFormDate}
-          formStatus={formStatus}
-          setFormStatus={setFormStatus}
-          isSaving={isSaving}
-          onDelete={() => handleDeleteItem(selectedItem.id)}
-        />
-      )}
-    </div>
-  )
-}
-
-function CalendarModal({
-  title,
-  onSubmit,
-  onClose,
-  formTitle,
-  setFormTitle,
-  formContent,
-  setFormContent,
-  formPlatform,
-  setFormPlatform,
-  formDate,
-  setFormDate,
-  formStatus,
-  setFormStatus,
-  isSaving,
-  onDelete,
-}: {
-  title: string
-  onSubmit: (e: React.FormEvent) => void
-  onClose: () => void
-  formTitle: string
-  setFormTitle: (v: string) => void
-  formContent: string
-  setFormContent: (v: string) => void
-  formPlatform: string
-  setFormPlatform: (v: string) => void
-  formDate: string
-  setFormDate: (v: string) => void
-  formStatus: string
-  setFormStatus: (v: 'draft' | 'scheduled' | 'published') => void
-  isSaving: boolean
-  onDelete?: () => void
-}) {
-  const platforms = [
-    { value: 'instagram', label: 'Instagram' },
-    { value: 'facebook', label: 'Facebook' },
-    { value: 'whatsapp_status', label: 'WhatsApp Status' },
-  ]
-
-  const statuses = [
-    { value: 'draft', label: 'Draft' },
-    { value: 'scheduled', label: 'Scheduled' },
-    { value: 'published', label: 'Published' },
-  ]
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="w-full max-w-lg rounded-2xl border border-border/50 bg-card p-6 shadow-lg relative animate-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
-        <button
-          onClick={onClose}
-          className="absolute right-4 top-4 text-muted-foreground hover:text-foreground"
-        >
-          <X className="size-5" />
-        </button>
-        <h3 className="font-heading font-bold text-lg text-foreground mb-4">{title}</h3>
-        <form onSubmit={onSubmit} className="space-y-4">
-          <div className="grid gap-2">
-            <label className="text-sm font-medium text-foreground">Title <span className="text-destructive">*</span></label>
-            <input
-              type="text"
-              required
-              value={formTitle}
-              onChange={(e) => setFormTitle(e.target.value)}
-              placeholder="e.g., Ramadan Sale Announcement"
-              className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none transition-all focus:border-primary focus:ring-3 focus:ring-primary/10"
-            />
-          </div>
-
-          <div className="grid gap-2">
-            <label className="text-sm font-medium text-foreground">Content</label>
-            <textarea
-              value={formContent}
-              onChange={(e) => setFormContent(e.target.value)}
-              placeholder="Paste your AI-generated post content here..."
-              className="min-h-24 w-full resize-none rounded-xl border border-border bg-background p-3 text-sm outline-none transition-all focus:border-primary focus:ring-3 focus:ring-primary/10"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div className="grid gap-2">
-              <label className="text-sm font-medium text-foreground">Platform</label>
-              <select
-                value={formPlatform}
-                onChange={(e) => setFormPlatform(e.target.value)}
-                className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none transition-all focus:border-primary focus:ring-3 focus:ring-primary/10"
-              >
-                {platforms.map((p) => (
-                  <option key={p.value} value={p.value}>{p.label}</option>
-                ))}
-              </select>
+      {selectedDateKey && (
+        <div className="fixed inset-0 z-50 bg-background/70 p-4 backdrop-blur-sm">
+          <div className="mx-auto max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card p-5 shadow-lg">
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <h3 className="font-heading text-lg font-semibold">Scheduled for {selectedDateKey}</h3>
+                <p className="text-xs text-muted-foreground">Click any post to reschedule or update status.</p>
+              </div>
+              <Button variant="ghost" size="icon-sm" onClick={() => setSelectedDateKey(null)}>
+                <X className="size-4" />
+              </Button>
             </div>
-            <div className="grid gap-2">
-              <label className="text-sm font-medium text-foreground">Status</label>
-              <select
-                value={formStatus}
-                onChange={(e) => setFormStatus(e.target.value as 'draft' | 'scheduled' | 'published')}
-                className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none transition-all focus:border-primary focus:ring-3 focus:ring-primary/10"
+            <div className="mb-4 flex flex-wrap gap-2">
+              <a
+                href={`/dashboard/post-generator?scheduledFor=${encodeURIComponent(`${selectedDateKey}T10:00`)}`}
+                className="inline-flex h-8 items-center gap-1 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground"
               >
-                {statuses.map((s) => (
-                  <option key={s.value} value={s.value}>{s.label}</option>
-                ))}
-              </select>
+                <Plus className="size-3.5" />
+                Schedule New Post
+              </a>
             </div>
-          </div>
-
-          <div className="grid gap-2">
-            <label className="text-sm font-medium text-foreground">Scheduled Date</label>
-            <input
-              type="date"
-              value={formDate}
-              onChange={(e) => setFormDate(e.target.value)}
-              className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none transition-all focus:border-primary focus:ring-3 focus:ring-primary/10"
-            />
-          </div>
-
-          <div className="flex gap-2 justify-end pt-3">
-            {onDelete && (
-              <button
-                type="button"
-                onClick={onDelete}
-                className="h-10 rounded-xl px-4 text-sm font-medium border border-destructive/30 text-destructive hover:bg-destructive/10 transition-all mr-auto"
-              >
-                Delete
-              </button>
+            {selectedItems.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+                No scheduled posts on this day yet.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {selectedItems.map((item) => {
+                  const isPastDue =
+                    item.status === 'scheduled' &&
+                    item.scheduled_for &&
+                    new Date(item.scheduled_for).getTime() < now
+                  return (
+                    <div key={item.id} className="rounded-xl border border-border/60 bg-background p-3">
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="text-primary">
+                            {platformIcons[item.platform] || platformIcons.whatsapp_status}
+                          </span>
+                          <p className="truncate text-sm font-medium">{item.title}</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {isPastDue && (
+                            <Badge variant="outline" className="border-amber-500/30 text-amber-700 dark:text-amber-400">
+                              <CircleAlert className="size-3" />
+                              Past due
+                            </Badge>
+                          )}
+                          <Badge variant="outline" className={statusColors[item.status]}>
+                            {statusLabels[item.status]}
+                          </Badge>
+                        </div>
+                      </div>
+                      <p className="line-clamp-2 text-xs text-muted-foreground">{item.content}</p>
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        <div className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs text-muted-foreground">
+                          <Clock3 className="size-3.5" />
+                          {item.scheduled_for ? new Date(item.scheduled_for).toLocaleString() : 'No time'}
+                        </div>
+                        <input
+                          type="datetime-local"
+                          defaultValue={
+                            item.scheduled_for
+                              ? new Date(item.scheduled_for).toISOString().slice(0, 16)
+                              : `${selectedDateKey}T10:00`
+                          }
+                          className="h-8 rounded-md border border-border bg-background px-2 text-xs"
+                          onChange={(e) => {
+                            const value = e.target.value
+                            if (value) {
+                              handleReschedule(item.id, value)
+                            }
+                          }}
+                        />
+                        <Button
+                          size="xs"
+                          variant="outline"
+                          onClick={() => handleStatusChange(item.id, 'published')}
+                        >
+                          Mark published
+                        </Button>
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          onClick={() => handleStatusChange(item.id, 'failed')}
+                        >
+                          Mark failed
+                        </Button>
+                        {isSaving === item.id && <span className="text-xs text-primary">Saving...</span>}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
             )}
-            <button
-              type="button"
-              onClick={onClose}
-              className="h-10 rounded-xl px-4 text-sm font-medium border border-border hover:bg-muted text-muted-foreground transition-all"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isSaving || !formTitle.trim()}
-              className="h-10 rounded-xl bg-primary text-primary-foreground px-5 text-sm font-medium shadow-sm transition-all hover:bg-primary/95 disabled:opacity-50"
-            >
-              {isSaving ? 'Saving...' : 'Save'}
-            </button>
           </div>
-        </form>
-      </div>
+        </div>
+      )}
     </div>
   )
 }

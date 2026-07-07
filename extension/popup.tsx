@@ -8,7 +8,7 @@ interface MenaAiStorage {
 
 function IndexPopup() {
   const [serverUrl, setServerUrl] = useState(DEFAULT_SERVER)
-  const [status, setStatus] = useState<"idle" | "checking" | "ok" | "error">("idle")
+  const [status, setStatus] = useState<"idle" | "checking" | "ok" | "auth" | "error">("idle")
   const [saved, setSaved] = useState(false)
 
   useEffect(() => {
@@ -31,9 +31,15 @@ function IndexPopup() {
     setStatus("checking")
     try {
       const url = serverUrl.trim().replace(/\/+$/, "")
-      const res = await fetch(`${url}/api/conversations`, { method: "GET" })
-      if (res.ok || res.status === 401) {
+      const res = await fetch(`${url}/api/extension/connect`, {
+        method: "POST",
+        credentials: "include",
+      })
+
+      if (res.ok) {
         setStatus("ok")
+      } else if (res.status === 401) {
+        setStatus("auth")
       } else {
         setStatus("error")
       }
@@ -78,7 +84,12 @@ function IndexPopup() {
       {/* Status indicator */}
       {status === "ok" && (
         <div style={{ ...styles.statusBar, background: "#dcfce7", color: "#166534" }}>
-          ✓ Connected to MENA AI server
+          ✓ Extension connected and authenticated
+        </div>
+      )}
+      {status === "auth" && (
+        <div style={{ ...styles.statusBar, background: "#fffbeb", color: "#92400e" }}>
+          ⚠️ Open MENA AI and sign in first, then test connection again
         </div>
       )}
       {status === "error" && (

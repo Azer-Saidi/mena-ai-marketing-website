@@ -27,6 +27,7 @@ async function generateReply(message: GenerateReplyMessage) {
   const response = await fetch(`${server}/api/generate-reply`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
+    credentials: "include",
     body: JSON.stringify({
       customerMessage: message.customerMessage,
       tone: message.tone,
@@ -52,10 +53,21 @@ async function generateReply(message: GenerateReplyMessage) {
     }
   }
 
+  await markExtensionConnected(server).catch(() => {
+    // Non-blocking telemetry ping; reply generation should still succeed.
+  })
+
   return {
     ok: true,
     replies: Array.isArray(data.replies) ? data.replies : [],
   }
+}
+
+async function markExtensionConnected(server: string) {
+  await fetch(`${server}/api/extension/connect`, {
+    method: "POST",
+    credentials: "include",
+  })
 }
 
 function generateDemoReplies(customerMessage: string, language: string) {

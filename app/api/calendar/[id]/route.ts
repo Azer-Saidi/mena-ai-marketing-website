@@ -2,6 +2,14 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
 
+type CalendarPatchBody = {
+  title?: string
+  content?: string
+  platform?: 'instagram' | 'facebook' | 'whatsapp_status'
+  scheduledFor?: string | null
+  status?: 'draft' | 'scheduled' | 'published' | 'failed'
+}
+
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -12,11 +20,11 @@ export async function PATCH(
     return NextResponse.json({
       item: {
         id,
-        title: body.title || 'Updated',
+        title: body.title || 'Updated post',
         content: body.content || '',
         platform: body.platform || 'instagram',
-        scheduled_date: body.scheduledDate || new Date().toISOString().split('T')[0],
-        status: body.status || 'draft',
+        scheduled_for: body.scheduledFor || new Date().toISOString(),
+        status: body.status || 'scheduled',
         updated_at: new Date().toISOString(),
       },
       warning: 'Supabase is not configured. Updated in demo session only.',
@@ -36,34 +44,53 @@ export async function PATCH(
   const { id } = await params
 
   try {
-    const body = await request.json()
-    const updatePayload: Record<string, any> = {}
-    if (body.title !== undefined) updatePayload.title = body.title.trim()
-    if (body.content !== undefined) updatePayload.content = body.content.trim()
+    const body = (await request.json()) as CalendarPatchBody
+    const updatePayload: Record<string, string | null> = {}
+    if (body.title !== undefined) updatePayload.topic = body.title.trim()
+    if (body.content !== undefined) updatePayload.generated_text = body.content.trim()
     if (body.platform !== undefined) updatePayload.platform = body.platform
-    if (body.scheduledDate !== undefined) updatePayload.scheduled_date = body.scheduledDate
+    if (body.scheduledFor !== undefined) updatePayload.scheduled_for = body.scheduledFor
     if (body.status !== undefined) updatePayload.status = body.status
     updatePayload.updated_at = new Date().toISOString()
 
     const { data: item, error } = await supabase
-      .from('content_calendar_items')
+      .from('posts')
       .update(updatePayload)
       .eq('id', id)
       .eq('user_id', user.id)
-      .select('*')
+      .select('id, topic, generated_text, platform, scheduled_for, status, created_at, updated_at')
       .single()
 
     if (error) {
-      if (error.code === 'PGRST205' || id.startsWith('mock-')) {
+      if (id.startsWith('mock-')) {
         return NextResponse.json({
-          item: { id, ...updatePayload, updated_at: new Date().toISOString() },
+          item: {
+            id,
+            title: body.title || 'Updated post',
+            content: body.content || '',
+            platform: body.platform || 'instagram',
+            scheduled_for: body.scheduledFor || null,
+            status: body.status || 'draft',
+            updated_at: new Date().toISOString(),
+          },
           isDemo: true,
         })
       }
       throw error
     }
 
-    return NextResponse.json({ item })
+    return NextResponse.json({
+      item: {
+        id: item.id,
+        title: item.topic || 'Untitled post',
+        content: item.generated_text || '',
+        platform: item.platform,
+        scheduled_for: item.scheduled_for,
+        status: item.status,
+        created_at: item.created_at,
+        updated_at: item.updated_at,
+      },
+    })
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : 'Failed to update calendar item.' },
@@ -94,7 +121,7 @@ export async function DELETE(
 
   try {
     const { error } = await supabase
-      .from('content_calendar_items')
+      .from('posts')
       .delete()
       .eq('id', id)
       .eq('user_id', user.id)

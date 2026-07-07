@@ -125,7 +125,7 @@ export async function POST(request: Request) {
       language,
       length,
       generated_text: generatedText,
-      status: 'saved',
+      status: 'draft',
     })
     .select('id')
     .single()

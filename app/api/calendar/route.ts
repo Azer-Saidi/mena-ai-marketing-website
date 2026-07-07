@@ -8,7 +8,7 @@ const mockCalendarItems = [
     title: 'Ramadan dessert box promo',
     content: 'Special Ramadan dessert boxes now available! Order before 6 PM for same-day delivery.',
     platform: 'instagram',
-    scheduled_date: new Date(Date.now() + 86400000).toISOString().split('T')[0], // tomorrow
+    scheduled_for: new Date(Date.now() + 86400000).toISOString(), // tomorrow
     status: 'scheduled',
     created_at: new Date().toISOString(),
   },
@@ -17,8 +17,8 @@ const mockCalendarItems = [
     title: 'Weekend sale announcement',
     content: 'Big weekend sale! 20% off all items. Valid Friday and Saturday only.',
     platform: 'whatsapp_status',
-    scheduled_date: new Date(Date.now() + 172800000).toISOString().split('T')[0], // day after tomorrow
-    status: 'draft',
+    scheduled_for: new Date(Date.now() + 172800000).toISOString(), // day after tomorrow
+    status: 'scheduled',
     created_at: new Date().toISOString(),
   },
   {
@@ -26,8 +26,8 @@ const mockCalendarItems = [
     title: 'New product launch',
     content: 'Introducing our new summer collection! Check it out now.',
     platform: 'facebook',
-    scheduled_date: new Date(Date.now() - 86400000).toISOString().split('T')[0], // yesterday
-    status: 'published',
+    scheduled_for: new Date(Date.now() - 86400000).toISOString(), // yesterday
+    status: 'failed',
     created_at: new Date().toISOString(),
   },
 ]
@@ -53,19 +53,46 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
   const year = searchParams.get('year')
   const month = searchParams.get('month')
+  const mode = searchParams.get('mode')
 
   try {
+    if (mode === 'drafts') {
+      const { data: drafts, error } = await supabase
+        .from('posts')
+        .select('id, topic, generated_text, platform, status, created_at')
+        .eq('user_id', user.id)
+        .eq('status', 'draft')
+        .order('created_at', { ascending: false })
+        .limit(30)
+
+      if (error) throw error
+      return NextResponse.json({
+        drafts:
+          drafts?.map((draft) => ({
+            id: draft.id,
+            title: draft.topic || 'Untitled post',
+            content: draft.generated_text || '',
+            platform: draft.platform,
+            status: draft.status,
+            created_at: draft.created_at,
+          })) ?? [],
+      })
+    }
+
     let query = supabase
-      .from('content_calendar_items')
-      .select('*')
+      .from('posts')
+      .select('id, topic, generated_text, platform, scheduled_for, status, created_at')
       .eq('user_id', user.id)
-      .order('scheduled_date', { ascending: true })
+      .not('scheduled_for', 'is', null)
+      .order('scheduled_for', { ascending: true })
 
     if (year && month) {
       const startDate = `${year}-${month.padStart(2, '0')}-01`
-      const endMonth = String(Number(month) + 1).padStart(2, '0')
-      const endDate = `${year}-${endMonth}-01`
-      query = query.gte('scheduled_date', startDate).lt('scheduled_date', endDate)
+      const monthNum = Number(month)
+      const endMonth = monthNum === 12 ? '01' : String(monthNum + 1).padStart(2, '0')
+      const endYear = monthNum === 12 ? String(Number(year) + 1) : year
+      const endDate = `${endYear}-${endMonth}-01`
+      query = query.gte('scheduled_for', `${startDate}T00:00:00.000Z`).lt('scheduled_for', `${endDate}T00:00:00.000Z`)
     }
 
     const { data: items, error } = await query
@@ -81,7 +108,18 @@ export async function GET(request: Request) {
       throw error
     }
 
-    return NextResponse.json({ items: items || [] })
+    return NextResponse.json({
+      items:
+        items?.map((item) => ({
+          id: item.id,
+          title: item.topic || 'Untitled post',
+          content: item.generated_text || '',
+          platform: item.platform,
+          scheduled_for: item.scheduled_for,
+          status: item.status,
+          created_at: item.created_at,
+        })) ?? [],
+    })
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : 'Failed to fetch calendar items.' },
@@ -97,11 +135,11 @@ export async function POST(request: Request) {
       item: {
         id: `mock-cal-${Math.random().toString(36).substr(2, 9)}`,
         user_id: 'demo-user',
-        title: body.title || 'Untitled',
+        title: body.title || 'Untitled post',
         content: body.content || '',
         platform: body.platform || 'instagram',
-        scheduled_date: body.scheduledDate || new Date().toISOString().split('T')[0],
-        status: body.status || 'draft',
+        scheduled_for: body.scheduledFor || new Date().toISOString(),
+        status: body.status || 'scheduled',
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       },
@@ -121,47 +159,40 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json()
-    const { title, content, platform, scheduledDate, status } = body
+    const { postId, scheduledFor } = body
 
-    if (!title) {
-      return NextResponse.json({ error: 'Title is required.' }, { status: 400 })
+    if (!postId || !scheduledFor) {
+      return NextResponse.json({ error: 'postId and scheduledFor are required.' }, { status: 400 })
     }
 
     const { data: item, error } = await supabase
-      .from('content_calendar_items')
-      .insert({
-        user_id: user.id,
-        title: title.trim(),
-        content: content?.trim() || '',
-        platform: platform || 'instagram',
-        scheduled_date: scheduledDate || null,
-        status: status || 'draft',
+      .from('posts')
+      .update({
+        scheduled_for: scheduledFor,
+        status: 'scheduled',
+        updated_at: new Date().toISOString(),
       })
-      .select('*')
+      .eq('id', postId)
+      .eq('user_id', user.id)
+      .select('id, topic, generated_text, platform, scheduled_for, status, created_at, updated_at')
       .single()
 
     if (error) {
-      if (error.code === 'PGRST205') {
-        return NextResponse.json({
-          item: {
-            id: `mock-cal-${Math.random().toString(36).substr(2, 9)}`,
-            user_id: user.id,
-            title: title.trim(),
-            content: content?.trim() || '',
-            platform: platform || 'instagram',
-            scheduled_date: scheduledDate || new Date().toISOString().split('T')[0],
-            status: status || 'draft',
-            created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
-          },
-          warning: 'Database tables missing. Saved in demo session only.',
-          isDemo: true,
-        })
-      }
       throw error
     }
 
-    return NextResponse.json({ item })
+    return NextResponse.json({
+      item: {
+        id: item.id,
+        title: item.topic || 'Untitled post',
+        content: item.generated_text || '',
+        platform: item.platform,
+        scheduled_for: item.scheduled_for,
+        status: item.status,
+        created_at: item.created_at,
+        updated_at: item.updated_at,
+      },
+    })
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : 'Failed to save calendar item.' },

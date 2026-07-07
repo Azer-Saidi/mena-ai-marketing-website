@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { useSearchParams } from 'next/navigation'
 import { CalendarDays, Check, Copy, Loader2, RefreshCw, Save, Sparkles, Wand2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -11,6 +12,7 @@ const languages = ['Arabic', 'English']
 const dialects = ['Egyptian', 'Khaleeji', 'Maghrebi', 'Levantine']
 
 export function PostGeneratorForm() {
+  const searchParams = useSearchParams()
   const [platform, setPlatform] = React.useState(platforms[0])
   const [tone, setTone] = React.useState(tones[1])
   const [length, setLength] = React.useState(lengths[1])
@@ -24,6 +26,14 @@ export function PostGeneratorForm() {
   const [isGenerating, setIsGenerating] = React.useState(false)
   const [error, setError] = React.useState('')
   const [copied, setCopied] = React.useState(false)
+  const [scheduledFor, setScheduledFor] = React.useState('')
+
+  React.useEffect(() => {
+    const prefill = searchParams.get('scheduledFor')
+    if (prefill && !scheduledFor) {
+      setScheduledFor(prefill)
+    }
+  }, [scheduledFor, searchParams])
 
   const generatePost = React.useCallback(async () => {
     setError('')
@@ -85,36 +95,44 @@ export function PostGeneratorForm() {
     setTimeout(() => setCopied(false), 2000)
   }, [draft])
 
-  const saveToCalendar = React.useCallback(async () => {
-    if (!draft) return
+  const updatePostSchedule = React.useCallback(async (nextStatus: 'draft' | 'scheduled') => {
+    if (!postId) {
+      setError('Generate a post first before saving or scheduling.')
+      return
+    }
     setError('')
     try {
-      const response = await fetch('/api/calendar', {
-        method: 'POST',
+      const response = await fetch(`/api/calendar/${postId}`, {
+        method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          title: topic || 'Untitled Post',
-          content: draft,
-          platform: platform.toLowerCase().replace(' ', '_'),
-          status: 'draft',
+          status: nextStatus,
+          scheduledFor:
+            nextStatus === 'scheduled'
+              ? new Date(scheduledFor).toISOString()
+              : null,
         }),
       })
       const data = await response.json()
       if (!response.ok) {
-        throw new Error(data.error || 'Failed to save to calendar.')
+        throw new Error(data.error || 'Failed to update post.')
       }
-      setStatus('Saved to calendar!')
+      setStatus(
+        nextStatus === 'scheduled'
+          ? 'Scheduled successfully. This is queued as a reminder, not auto-publishing.'
+          : 'Saved as draft.',
+      )
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save to calendar.')
+      setError(err instanceof Error ? err.message : 'Failed to update post.')
     }
-  }, [draft, platform, topic])
+  }, [postId, scheduledFor])
 
   return (
     <section id="post-generator" className="scroll-mt-20">
       {/* Section header */}
       <div className="mb-6">
         <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary/20 to-primary/5">
+          <div className="flex size-10 items-center justify-center rounded-xl bg-linear-to-br from-primary/20 to-primary/5">
             <Wand2 className="size-5 text-primary" />
           </div>
           <div>
@@ -236,7 +254,7 @@ export function PostGeneratorForm() {
                 suppressHydrationWarning
                 className={cn(
                   'inline-flex h-11 w-fit items-center gap-2 rounded-xl px-6 text-sm font-medium shadow-md transition-all',
-                  'bg-gradient-to-r from-primary to-primary/90 text-primary-foreground shadow-primary/20',
+                  'bg-linear-to-r from-primary to-primary/90 text-primary-foreground shadow-primary/20',
                   'hover:shadow-lg hover:shadow-primary/30 hover:-translate-y-0.5 active:translate-y-0',
                   'disabled:opacity-50 disabled:pointer-events-none disabled:shadow-none',
                 )}
@@ -315,22 +333,23 @@ export function PostGeneratorForm() {
                 </button>
                 <button
                   type="button"
-                  disabled={!draft}
+                  disabled={!draft || !postId}
+                  onClick={() => updatePostSchedule('draft')}
                   suppressHydrationWarning
                   className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3.5 text-sm font-medium text-muted-foreground transition-all hover:bg-muted hover:text-foreground disabled:opacity-40 disabled:pointer-events-none"
                 >
                   <Save className="size-3.5" />
-                  {postId ? 'Saved' : 'Save'}
+                  {postId ? 'Save draft' : 'Save'}
                 </button>
                 <button
                   type="button"
-                  disabled={!draft}
-                  onClick={() => saveToCalendar()}
+                  disabled={!draft || !postId || !scheduledFor}
+                  onClick={() => updatePostSchedule('scheduled')}
                   suppressHydrationWarning
                   className="inline-flex h-9 items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3.5 text-sm font-medium text-primary transition-all hover:bg-primary/10 hover:text-primary disabled:opacity-40 disabled:pointer-events-none"
                 >
                   <CalendarDays className="size-3.5" />
-                  Save to Calendar
+                  Schedule for later
                 </button>
                 <button
                   type="button"
@@ -342,6 +361,21 @@ export function PostGeneratorForm() {
                   <RefreshCw className={cn('size-3.5', isGenerating && 'animate-spin')} />
                   Regenerate
                 </button>
+              </div>
+              <div className="grid gap-2 rounded-xl border border-border/60 bg-muted/20 p-3">
+                <label htmlFor="scheduled-for" className="text-xs font-medium text-foreground">
+                  Schedule date and time
+                </label>
+                <input
+                  id="scheduled-for"
+                  type="datetime-local"
+                  value={scheduledFor}
+                  onChange={(e) => setScheduledFor(e.target.value)}
+                  className="h-9 rounded-lg border border-border bg-background px-3 text-sm outline-none transition-all focus:border-primary focus:ring-3 focus:ring-primary/10"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Scheduling is a planning reminder only. Posts are not auto-published yet.
+                </p>
               </div>
             </div>
           </div>

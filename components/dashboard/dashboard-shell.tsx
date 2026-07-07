@@ -22,6 +22,7 @@ import {
   User,
 } from 'lucide-react'
 import { signOut } from '@/app/auth/actions'
+import { useDashboardUserEmail } from '@/components/dashboard/dashboard-user-provider'
 import { Logo } from '@/components/logo'
 import { cn } from '@/lib/utils'
 import { useApp } from '@/components/providers'
@@ -50,6 +51,8 @@ export function DashboardShell({
   const [sidebarOpen, setSidebarOpen] = React.useState(true)
   const pathname = usePathname()
   const { theme, toggleTheme } = useApp()
+  const contextEmail = useDashboardUserEmail()
+  const resolvedEmail = userEmail ?? contextEmail
 
   const getInitials = (email: string | null | undefined) => {
     if (!email) return 'U'
@@ -138,17 +141,17 @@ export function DashboardShell({
             )}
           >
             <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary/20 to-accent/20 text-sm font-semibold text-primary ring-2 ring-primary/10">
-              {getInitials(userEmail)}
+              {getInitials(resolvedEmail)}
             </div>
             {sidebarOpen && (
               <div className="min-w-0 flex-1 animate-in fade-in slide-in-from-left-2 duration-200">
                 <p className="truncate text-sm font-medium text-foreground">
-                  {userEmail ?? 'Guest'}
+                  {resolvedEmail ?? 'Guest'}
                 </p>
                 <p className="text-xs text-muted-foreground">Free Plan</p>
               </div>
             )}
-            {sidebarOpen && userEmail && (
+            {sidebarOpen && resolvedEmail && (
               <form action={signOut}>
                 <button
                   type="submit"
@@ -189,7 +192,7 @@ export function DashboardShell({
             >
               {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
             </button>
-            {!userEmail && (
+            {!resolvedEmail && (
               <Link
                 href="/login"
                 className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm shadow-primary/20 transition-all hover:bg-primary/90 hover:shadow-md hover:shadow-primary/30"

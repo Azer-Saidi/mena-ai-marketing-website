@@ -1,9 +1,18 @@
 import { DashboardShell } from '@/components/dashboard/dashboard-shell'
 import { CalendarView } from '@/components/dashboard/calendar-view'
+import { getDashboardUser } from '@/lib/dashboard/auth'
+import { isSupabaseConfigured } from '@/lib/supabase/config'
+import { redirect } from 'next/navigation'
 
-export default function CalendarPage() {
+export default async function CalendarPage() {
+  const user = await getDashboardUser()
+
+  if (isSupabaseConfigured && !user) {
+    redirect('/login?next=/dashboard/calendar')
+  }
+
   return (
-    <DashboardShell activePath="/dashboard/calendar">
+    <DashboardShell userEmail={user?.email} activePath="/dashboard/calendar">
       <div className="mb-6">
         <div className="flex items-center gap-3">
           <div className="flex size-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary/20 to-primary/5">

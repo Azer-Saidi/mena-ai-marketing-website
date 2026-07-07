@@ -1,5 +1,6 @@
 import {
   ArrowRight,
+  CalendarClock,
   FileText,
   Inbox,
   MessageSquareText,
@@ -8,6 +9,8 @@ import {
   TrendingUp,
   Zap,
 } from 'lucide-react'
+import { dismissOnboardingChecklist } from '@/app/dashboard/actions'
+import { OnboardingProgressCard, type OnboardingStep } from '@/components/dashboard/onboarding-progress-card'
 import { DashboardShell } from '@/components/dashboard/dashboard-shell'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
 import { createClient } from '@/lib/supabase/server'
@@ -60,14 +63,46 @@ const quickActions = [
 export default async function DashboardPage() {
   const supabase = isSupabaseConfigured ? await createClient() : null
   const user = supabase ? (await supabase.auth.getUser()).data.user : null
-  const metrics = supabase && user ? await getDashboardMetrics(supabase, user.id) : null
+  const [metrics, onboarding, upcoming] =
+    supabase && user
+      ? await Promise.all([
+          getDashboardMetrics(supabase, user.id),
+          getOnboardingState(supabase, user.id),
+          getUpcomingScheduledPosts(supabase, user.id),
+        ])
+      : [null, getDemoOnboardingState(), getDemoUpcomingScheduledPosts()]
 
   const greeting = getGreeting()
+  const onboardingSteps: OnboardingStep[] = [
+    {
+      id: 'connect_whatsapp',
+      label: 'Connect WhatsApp extension',
+      description: 'Use the browser extension and generate a first AI reply to verify connection.',
+      href: '/dashboard/reply-bot',
+      completed: onboarding.connectWhatsApp,
+    },
+    {
+      id: 'business_profile',
+      label: 'Complete Business Profile',
+      description: 'Add your business context so generated content sounds like your brand.',
+      href: '/dashboard/profile',
+      completed: onboarding.businessProfileComplete,
+    },
+    {
+      id: 'first_post',
+      label: 'Generate your first post',
+      description: 'Create your first AI post to activate the dashboard workflow.',
+      href: '/dashboard/post-generator',
+      completed: onboarding.firstPostGenerated,
+    },
+  ]
+
   const stats = [
     {
       label: 'Posts Generated',
       value: String(metrics?.postsGenerated ?? 0),
       change: 'this month',
+      emptyHint: 'No posts yet - generate your first one above.',
       icon: FileText,
       gradient: 'from-primary/20 to-primary/5',
       iconColor: 'text-primary',
@@ -76,6 +111,7 @@ export default async function DashboardPage() {
       label: 'AI Replies',
       value: String(metrics?.repliesGenerated ?? 0),
       change: 'this month',
+      emptyHint: 'No replies yet - connect WhatsApp to start.',
       icon: MessageSquareText,
       gradient: 'from-blue-500/20 to-blue-500/5',
       iconColor: 'text-blue-600 dark:text-blue-400',
@@ -84,6 +120,7 @@ export default async function DashboardPage() {
       label: 'Conversations',
       value: String(metrics?.conversations ?? 0),
       change: 'total saved',
+      emptyHint: 'No conversations yet - first reply will appear here.',
       icon: Inbox,
       gradient: 'from-violet-500/20 to-violet-500/5',
       iconColor: 'text-violet-600 dark:text-violet-400',
@@ -107,7 +144,7 @@ export default async function DashboardPage() {
   return (
     <DashboardShell userEmail={user?.email} activePath="/dashboard">
       {/* Welcome section */}
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary/10 via-primary/5 to-transparent border border-primary/10 p-6 sm:p-8">
+      <section className="relative overflow-hidden rounded-2xl bg-linear-to-br from-primary/10 via-primary/5 to-transparent border border-primary/10 p-6 sm:p-8">
         <div className="absolute -right-20 -top-20 size-64 rounded-full bg-primary/5 blur-3xl" />
         <div className="absolute -bottom-10 -left-10 size-40 rounded-full bg-accent/10 blur-2xl" />
         <div className="relative">
@@ -140,6 +177,15 @@ export default async function DashboardPage() {
         </div>
       </section>
 
+      {!onboarding.dismissed && (
+        <section>
+          <OnboardingProgressCard
+            steps={onboardingSteps}
+            dismissAction={dismissOnboardingChecklist}
+          />
+        </section>
+      )}
+
       {!isSupabaseConfigured && (
         <section className="flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm">
           <Zap className="mt-0.5 size-4 shrink-0 text-amber-600" />
@@ -160,16 +206,20 @@ export default async function DashboardPage() {
             key={stat.label}
             className="group relative overflow-hidden rounded-2xl border border-border/50 bg-card p-5 shadow-sm transition-all duration-300 hover:shadow-md hover:border-border hover:-translate-y-0.5"
           >
-            <div className={`absolute inset-0 bg-gradient-to-br ${stat.gradient} opacity-0 transition-opacity duration-300 group-hover:opacity-100`} />
+            <div className={`absolute inset-0 bg-linear-to-br ${stat.gradient} opacity-0 transition-opacity duration-300 group-hover:opacity-100`} />
             <div className="relative">
               <div className="flex items-center justify-between">
                 <p className="text-sm font-medium text-muted-foreground">{stat.label}</p>
-                <div className={`flex size-9 items-center justify-center rounded-xl bg-gradient-to-br ${stat.gradient} ${stat.iconColor}`}>
+                <div className={`flex size-9 items-center justify-center rounded-xl bg-linear-to-br ${stat.gradient} ${stat.iconColor}`}>
                   <stat.icon className="size-4" />
                 </div>
               </div>
               <p className="mt-2 text-3xl font-bold tracking-tight text-foreground">{stat.value}</p>
-              <p className="mt-1 text-xs text-muted-foreground">{stat.change}</p>
+              {stat.value === '0' && stat.emptyHint ? (
+                <p className="mt-1 text-xs text-muted-foreground">{stat.emptyHint}</p>
+              ) : (
+                <p className="mt-1 text-xs text-muted-foreground">{stat.change}</p>
+              )}
             </div>
           </div>
         ))}
@@ -206,6 +256,38 @@ export default async function DashboardPage() {
             </a>
           ))}
         </div>
+      </section>
+
+      <section className="rounded-2xl border border-border/50 bg-card p-5 shadow-sm">
+        <div className="mb-4 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <CalendarClock className="size-4 text-primary" />
+            <h2 className="font-heading text-lg font-semibold text-foreground">Upcoming this week</h2>
+          </div>
+          <a href="/dashboard/calendar" className="text-xs font-medium text-primary hover:underline">
+            Open calendar
+          </a>
+        </div>
+        {upcoming.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            No scheduled posts this week yet. Schedule one from the Post Generator.
+          </p>
+        ) : (
+          <div className="grid gap-2">
+            {upcoming.map((item) => (
+              <a
+                key={item.id}
+                href="/dashboard/calendar"
+                className="flex items-center justify-between rounded-xl border border-border/60 bg-muted/20 px-3 py-2 text-sm transition-all hover:-translate-y-0.5 hover:bg-muted/40"
+              >
+                <span className="truncate font-medium text-foreground">{item.title}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {new Date(item.scheduledFor).toLocaleDateString()}
+                </span>
+              </a>
+            ))}
+          </div>
+        )}
       </section>
 
     </DashboardShell>
@@ -249,6 +331,102 @@ async function getDashboardMetrics(
         ? profile.data.plan
         : 'free',
   }
+}
+
+type OnboardingState = {
+  connectWhatsApp: boolean
+  businessProfileComplete: boolean
+  firstPostGenerated: boolean
+  dismissed: boolean
+}
+
+async function getOnboardingState(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+): Promise<OnboardingState> {
+  const [firstPost, businessProfile, profile] = await Promise.all([
+    supabase
+      .from('posts')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', userId),
+    supabase
+      .from('business_profiles')
+      .select(
+        'business_name, industry, country, city, target_customers, brand_tone, primary_language, arabic_dialect, whatsapp_number, instagram_handle, facebook_page, business_description',
+      )
+      .eq('user_id', userId)
+      .maybeSingle(),
+    supabase
+      .from('profiles')
+      .select('onboarding_dismissed, extension_connected_at')
+      .eq('id', userId)
+      .maybeSingle(),
+  ])
+
+  const profileValues = businessProfile.data
+    ? Object.values(businessProfile.data).filter(
+        (value) => typeof value === 'string' && value.trim().length > 0,
+      )
+    : []
+
+  return {
+    connectWhatsApp: Boolean(profile.data?.extension_connected_at),
+    businessProfileComplete: profileValues.length > 0,
+    firstPostGenerated: (firstPost.count ?? 0) > 0,
+    dismissed: profile.data?.onboarding_dismissed ?? false,
+  }
+}
+
+function getDemoOnboardingState(): OnboardingState {
+  return {
+    connectWhatsApp: true,
+    businessProfileComplete: false,
+    firstPostGenerated: false,
+    dismissed: false,
+  }
+}
+
+type UpcomingPost = {
+  id: string
+  title: string
+  scheduledFor: string
+}
+
+async function getUpcomingScheduledPosts(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+): Promise<UpcomingPost[]> {
+  const start = new Date()
+  const end = new Date()
+  end.setDate(end.getDate() + 7)
+
+  const { data } = await supabase
+    .from('posts')
+    .select('id, topic, scheduled_for')
+    .eq('user_id', userId)
+    .eq('status', 'scheduled')
+    .not('scheduled_for', 'is', null)
+    .gte('scheduled_for', start.toISOString())
+    .lte('scheduled_for', end.toISOString())
+    .order('scheduled_for', { ascending: true })
+    .limit(5)
+
+  return (
+    data?.map((row) => ({
+      id: row.id,
+      title: row.topic || 'Untitled post',
+      scheduledFor: row.scheduled_for as string,
+    })) ?? []
+  )
+}
+
+function getDemoUpcomingScheduledPosts(): UpcomingPost[] {
+  const day1 = new Date(Date.now() + 2 * 86400000).toISOString()
+  const day2 = new Date(Date.now() + 4 * 86400000).toISOString()
+  return [
+    { id: 'demo-upcoming-1', title: 'Summer offer announcement', scheduledFor: day1 },
+    { id: 'demo-upcoming-2', title: 'Customer testimonial spotlight', scheduledFor: day2 },
+  ]
 }
 
 function getGreeting() {
