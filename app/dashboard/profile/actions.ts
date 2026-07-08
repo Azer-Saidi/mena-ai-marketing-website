@@ -8,8 +8,15 @@ import type {
   PriceRange,
   PrimaryLanguage,
 } from '@/lib/business-profile/types'
+import { isBusinessProfileComplete } from '@/lib/business-profile/completion'
 import { createClient } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
+import {
+  formatWhatsAppE164,
+  normalizeWhatsAppNumber,
+  parseWhatsAppNumber,
+  validateWhatsAppNumber,
+} from '@/lib/phone/whatsapp-number'
 
 const LOGO_BUCKET = 'business-logos'
 const MAX_LOGO_BYTES = 5 * 1024 * 1024
@@ -55,6 +62,39 @@ async function uploadLogo(
   return { url: data.publicUrl, error: null }
 }
 
+function resolveWhatsAppNumber(formData: FormData): { number: string; error: string | null } {
+  const profileCountry = value(formData, 'country')
+  const fromParts = normalizeWhatsAppNumber(
+    value(formData, 'whatsapp_country_code'),
+    value(formData, 'whatsapp_local_number'),
+  )
+
+  if (fromParts.error) {
+    return { number: '', error: fromParts.error }
+  }
+
+  if (fromParts.e164) {
+    return { number: fromParts.e164, error: null }
+  }
+
+  const existing = value(formData, 'whatsapp_number')
+  if (!existing) {
+    return { number: '', error: null }
+  }
+
+  const validation = validateWhatsAppNumber(existing, profileCountry)
+  if (!validation.valid) {
+    return { number: '', error: validation.message ?? 'Invalid WhatsApp number.' }
+  }
+
+  const parsed = parseWhatsAppNumber(existing, profileCountry)
+  if (parsed.dialCode && parsed.localNumber) {
+    return { number: formatWhatsAppE164(parsed.dialCode, parsed.localNumber), error: null }
+  }
+
+  return { number: existing, error: null }
+}
+
 export async function saveBusinessProfile(
   _prevState: BusinessProfileFormState,
   formData: FormData,
@@ -87,6 +127,11 @@ export async function saveBusinessProfile(
   const primaryLanguage =
     optionalEnum<PrimaryLanguage>(value(formData, 'primary_language'), ['ar', 'en', 'fr']) ?? 'ar'
 
+  const whatsappResult = resolveWhatsAppNumber(formData)
+  if (whatsappResult.error) {
+    return { status: 'error', message: whatsappResult.error }
+  }
+
   const payload = {
     user_id: user.id,
     business_name: value(formData, 'business_name'),
@@ -97,7 +142,7 @@ export async function saveBusinessProfile(
     brand_tone: value(formData, 'brand_tone'),
     primary_language: primaryLanguage,
     arabic_dialect: value(formData, 'arabic_dialect'),
-    whatsapp_number: value(formData, 'whatsapp_number'),
+    whatsapp_number: whatsappResult.number,
     instagram_handle: value(formData, 'instagram_handle'),
     facebook_page: value(formData, 'facebook_page'),
     tiktok_handle: value(formData, 'tiktok_handle'),
@@ -130,9 +175,28 @@ export async function saveBusinessProfile(
 
   revalidatePath('/dashboard')
   revalidatePath('/dashboard/profile')
+  revalidatePath('/dashboard/post-generator')
+  revalidatePath('/dashboard/reply-bot')
+  revalidatePath('/dashboard/visuals')
+
+  const intent = value(formData, 'wizard_intent')
+
+  if (intent === 'complete') {
+    if (!isBusinessProfileComplete(payload)) {
+      return {
+        status: 'error',
+        message: 'Complete all required profile fields before finishing setup.',
+      }
+    }
+
+    return {
+      status: 'complete',
+      message: 'Your business profile is ready. AI features are now unlocked.',
+    }
+  }
 
   return {
     status: 'success',
-    message: 'Business profile saved. Future AI drafts will use this context.',
+    message: 'Progress saved.',
   }
 }

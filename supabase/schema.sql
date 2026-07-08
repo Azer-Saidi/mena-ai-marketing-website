@@ -9,6 +9,7 @@ create table if not exists public.profiles (
   plan text not null default 'free' check (plan in ('free', 'pro', 'agency')),
   onboarding_dismissed boolean not null default false,
   extension_connected_at timestamptz,
+  products_sync_token text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -84,6 +85,33 @@ create table if not exists public.usage_logs (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.products (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  name text not null,
+  price numeric,
+  currency text,
+  stock_count integer,
+  category text,
+  sku text,
+  is_active boolean not null default true,
+  last_synced_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create unique index if not exists profiles_products_sync_token_key
+  on public.profiles (products_sync_token)
+  where products_sync_token is not null;
+
+create unique index if not exists products_user_id_sku_key
+  on public.products (user_id, sku)
+  where sku is not null and btrim(sku) <> '';
+
+create unique index if not exists products_user_id_name_no_sku_key
+  on public.products (user_id, lower(btrim(name)))
+  where sku is null or btrim(sku) = '';
+
 alter table public.profiles enable row level security;
 alter table public.posts enable row level security;
 alter table public.conversations enable row level security;
@@ -157,6 +185,25 @@ create policy "usage_logs_select_own"
 create policy "usage_logs_insert_own"
   on public.usage_logs for insert
   with check (auth.uid() = user_id);
+
+alter table public.products enable row level security;
+
+create policy "products_select_own"
+  on public.products for select
+  using (auth.uid() = user_id);
+
+create policy "products_insert_own"
+  on public.products for insert
+  with check (auth.uid() = user_id);
+
+create policy "products_update_own"
+  on public.products for update
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+create policy "products_delete_own"
+  on public.products for delete
+  using (auth.uid() = user_id);
 
 create or replace function public.handle_new_user()
 returns trigger

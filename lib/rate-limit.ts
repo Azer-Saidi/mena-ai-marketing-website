@@ -94,10 +94,26 @@ export async function enforceIpRateLimit(
   return null
 }
 
+/** Token-layer limit for n8n product sync webhooks (hashed token identifier). */
+export async function enforceSyncTokenRateLimit(
+  tokenHash: string,
+): Promise<NextResponse | null> {
+  const config = RATE_LIMITS.productsSync
+  const result = await checkRateLimit(
+    `token:productsSync:${tokenHash}`,
+    config.token.limit,
+    config.token.window,
+  )
+  if (!result.allowed) {
+    return rateLimitResponse(result.retryAfter)
+  }
+  return null
+}
+
 /** User-layer limit — run after auth, before quota/AI work. */
 export async function enforceUserRateLimit(
   userId: string,
-  route: RateLimitRoute,
+  route: Exclude<RateLimitRoute, 'productsSync'>,
 ): Promise<NextResponse | null> {
   const config = RATE_LIMITS[route]
   const result = await checkRateLimit(

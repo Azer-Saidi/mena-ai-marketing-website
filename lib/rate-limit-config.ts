@@ -13,6 +13,12 @@ export const RATE_LIMITS = {
     user: { limit: 5, window: '1 m' as const },
     ip: { limit: 30, window: '1 m' as const },
   },
+  productsSync: {
+    /** Per sync token — prevents abuse if a token leaks */
+    token: { limit: 12, window: '1 m' as const },
+    /** IP — catches brute-force token guessing */
+    ip: { limit: 60, window: '1 m' as const },
+  },
 } as const
 
 export type RateLimitRoute = keyof typeof RATE_LIMITS

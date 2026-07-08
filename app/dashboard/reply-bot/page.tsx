@@ -1,6 +1,7 @@
 import { MessageSquareText } from 'lucide-react'
 import { DashboardShell } from '@/components/dashboard/dashboard-shell'
 import { ReplyBotForm } from '@/components/dashboard/reply-bot-form'
+import { requireCompleteBusinessProfile } from '@/lib/business-profile/server'
 import { createClient } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
 import { redirect } from 'next/navigation'
@@ -14,6 +15,8 @@ export default async function ReplyBotPage() {
   if (isSupabaseConfigured && !user) {
     redirect('/login?next=/dashboard/reply-bot')
   }
+
+  await requireCompleteBusinessProfile('/dashboard/reply-bot')
 
   return (
     <DashboardShell userEmail={user?.email} activePath="/dashboard/reply-bot">

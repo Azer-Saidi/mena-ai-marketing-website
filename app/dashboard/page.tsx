@@ -12,6 +12,8 @@ import {
 import { dismissOnboardingChecklist } from '@/app/dashboard/actions'
 import { OnboardingProgressCard, type OnboardingStep } from '@/components/dashboard/onboarding-progress-card'
 import { DashboardShell } from '@/components/dashboard/dashboard-shell'
+import { isBusinessProfileComplete } from '@/lib/business-profile/completion'
+import { BUSINESS_PROFILE_SELECT, type BusinessProfile } from '@/lib/business-profile/types'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
 import { createClient } from '@/lib/supabase/server'
 
@@ -351,9 +353,7 @@ async function getOnboardingState(
       .eq('user_id', userId),
     supabase
       .from('business_profiles')
-      .select(
-        'business_name, industry, country, city, target_customers, brand_tone, primary_language, arabic_dialect, whatsapp_number, instagram_handle, facebook_page, business_description',
-      )
+      .select(BUSINESS_PROFILE_SELECT)
       .eq('user_id', userId)
       .maybeSingle(),
     supabase
@@ -363,15 +363,11 @@ async function getOnboardingState(
       .maybeSingle(),
   ])
 
-  const profileValues = businessProfile.data
-    ? Object.values(businessProfile.data).filter(
-        (value) => typeof value === 'string' && value.trim().length > 0,
-      )
-    : []
-
   return {
     connectWhatsApp: Boolean(profile.data?.extension_connected_at),
-    businessProfileComplete: profileValues.length > 0,
+    businessProfileComplete: isBusinessProfileComplete(
+      businessProfile.data as BusinessProfile | null,
+    ),
     firstPostGenerated: (firstPost.count ?? 0) > 0,
     dismissed: profile.data?.onboarding_dismissed ?? false,
   }

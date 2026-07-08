@@ -27,7 +27,7 @@ export type BusinessProfile = {
 }
 
 export type BusinessProfileFormState = {
-  status: 'idle' | 'success' | 'error'
+  status: 'idle' | 'success' | 'complete' | 'error'
   message: string | null
 }
 
