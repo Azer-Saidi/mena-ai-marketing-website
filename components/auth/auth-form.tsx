@@ -20,6 +20,8 @@ type AuthMode = 'login' | 'register'
 const messageMap: Record<string, string> = {
   'supabase-not-configured':
     'Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to enable auth.',
+  'check-email': 'Check your email and click the confirmation link to activate your account.',
+  'missing-confirmation-code': 'The confirmation link is missing its verification code.',
 }
 
 export function AuthForm({

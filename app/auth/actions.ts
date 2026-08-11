@@ -1,5 +1,6 @@
 'use server'
 
+import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
@@ -43,11 +44,15 @@ export async function signUp(formData: FormData) {
   const fullName = getString(formData, 'full_name')
   const businessName = getString(formData, 'business_name')
   const supabase = await createClient()
+  const origin = (await headers()).get('origin') ?? process.env.NEXT_PUBLIC_SITE_URL ?? ''
 
   const { error } = await supabase.auth.signUp({
     email,
     password,
     options: {
+      emailRedirectTo: origin
+        ? `${origin}/auth/callback?next=${encodeURIComponent('/dashboard')}`
+        : undefined,
       data: {
         full_name: fullName,
         business_name: businessName,
@@ -59,7 +64,7 @@ export async function signUp(formData: FormData) {
     redirect(`/register?message=${encodeURIComponent(error.message)}`)
   }
 
-  redirect('/dashboard')
+  redirect('/login?message=check-email')
 }
 
 export async function signOut() {
