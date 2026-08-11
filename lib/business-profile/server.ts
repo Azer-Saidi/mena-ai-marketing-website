@@ -12,6 +12,8 @@ export async function getBusinessProfileForUser(userId: string): Promise<Busines
     .from('business_profiles')
     .select(BUSINESS_PROFILE_SELECT)
     .eq('user_id', userId)
+    .order('updated_at', { ascending: false })
+    .limit(1)
     .maybeSingle()
 
   return (data as BusinessProfile | null) ?? null

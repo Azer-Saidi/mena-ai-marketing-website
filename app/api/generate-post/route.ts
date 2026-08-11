@@ -190,6 +190,8 @@ async function getBusinessProfile(
       'business_name, industry, country, city, target_customers, brand_tone, primary_language, arabic_dialect, business_description',
     )
     .eq('user_id', userId)
+    .order('updated_at', { ascending: false })
+    .limit(1)
     .maybeSingle()
 
   return data

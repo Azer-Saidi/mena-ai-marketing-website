@@ -165,12 +165,26 @@ export async function saveBusinessProfile(
     updated_at: new Date().toISOString(),
   }
 
-  const { error } = await supabase.from('business_profiles').upsert(payload, {
-    onConflict: 'user_id',
-  })
+  const { data: existingProfile, error: lookupError } = await supabase
+    .from('business_profiles')
+    .select('id')
+    .eq('user_id', user.id)
+    .order('updated_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
 
-  if (error) {
-    return { status: 'error', message: error.message }
+  if (lookupError) {
+    return { status: 'error', message: `Could not load your saved profile: ${lookupError.message}` }
+  }
+
+  const saveQuery = existingProfile?.id
+    ? supabase.from('business_profiles').update(payload).eq('id', existingProfile.id)
+    : supabase.from('business_profiles').insert(payload)
+
+  const { error: saveError } = await saveQuery
+
+  if (saveError) {
+    return { status: 'error', message: `Could not save your business profile: ${saveError.message}` }
   }
 
   revalidatePath('/dashboard')
