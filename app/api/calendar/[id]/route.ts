@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { ApiErrorCode, ApiWarningCode, apiError, apiWarningFields } from '@/lib/api-errors'
 import { createClient } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
 
@@ -27,7 +28,7 @@ export async function PATCH(
         status: body.status || 'scheduled',
         updated_at: new Date().toISOString(),
       },
-      warning: 'Supabase is not configured. Updated in demo session only.',
+      ...apiWarningFields(ApiWarningCode.DEMO_CALENDAR_UPDATE),
       isDemo: true,
     })
   }
@@ -38,7 +39,7 @@ export async function PATCH(
   } = await supabase.auth.getUser()
 
   if (!user) {
-    return NextResponse.json({ error: 'You must sign in first.' }, { status: 401 })
+    return apiError(ApiErrorCode.AUTH_REQUIRED, 401)
   }
 
   const { id } = await params
@@ -92,10 +93,7 @@ export async function PATCH(
       },
     })
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Failed to update calendar item.' },
-      { status: 500 },
-    )
+    return apiError(ApiErrorCode.UPDATE_CALENDAR_FAILED, 500)
   }
 }
 
@@ -114,7 +112,7 @@ export async function DELETE(
   } = await supabase.auth.getUser()
 
   if (!user) {
-    return NextResponse.json({ error: 'You must sign in first.' }, { status: 401 })
+    return apiError(ApiErrorCode.AUTH_REQUIRED, 401)
   }
 
   const { id } = await params
@@ -135,9 +133,6 @@ export async function DELETE(
 
     return NextResponse.json({ success: true })
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Failed to delete calendar item.' },
-      { status: 500 },
-    )
+    return apiError(ApiErrorCode.DELETE_CALENDAR_FAILED, 500)
   }
 }

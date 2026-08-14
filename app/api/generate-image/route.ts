@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { ApiErrorCode, ApiWarningCode, apiError, apiWarningFields } from '@/lib/api-errors'
 import { createClient } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
 
@@ -41,7 +42,7 @@ export async function POST(request: Request) {
   const size = body.size?.toLowerCase() || 'square'
 
   if (!prompt) {
-    return NextResponse.json({ error: 'Prompt is required.' }, { status: 400 })
+    return apiError(ApiErrorCode.PROMPT_REQUIRED, 400)
   }
 
   // Check auth if Supabase is configured
@@ -52,7 +53,7 @@ export async function POST(request: Request) {
     } = await supabase.auth.getUser()
 
     if (!user) {
-      return NextResponse.json({ error: 'You must sign in first.' }, { status: 401 })
+      return apiError(ApiErrorCode.AUTH_REQUIRED, 401)
     }
 
     // Log usage
@@ -72,8 +73,11 @@ export async function POST(request: Request) {
       url: demoUrl,
       mode: 'demo',
       model: 'demo:no-api-key',
-      warning:
+      ...apiWarningFields(
+        ApiWarningCode.SILICONFLOW_NOT_CONFIGURED,
+        undefined,
         'SiliconFlow API key not configured. Showing a placeholder image. Add SILICONFLOW_API_KEY to your environment variables.',
+      ),
     })
   }
 
@@ -125,10 +129,13 @@ export async function POST(request: Request) {
       url: demoUrl,
       mode: 'demo',
       model: `siliconflow:${model}:demo-fallback`,
-      warning:
+      ...apiWarningFields(
+        ApiWarningCode.DEMO_IMAGE,
+        undefined,
         error instanceof Error
           ? error.message
           : 'Image generation failed. Showing a placeholder.',
+      ),
     })
   }
 }

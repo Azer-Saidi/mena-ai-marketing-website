@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { ApiErrorCode, apiError } from '@/lib/api-errors'
 import { createClient } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
 
@@ -7,10 +8,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   if (!isSupabaseConfigured) {
-    return NextResponse.json(
-      { error: 'Supabase is not configured yet.' },
-      { status: 503 },
-    )
+    return apiError(ApiErrorCode.SUPABASE_NOT_CONFIGURED, 503, undefined, 'Supabase is not configured yet.')
   }
 
   const supabase = await createClient()
@@ -19,7 +17,7 @@ export async function DELETE(
   } = await supabase.auth.getUser()
 
   if (!user) {
-    return NextResponse.json({ error: 'You must sign in first.' }, { status: 401 })
+    return apiError(ApiErrorCode.AUTH_REQUIRED, 401)
   }
 
   const { id } = await params
@@ -40,10 +38,7 @@ export async function DELETE(
 
     return NextResponse.json({ success: true })
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Failed to delete conversation.' },
-      { status: 500 },
-    )
+    return apiError(ApiErrorCode.DELETE_CONVERSATION_FAILED, 500)
   }
 }
 
@@ -52,10 +47,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> },
 ) {
   if (!isSupabaseConfigured) {
-    return NextResponse.json(
-      { error: 'Supabase is not configured yet.' },
-      { status: 503 },
-    )
+    return apiError(ApiErrorCode.SUPABASE_NOT_CONFIGURED, 503, undefined, 'Supabase is not configured yet.')
   }
 
   const supabase = await createClient()
@@ -64,7 +56,7 @@ export async function PATCH(
   } = await supabase.auth.getUser()
 
   if (!user) {
-    return NextResponse.json({ error: 'You must sign in first.' }, { status: 401 })
+    return apiError(ApiErrorCode.AUTH_REQUIRED, 401)
   }
 
   const { id } = await params
@@ -109,9 +101,6 @@ export async function PATCH(
 
     return NextResponse.json({ conversation })
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Failed to update conversation.' },
-      { status: 500 },
-    )
+    return apiError(ApiErrorCode.UPDATE_CONVERSATION_FAILED, 500)
   }
 }

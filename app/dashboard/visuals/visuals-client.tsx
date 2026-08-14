@@ -22,20 +22,22 @@ import {
   X,
   RotateCcw,
 } from 'lucide-react'
+import { useApp } from '@/components/providers'
+import { resolveApiError, resolveApiWarning } from '@/lib/resolve-api-message'
 
 const STYLES = [
-  { id: 'minimalist', label: 'Minimalist', emoji: '🤍' },
-  { id: 'traditional', label: 'Traditional', emoji: '🕌' },
-  { id: 'modern', label: 'Modern', emoji: '🏙️' },
-  { id: 'luxury', label: 'Luxury', emoji: '✨' },
-]
+  { id: 'minimalist', labelKey: 'form.visuals.style.minimalist' as const, emoji: '🤍' },
+  { id: 'traditional', labelKey: 'form.visuals.style.traditional' as const, emoji: '🕌' },
+  { id: 'modern', labelKey: 'form.visuals.style.modern' as const, emoji: '🏙️' },
+  { id: 'luxury', labelKey: 'form.visuals.style.luxury' as const, emoji: '✨' },
+] as const
 
 const SIZES = [
-  { id: 'square', label: 'Square', ratio: '1:1' },
-  { id: 'portrait', label: 'Portrait', ratio: '3:4' },
-  { id: 'landscape', label: 'Landscape', ratio: '4:3' },
-  { id: 'story', label: 'Story', ratio: '9:16' },
-]
+  { id: 'square', labelKey: 'form.visuals.size.square' as const, ratio: '1:1' },
+  { id: 'portrait', labelKey: 'form.visuals.size.portrait' as const, ratio: '3:4' },
+  { id: 'landscape', labelKey: 'form.visuals.size.landscape' as const, ratio: '4:3' },
+  { id: 'story', labelKey: 'form.visuals.size.story' as const, ratio: '9:16' },
+] as const
 
 const FONTS = [
   { id: 'Cairo', label: 'Cairo', sample: 'أهلاً' },
@@ -54,6 +56,7 @@ const TEXT_COLORS = [
 ]
 
 export default function VisualsClient() {
+  const { t } = useApp()
   const [prompt, setPrompt] = React.useState('')
   const [style, setStyle] = React.useState('modern')
   const [size, setSize] = React.useState('square')
@@ -89,15 +92,16 @@ export default function VisualsClient() {
       const data = await res.json()
 
       if (!res.ok) {
-        throw new Error(data.error || 'Failed to generate image.')
+        throw new Error(resolveApiError(data, t))
       }
 
       setImageUrl(data.url)
       setMode(data.mode)
-      if (data.warning) setWarning(data.warning)
+      const resolvedWarning = resolveApiWarning(data, t)
+      if (resolvedWarning) setWarning(resolvedWarning)
       setShowOverlayControls(true)
     } catch (err) {
-      setWarning(err instanceof Error ? err.message : 'Something went wrong.')
+      setWarning(err instanceof Error ? err.message : t('api.error.generic'))
     } finally {
       setIsGenerating(false)
     }
@@ -211,15 +215,14 @@ export default function VisualsClient() {
       {/* Header */}
       <section className="grid gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge>Visual Studio</Badge>
-          <Badge variant="secondary">AI Images</Badge>
+          <Badge>{t('form.visuals.badgeStudio')}</Badge>
+          <Badge variant="secondary">{t('form.page.visuals.badge')}</Badge>
         </div>
         <h1 className="text-balance font-heading text-3xl font-bold tracking-tight text-foreground">
-          Visual AI Studio
+          {t('form.page.visuals.title')}
         </h1>
         <p className="max-w-2xl text-pretty text-muted-foreground">
-          Generate on-brand social media graphics and overlay professional Arabic
-          typography. Click on the image to reposition your text.
+          {t('form.page.visuals.desc')} {t('form.visuals.clickToReposition')}
         </p>
       </section>
 
@@ -228,7 +231,7 @@ export default function VisualsClient() {
           <Sparkles className="mt-0.5 size-4 shrink-0 text-amber-600" />
           <div>
             <p className="font-medium text-amber-800 dark:text-amber-400">
-              {mode === 'demo' ? 'Demo Mode' : 'Notice'}
+              {mode === 'demo' ? t('form.visuals.demoMode') : t('form.visuals.notice')}
             </p>
             <p className="mt-0.5 text-amber-700/80 dark:text-amber-400/70">{warning}</p>
           </div>
@@ -243,25 +246,25 @@ export default function VisualsClient() {
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 text-base">
                 <ImageIcon className="size-4 text-primary" />
-                Image Prompt
+                {t('form.visuals.imagePrompt')}
               </CardTitle>
-              <CardDescription>Describe what you want to show</CardDescription>
+              <CardDescription>{t('form.visuals.imagePromptDesc')}</CardDescription>
             </CardHeader>
             <CardContent className="grid gap-4">
               <div className="grid gap-2">
-                <Label htmlFor="prompt">What do you want to show?</Label>
+                <Label htmlFor="prompt">{t('form.visuals.promptLabel')}</Label>
                 <Input
                   id="prompt"
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
-                  placeholder="A fresh plate of Baklava on a marble table"
+                  placeholder={t('form.visuals.promptPlaceholder')}
                   onKeyDown={(e) => e.key === 'Enter' && handleGenerate()}
                 />
               </div>
 
               {/* Style Toggles */}
               <div className="grid gap-2">
-                <Label>Style</Label>
+                <Label>{t('form.visuals.style')}</Label>
                 <div className="grid grid-cols-2 gap-2">
                   {STYLES.map((s) => (
                     <button
@@ -274,7 +277,7 @@ export default function VisualsClient() {
                       }`}
                     >
                       <span>{s.emoji}</span>
-                      <span>{s.label}</span>
+                      <span>{t(s.labelKey)}</span>
                     </button>
                   ))}
                 </div>
@@ -282,7 +285,7 @@ export default function VisualsClient() {
 
               {/* Size Selection */}
               <div className="grid gap-2">
-                <Label>Size</Label>
+                <Label>{t('form.visuals.size')}</Label>
                 <div className="flex flex-wrap gap-2">
                   {SIZES.map((s) => (
                     <button
@@ -294,7 +297,7 @@ export default function VisualsClient() {
                           : 'border-border bg-card text-muted-foreground hover:bg-muted'
                       }`}
                     >
-                      {s.label} ({s.ratio})
+                      {t(s.labelKey)} ({s.ratio})
                     </button>
                   ))}
                 </div>
@@ -308,12 +311,12 @@ export default function VisualsClient() {
                 {isGenerating ? (
                   <>
                     <Loader2 className="size-4 animate-spin" />
-                    Generating…
+                    {t('form.visuals.generating')}
                   </>
                 ) : (
                   <>
                     <Sparkles className="size-4" />
-                    Generate Image
+                    {t('form.visuals.generate')}
                   </>
                 )}
               </Button>
@@ -326,21 +329,19 @@ export default function VisualsClient() {
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center gap-2 text-base">
                   <Type className="size-4 text-primary" />
-                  Arabic Typography
+                  {t('form.visuals.typography')}
                 </CardTitle>
-                <CardDescription>
-                  Add text over your image. Click the image to reposition.
-                </CardDescription>
+                <CardDescription>{t('form.visuals.clickToReposition')}</CardDescription>
               </CardHeader>
               <CardContent className="grid gap-4">
                 {/* Overlay text input */}
                 <div className="grid gap-2">
-                  <Label htmlFor="overlay-text">Text overlay</Label>
+                  <Label htmlFor="overlay-text">{t('form.visuals.overlay')}</Label>
                   <Input
                     id="overlay-text"
                     value={overlayText}
                     onChange={(e) => setOverlayText(e.target.value)}
-                    placeholder="عرض خاص - خصم ٢٠٪"
+                    placeholder={t('form.visuals.overlayPlaceholder')}
                     dir="auto"
                     style={{ fontFamily: `"${overlayFont}", "Cairo", sans-serif` }}
                   />
@@ -348,7 +349,7 @@ export default function VisualsClient() {
 
                 {/* Font selection */}
                 <div className="grid gap-2">
-                  <Label>Font</Label>
+                  <Label>{t('form.visuals.font')}</Label>
                   <div className="flex gap-2">
                     {FONTS.map((f) => (
                       <button
@@ -370,7 +371,7 @@ export default function VisualsClient() {
 
                 {/* Font size */}
                 <div className="grid gap-2">
-                  <Label>Size</Label>
+                  <Label>{t('form.visuals.size')}</Label>
                   <div className="flex gap-1.5">
                     {FONT_SIZES.map((fs) => (
                       <button
@@ -390,7 +391,7 @@ export default function VisualsClient() {
 
                 {/* Text color */}
                 <div className="grid gap-2">
-                  <Label>Color</Label>
+                  <Label>{t('form.visuals.color')}</Label>
                   <div className="flex gap-2">
                     {TEXT_COLORS.map((c) => (
                       <button
@@ -420,7 +421,7 @@ export default function VisualsClient() {
                     }}
                   >
                     <RotateCcw className="size-3" />
-                    Clear text
+                    {t('form.visuals.resetOverlay')}
                   </Button>
                 )}
               </CardContent>
@@ -438,11 +439,10 @@ export default function VisualsClient() {
                 </div>
                 <div>
                   <h3 className="font-heading text-lg font-semibold text-foreground">
-                    Create your visual
+                    {t('form.visuals.emptyTitle')}
                   </h3>
                   <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-                    Describe your image, pick a style, and hit generate. Then add
-                    professional Arabic text overlays.
+                    {t('form.visuals.emptyDesc')}
                   </p>
                 </div>
               </div>
@@ -455,10 +455,7 @@ export default function VisualsClient() {
                   <Sparkles className="absolute left-1/2 top-1/2 size-8 -translate-x-1/2 -translate-y-1/2 text-primary" />
                 </div>
                 <div className="text-center">
-                  <p className="font-medium text-foreground">Generating your visual…</p>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    This usually takes 5–15 seconds
-                  </p>
+                  <p className="font-medium text-foreground">{t('form.visuals.generating')}</p>
                 </div>
               </div>
             )}
@@ -478,7 +475,7 @@ export default function VisualsClient() {
                     className="flex items-center gap-2 rounded-xl bg-black/60 px-4 py-2 text-sm font-medium text-white backdrop-blur-md transition-all hover:bg-black/80"
                   >
                     <Download className="size-4" />
-                    Download
+                    {t('form.visuals.download')}
                   </button>
                 </div>
               </div>

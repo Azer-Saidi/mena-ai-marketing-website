@@ -100,7 +100,7 @@ export async function saveBusinessProfile(
   formData: FormData,
 ): Promise<BusinessProfileFormState> {
   if (!isSupabaseConfigured) {
-    return { status: 'error', message: 'Supabase is not configured yet.' }
+    return { status: 'error', message: 'Supabase is not configured yet.', messageKey: 'form.wizard.error.supabase' }
   }
 
   const supabase = await createClient()
@@ -174,7 +174,11 @@ export async function saveBusinessProfile(
     .maybeSingle()
 
   if (lookupError) {
-    return { status: 'error', message: `Could not load your saved profile: ${lookupError.message}` }
+    return {
+      status: 'error',
+      message: `Could not load your saved profile: ${lookupError.message}`,
+      messageKey: 'form.wizard.error.loadFailed',
+    }
   }
 
   const saveQuery = existingProfile?.id
@@ -184,7 +188,11 @@ export async function saveBusinessProfile(
   const { error: saveError } = await saveQuery
 
   if (saveError) {
-    return { status: 'error', message: `Could not save your business profile: ${saveError.message}` }
+    return {
+      status: 'error',
+      message: `Could not save your business profile: ${saveError.message}`,
+      messageKey: 'form.wizard.error.saveFailed',
+    }
   }
 
   revalidatePath('/dashboard')
@@ -200,17 +208,20 @@ export async function saveBusinessProfile(
       return {
         status: 'error',
         message: 'Complete all required profile fields before finishing setup.',
+        messageKey: 'form.wizard.error.incomplete',
       }
     }
 
     return {
       status: 'complete',
       message: 'Your business profile is ready. AI features are now unlocked.',
+      messageKey: 'form.wizard.complete.message',
     }
   }
 
   return {
     status: 'success',
     message: 'Progress saved.',
+    messageKey: 'form.wizard.saved',
   }
 }

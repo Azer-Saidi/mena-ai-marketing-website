@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { saveBusinessProfile } from '@/app/dashboard/profile/actions'
+import { useApp } from '@/components/providers'
 import { ProfileWizardStepper } from '@/components/dashboard/profile-wizard-stepper'
 import { ProductSheetSyncPanel } from '@/components/dashboard/product-sheet-sync-panel'
 import { WhatsAppPhoneInput } from '@/components/dashboard/whatsapp-phone-input'
@@ -34,18 +35,24 @@ import {
   isBusinessProfileComplete,
   isWizardStepComplete,
   validateWizardStep,
+  WIZARD_FIELD_KEYS,
   WIZARD_STEPS,
+  type StepValidation,
 } from '@/lib/business-profile/completion'
-import {
-  BRAND_TONE_OPTIONS,
-  CURRENCIES,
-  DIALECT_OPTIONS,
-  LANGUAGE_OPTIONS,
-  POSTING_FREQUENCY_OPTIONS,
-  PRICE_RANGE_OPTIONS,
-  suggestCurrencyForCountry,
-} from '@/lib/business-profile/constants'
+import { suggestCurrencyForCountry } from '@/lib/business-profile/constants'
 import type { BusinessProfile, BusinessProfileFormState } from '@/lib/business-profile/types'
+import { WIZARD_STEP_KEYS } from '@/lib/form-options'
+import type { TranslationKey } from '@/lib/i18n'
+import { resolveWhatsAppMessage } from '@/lib/resolve-whatsapp-message'
+import {
+  WIZARD_BRAND_TONES,
+  WIZARD_CURRENCY_CODES,
+  WIZARD_DIALECTS,
+  WIZARD_LANGUAGES,
+  WIZARD_POSTING_FREQUENCIES,
+  WIZARD_PRICE_RANGES,
+  wizardCurrencyKey,
+} from '@/lib/wizard-options'
 import { cn } from '@/lib/utils'
 
 const initialFormState: BusinessProfileFormState = { status: 'idle', message: null }
@@ -56,6 +63,7 @@ type BusinessProfileWizardProps = {
 }
 
 export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessProfileWizardProps) {
+  const { t } = useApp()
   const router = useRouter()
   const [draft, setDraft] = useState<Partial<BusinessProfile>>(profile ?? {})
   const [currentStep, setCurrentStep] = useState(() => getInitialWizardStep(profile))
@@ -77,6 +85,17 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
 
   const profileComplete = useMemo(() => isBusinessProfileComplete(draft), [draft])
   const isLastStep = currentStep === WIZARD_STEPS.length - 1
+  const stepMeta = WIZARD_STEP_KEYS[currentStep]
+
+  const validationMessage = useMemo(
+    () => resolveStepValidationMessage(stepValidation, t),
+    [stepValidation, t],
+  )
+
+  const formMessage = useMemo(() => {
+    if (state.messageKey) return t(state.messageKey)
+    return state.message
+  }, [state.message, state.messageKey, t])
 
   useEffect(() => {
     if (state.status === 'success' && pendingIntent === 'next') {
@@ -167,6 +186,7 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
 
   const stepIcons = [Building2, Share2, Megaphone, Package] as const
   const StepIcon = stepIcons[currentStep] ?? Sparkles
+  const optionalHint = t('form.common.optional')
 
   return (
     <div className="relative grid gap-6">
@@ -174,11 +194,9 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-base">
             <Sparkles className="size-4 text-primary" />
-            Business profile setup
+            {t('form.wizard.title')}
           </CardTitle>
-          <CardDescription>
-            Complete the required steps to unlock Post Generator, Reply Bot, and Visual Studio.
-          </CardDescription>
+          <CardDescription>{t('form.wizard.subtitle')}</CardDescription>
         </CardHeader>
         <CardContent>
           <ProfileWizardStepper currentStep={currentStep} completedSteps={completedSteps} />
@@ -192,8 +210,12 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
               <StepIcon className="size-5" />
             </div>
             <div>
-              <CardTitle className="text-lg">{WIZARD_STEPS[currentStep]?.label}</CardTitle>
-              <CardDescription className="mt-1">{WIZARD_STEPS[currentStep]?.description}</CardDescription>
+              <CardTitle className="text-lg">
+                {stepMeta ? t(stepMeta.labelKey) : ''}
+              </CardTitle>
+              <CardDescription className="mt-1">
+                {stepMeta ? t(stepMeta.descKey) : ''}
+              </CardDescription>
             </div>
           </div>
         </CardHeader>
@@ -202,29 +224,32 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
           <AnimatePresence mode="wait">
             <motion.div
               key={currentStep}
-              initial={{ opacity: 0, x: 24 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -24 }}
-              transition={{ duration: 0.32, ease: [0.4, 0, 0.2, 1] }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.24, ease: [0.4, 0, 0.2, 1] }}
               className="grid gap-6"
             >
               {currentStep === 0 && (
                 <>
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <FormField label="Business name *" htmlFor="business_name">
+                    <FormField
+                      label={`${t('form.wizard.field.businessName')} *`}
+                      htmlFor="business_name"
+                    >
                       <Input
                         id="business_name"
                         value={draft.business_name ?? ''}
                         onChange={(e) => patchField('business_name', e.target.value)}
-                        placeholder="Layla Beauty Salon"
+                        placeholder={t('form.wizard.placeholder.businessName')}
                       />
                     </FormField>
-                    <FormField label="Industry *" htmlFor="industry">
+                    <FormField label={`${t('form.wizard.field.industry')} *`} htmlFor="industry">
                       <Input
                         id="industry"
                         value={draft.industry ?? ''}
                         onChange={(e) => patchField('industry', e.target.value)}
-                        placeholder="Beauty salon, restaurant, retail…"
+                        placeholder={t('form.wizard.placeholder.industry')}
                       />
                     </FormField>
                   </div>
@@ -234,22 +259,29 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
                       <div className="flex size-20 items-center justify-center overflow-hidden rounded-2xl border border-border bg-background">
                         {logoPreview ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={logoPreview} alt="Business logo preview" className="size-full object-cover" />
+                          <img
+                            src={logoPreview}
+                            alt={t('form.wizard.logo.alt')}
+                            className="size-full object-cover"
+                          />
                         ) : (
                           <ImagePlus className="size-7 text-muted-foreground" />
                         )}
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <p className="font-medium text-foreground">Logo or photo</p>
-                          <Badge variant="secondary">Optional</Badge>
+                          <p className="font-medium text-foreground">{t('form.wizard.logo.title')}</p>
+                          <Badge variant="secondary">{optionalHint}</Badge>
                         </div>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                          Upload your brand mark so future visuals stay on-brand.
-                        </p>
-                        <div className="mt-3 flex flex-wrap gap-2">
-                          <Button type="button" variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
-                            Choose image
+                        <p className="mt-1 text-sm text-muted-foreground">{t('form.wizard.logo.desc')}</p>
+                        <div className="mt-3 flex flex-wrap gap-2 rtl:flex-row-reverse">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => fileInputRef.current?.click()}
+                          >
+                            {t('form.wizard.logo.choose')}
                           </Button>
                           {logoPreview && (
                             <Button
@@ -262,7 +294,7 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
                                 if (fileInputRef.current) fileInputRef.current.value = ''
                               }}
                             >
-                              Remove
+                              {t('form.common.remove')}
                             </Button>
                           )}
                         </div>
@@ -278,20 +310,24 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
                   </div>
 
                   <div className="grid gap-4 rounded-xl border border-border/50 bg-muted/10 p-4 sm:grid-cols-2">
-                    <FormField label="Country *" htmlFor="country">
+                    <FormField label={`${t('form.wizard.field.country')} *`} htmlFor="country">
                       <Input
                         id="country"
                         value={draft.country ?? ''}
                         onChange={(e) => handleCountryChange(e.target.value)}
-                        placeholder="Tunisia"
+                        placeholder={t('form.wizard.placeholder.country')}
                       />
                     </FormField>
-                    <FormField label="City" htmlFor="city" hint="Optional">
+                    <FormField
+                      label={t('form.wizard.field.city')}
+                      htmlFor="city"
+                      hint={optionalHint}
+                    >
                       <Input
                         id="city"
                         value={draft.city ?? ''}
                         onChange={(e) => patchField('city', e.target.value)}
-                        placeholder="Tunis"
+                        placeholder={t('form.wizard.placeholder.city')}
                       />
                     </FormField>
                   </div>
@@ -307,28 +343,44 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
                     registerFieldNames={false}
                   />
                   <div className="grid gap-4 rounded-xl border border-border/50 bg-muted/10 p-4 sm:grid-cols-2">
-                    <FormField label="Instagram handle" htmlFor="instagram_handle" hint="Optional">
+                    <FormField
+                      label={t('form.wizard.social.instagram')}
+                      htmlFor="instagram_handle"
+                      hint={optionalHint}
+                    >
                       <Input
                         id="instagram_handle"
                         value={draft.instagram_handle ?? ''}
                         onChange={(e) => patchField('instagram_handle', e.target.value)}
-                        placeholder="@yourbusiness"
+                        placeholder={t('form.wizard.placeholder.instagram')}
+                        dir="ltr"
                       />
                     </FormField>
-                    <FormField label="Facebook page" htmlFor="facebook_page" hint="Optional">
+                    <FormField
+                      label={t('form.wizard.social.facebook')}
+                      htmlFor="facebook_page"
+                      hint={optionalHint}
+                    >
                       <Input
                         id="facebook_page"
                         value={draft.facebook_page ?? ''}
                         onChange={(e) => patchField('facebook_page', e.target.value)}
-                        placeholder="facebook.com/yourpage"
+                        placeholder={t('form.wizard.placeholder.facebook')}
+                        dir="ltr"
                       />
                     </FormField>
-                    <FormField label="TikTok handle" htmlFor="tiktok_handle" hint="Optional" className="sm:col-span-2">
+                    <FormField
+                      label={t('form.wizard.social.tiktok')}
+                      htmlFor="tiktok_handle"
+                      hint={optionalHint}
+                      className="sm:col-span-2"
+                    >
                       <Input
                         id="tiktok_handle"
                         value={draft.tiktok_handle ?? ''}
                         onChange={(e) => patchField('tiktok_handle', e.target.value)}
-                        placeholder="@yourbusiness"
+                        placeholder={t('form.wizard.placeholder.instagram')}
+                        dir="ltr"
                       />
                     </FormField>
                   </div>
@@ -339,81 +391,97 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
                 <div className="grid gap-5">
                   <div className="grid gap-4 sm:grid-cols-2">
                     <SelectField
-                      label="Primary language *"
+                      label={`${t('form.wizard.field.primaryLanguage')} *`}
                       id="primary_language"
                       value={draft.primary_language ?? 'ar'}
-                      onChange={(value) => patchField('primary_language', value as BusinessProfile['primary_language'])}
-                      options={LANGUAGE_OPTIONS}
+                      onChange={(value) =>
+                        patchField('primary_language', value as BusinessProfile['primary_language'])
+                      }
+                      options={WIZARD_LANGUAGES.map((o) => [o.value, t(o.key)])}
                     />
                     <SelectField
-                      label="Arabic dialect"
+                      label={t('form.wizard.field.arabicDialect')}
                       id="arabic_dialect"
                       value={draft.arabic_dialect ?? 'maghrebi'}
                       onChange={(value) => patchField('arabic_dialect', value)}
-                      options={DIALECT_OPTIONS}
-                      hint="Optional"
+                      options={WIZARD_DIALECTS.map((o) => [o.value, t(o.key)])}
+                      hint={optionalHint}
                     />
                     <SelectField
-                      label="Brand tone"
+                      label={t('form.wizard.field.brandTone')}
                       id="brand_tone"
                       value={draft.brand_tone ?? 'friendly'}
                       onChange={(value) => patchField('brand_tone', value)}
-                      options={BRAND_TONE_OPTIONS}
-                      hint="Optional"
+                      options={WIZARD_BRAND_TONES.map((o) => [o.value, t(o.key)])}
+                      hint={optionalHint}
                     />
                   </div>
 
-                  <FormField label="Target customers" htmlFor="target_customers" hint="Optional">
+                  <FormField
+                    label={t('form.wizard.field.targetCustomers')}
+                    htmlFor="target_customers"
+                    hint={optionalHint}
+                  >
                     <Textarea
                       id="target_customers"
                       value={draft.target_customers ?? ''}
                       onChange={(e) => patchField('target_customers', e.target.value)}
-                      placeholder="Busy professionals, young parents, local shoppers, tourists…"
+                      placeholder={t('form.wizard.placeholder.targetCustomers')}
                       className="min-h-24"
                     />
                   </FormField>
 
-                  <FormField label="Business description *" htmlFor="business_description">
+                  <FormField
+                    label={`${t('form.wizard.field.businessDescription')} *`}
+                    htmlFor="business_description"
+                  >
                     <Textarea
                       id="business_description"
                       value={draft.business_description ?? ''}
                       onChange={(e) => patchField('business_description', e.target.value)}
-                      placeholder="What you sell, what makes you different, and what customers should remember."
+                      placeholder={t('form.wizard.placeholder.businessDescription')}
                       className="min-h-32"
                     />
                   </FormField>
 
                   <div className="grid gap-4 rounded-xl border border-border/50 bg-muted/10 p-4 sm:grid-cols-2">
                     <SelectField
-                      label="Currency"
+                      label={t('form.wizard.field.currency')}
                       id="currency"
                       value={draft.currency ?? ''}
                       onChange={(value) => patchField('currency', value || null)}
-                      options={CURRENCIES}
-                      placeholder="Select currency"
+                      options={WIZARD_CURRENCY_CODES.map((code) => [
+                        code,
+                        t(wizardCurrencyKey(code)),
+                      ])}
+                      placeholder={t('form.wizard.placeholder.selectCurrency')}
                       allowEmpty
-                      hint="Optional"
+                      hint={optionalHint}
                     />
                     <SelectField
-                      label="Price positioning"
+                      label={t('form.wizard.field.priceRange')}
                       id="price_range"
                       value={draft.price_range ?? ''}
                       onChange={(value) =>
                         patchField('price_range', (value || null) as BusinessProfile['price_range'])
                       }
-                      options={PRICE_RANGE_OPTIONS}
-                      placeholder="Select range"
+                      options={WIZARD_PRICE_RANGES.map((o) => [o.value, t(o.key)])}
+                      placeholder={t('form.wizard.placeholder.selectRange')}
                       allowEmpty
-                      hint="Optional"
+                      hint={optionalHint}
                     />
                   </div>
 
-                  <FormField label="Avoid mentioning" htmlFor="avoid_mentioning" hint="Optional — competitor names, banned words, or sensitive topics.">
+                  <FormField
+                    label={t('form.wizard.field.avoidMentioning')}
+                    htmlFor="avoid_mentioning"
+                    hint={t('form.wizard.hint.avoidMentioning')}
+                  >
                     <Input
                       id="avoid_mentioning"
                       value={draft.avoid_mentioning ?? ''}
                       onChange={(e) => patchField('avoid_mentioning', e.target.value)}
-                      placeholder="Competitor X, discount guarantees, political topics…"
+                      placeholder={t('form.wizard.placeholder.avoidMentioning')}
                     />
                   </FormField>
                 </div>
@@ -422,28 +490,35 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
               {currentStep === 3 && (
                 <div className="grid gap-5">
                   <p className="rounded-xl border border-border/50 bg-muted/20 px-4 py-3 text-sm text-muted-foreground">
-                    Everything on this step is optional — add what you have now, or skip and fill in later.
+                    {t('form.wizard.wrapUp.optional')}
                   </p>
 
                   <SelectField
-                    label="Posting frequency"
+                    label={t('form.wizard.field.postingFrequency')}
                     id="posting_frequency"
                     value={draft.posting_frequency ?? ''}
                     onChange={(value) =>
-                      patchField('posting_frequency', (value || null) as BusinessProfile['posting_frequency'])
+                      patchField(
+                        'posting_frequency',
+                        (value || null) as BusinessProfile['posting_frequency'],
+                      )
                     }
-                    options={POSTING_FREQUENCY_OPTIONS}
-                    placeholder="Select frequency"
+                    options={WIZARD_POSTING_FREQUENCIES.map((o) => [o.value, t(o.key)])}
+                    placeholder={t('form.wizard.placeholder.selectFrequency')}
                     allowEmpty
-                    hint="Optional"
+                    hint={optionalHint}
                   />
 
-                  <FormField label="Operating hours" htmlFor="operating_hours" hint="Optional — helps Reply Bot adjust tone outside business hours.">
+                  <FormField
+                    label={t('form.wizard.field.operatingHours')}
+                    htmlFor="operating_hours"
+                    hint={t('form.wizard.hint.operatingHours')}
+                  >
                     <Input
                       id="operating_hours"
                       value={draft.operating_hours ?? ''}
                       onChange={(e) => patchField('operating_hours', e.target.value)}
-                      placeholder="Sat–Thu 9am–7pm, Fri closed"
+                      placeholder={t('form.wizard.placeholder.operatingHours')}
                     />
                   </FormField>
 
@@ -463,14 +538,14 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
       <div className="sticky bottom-4 z-10 rounded-2xl border border-border/60 bg-card/95 p-4 shadow-lg backdrop-blur-md">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-h-5 text-sm">
-            {!stepValidation.canProceed && stepValidation.reason && (
-              <p className="text-destructive">{stepValidation.reason}</p>
+            {!stepValidation.canProceed && validationMessage && (
+              <p className="text-destructive">{validationMessage}</p>
             )}
-            {state.status === 'error' && state.message && (
-              <p className="text-destructive">{state.message}</p>
+            {state.status === 'error' && formMessage && (
+              <p className="text-destructive">{formMessage}</p>
             )}
-            {state.status === 'success' && state.message && !celebrating && (
-              <p className="text-emerald-700 dark:text-emerald-300">{state.message}</p>
+            {state.status === 'success' && formMessage && !celebrating && (
+              <p className="text-emerald-700 dark:text-emerald-300">{formMessage}</p>
             )}
           </div>
 
@@ -481,7 +556,7 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
               disabled={currentStep === 0 || isPending}
               onClick={handleBack}
             >
-              Back
+              {t('form.common.back')}
             </Button>
 
             {!isLastStep ? (
@@ -494,10 +569,10 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
                 {isPending ? (
                   <>
                     <Loader2 className="size-4 animate-spin" />
-                    Saving…
+                    {t('form.common.saving')}
                   </>
                 ) : (
-                  'Next'
+                  t('form.common.next')
                 )}
               </Button>
             ) : (
@@ -510,10 +585,10 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
                 {isPending ? (
                   <>
                     <Loader2 className="size-4 animate-spin" />
-                    Saving…
+                    {t('form.common.saving')}
                   </>
                 ) : (
-                  'Complete setup'
+                  t('form.wizard.completeSetup')
                 )}
               </Button>
             )}
@@ -521,9 +596,7 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
         </div>
 
         {isLastStep && !profileComplete && (
-          <p className="mt-2 text-xs text-muted-foreground">
-            Finish required fields in earlier steps before completing setup.
-          </p>
+          <p className="mt-2 text-xs text-muted-foreground">{t('form.wizard.finishRequired')}</p>
         )}
       </div>
 
@@ -549,16 +622,37 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
               >
                 <CheckCircle2 className="size-9" />
               </motion.div>
-              <h2 className="font-heading text-xl font-bold text-foreground">Profile complete!</h2>
-              <p className="mt-2 text-sm text-muted-foreground">
-                Post Generator, Reply Bot, and Visual Studio are now unlocked.
-              </p>
+              <h2 className="font-heading text-xl font-bold text-foreground">
+                {t('form.wizard.profileComplete')}
+              </h2>
+              <p className="mt-2 text-sm text-muted-foreground">{t('form.wizard.unlocked')}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{t('form.wizard.redirecting')}</p>
             </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
     </div>
   )
+}
+
+function resolveStepValidationMessage(
+  validation: StepValidation,
+  t: (key: TranslationKey, params?: Record<string, string>) => string,
+): string | null {
+  if (validation.whatsappCode) {
+    return (
+      resolveWhatsAppMessage(validation.whatsappCode, validation.whatsappParams, t) ??
+      t('form.wizard.validation.invalidWhatsApp')
+    )
+  }
+  if (validation.reasonKey && validation.missingFields?.length) {
+    const fields = validation.missingFields
+      .map((field) => t(WIZARD_FIELD_KEYS[field]))
+      .join(', ')
+    return t(validation.reasonKey, { fields })
+  }
+  if (validation.reasonKey) return t(validation.reasonKey)
+  return null
 }
 
 function FormField({
@@ -604,6 +698,8 @@ function SelectField({
   hint?: string
   allowEmpty?: boolean
 }) {
+  const { t } = useApp()
+
   return (
     <FormField label={label} htmlFor={id} hint={hint}>
       <select
@@ -612,7 +708,7 @@ function SelectField({
         onChange={(e) => onChange(e.target.value)}
         className="h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm outline-none transition-all focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 hover:border-border/80 dark:bg-input/30"
       >
-        {allowEmpty && <option value="">{placeholder ?? 'Select…'}</option>}
+        {allowEmpty && <option value="">{placeholder ?? t('form.common.select')}</option>}
         {options.map(([optionValue, optionLabel]) => (
           <option key={optionValue} value={optionValue}>
             {optionLabel}

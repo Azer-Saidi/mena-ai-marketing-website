@@ -1,5 +1,7 @@
+import type { TranslationKey } from '@/lib/i18n'
 import type { BusinessProfile } from '@/lib/business-profile/types'
 import { validateWhatsAppNumber } from '@/lib/phone/whatsapp-number'
+import { WIZARD_FIELD_KEYS, type WizardFieldId } from '@/lib/wizard-options'
 
 export const REQUIRED_PROFILE_FIELDS = [
   'business_name',
@@ -12,42 +14,25 @@ export const REQUIRED_PROFILE_FIELDS = [
 
 export type RequiredProfileField = (typeof REQUIRED_PROFILE_FIELDS)[number]
 
-export const REQUIRED_FIELD_LABELS: Record<RequiredProfileField, string> = {
-  business_name: 'Business name',
-  industry: 'Industry',
-  country: 'Country',
-  whatsapp_number: 'WhatsApp number',
-  primary_language: 'Primary language',
-  business_description: 'Business description',
-}
-
 export const WIZARD_STEPS = [
-  {
-    id: 'identity',
-    label: 'Identity',
-    description: 'Who you are and where customers find you.',
-  },
-  {
-    id: 'contact',
-    label: 'Contact',
-    description: 'How customers reach you and where you publish.',
-  },
-  {
-    id: 'voice',
-    label: 'Voice',
-    description: 'Language, tone, and positioning for AI content.',
-  },
-  {
-    id: 'wrap-up',
-    label: 'Wrap-up',
-    description: 'Optional extras for scheduling and inventory.',
-  },
+  { id: 'identity' as const },
+  { id: 'contact' as const },
+  { id: 'voice' as const },
+  { id: 'wrap-up' as const },
 ] as const
 
 export type WizardStepId = (typeof WIZARD_STEPS)[number]['id']
 
 function hasText(value: string | null | undefined): boolean {
   return typeof value === 'string' && value.trim().length > 0
+}
+
+export type StepValidation = {
+  canProceed: boolean
+  reasonKey: TranslationKey | null
+  missingFields?: WizardFieldId[]
+  whatsappCode?: ReturnType<typeof validateWhatsAppNumber>['code']
+  whatsappParams?: Record<string, string>
 }
 
 export function isBusinessProfileComplete(profile: Partial<BusinessProfile> | null | undefined): boolean {
@@ -98,55 +83,55 @@ export function getInitialWizardStep(profile: Partial<BusinessProfile> | null | 
   return 3
 }
 
-type StepValidation = {
-  canProceed: boolean
-  reason: string | null
-}
-
-export function validateWizardStep(
-  stepIndex: number,
-  profile: Partial<BusinessProfile>,
-): StepValidation {
+export function validateWizardStep(stepIndex: number, profile: Partial<BusinessProfile>): StepValidation {
   switch (stepIndex) {
     case 0: {
-      const missing: string[] = []
-      if (!hasText(profile.business_name)) missing.push('business name')
+      const missing: WizardFieldId[] = []
+      if (!hasText(profile.business_name)) missing.push('business_name')
       if (!hasText(profile.industry)) missing.push('industry')
       if (!hasText(profile.country)) missing.push('country')
-      if (missing.length === 0) return { canProceed: true, reason: null }
+      if (missing.length === 0) return { canProceed: true, reasonKey: null }
       return {
         canProceed: false,
-        reason: `Add your ${missing.join(', ')} to continue.`,
+        reasonKey: 'form.wizard.validation.missingFields',
+        missingFields: missing,
       }
     }
     case 1: {
       if (!hasText(profile.whatsapp_number)) {
-        return { canProceed: false, reason: 'Add your WhatsApp number to continue.' }
+        return { canProceed: false, reasonKey: 'form.wizard.validation.missingWhatsApp' }
       }
       const whatsappValidation = validateWhatsAppNumber(profile.whatsapp_number, profile.country)
       if (!whatsappValidation.valid) {
         return {
           canProceed: false,
-          reason: whatsappValidation.message ?? 'Enter a valid WhatsApp number to continue.',
+          reasonKey: whatsappValidation.code
+            ? null
+            : 'form.wizard.validation.invalidWhatsApp',
+          whatsappCode: whatsappValidation.code,
+          whatsappParams: whatsappValidation.params,
         }
       }
-      return { canProceed: true, reason: null }
+      return { canProceed: true, reasonKey: null }
     }
     case 2: {
-      const missing: string[] = []
-      if (!hasText(profile.primary_language)) missing.push('primary language')
-      if (!hasText(profile.business_description)) missing.push('business description')
-      if (missing.length === 0) return { canProceed: true, reason: null }
+      const missing: WizardFieldId[] = []
+      if (!hasText(profile.primary_language)) missing.push('primary_language')
+      if (!hasText(profile.business_description)) missing.push('business_description')
+      if (missing.length === 0) return { canProceed: true, reasonKey: null }
       return {
         canProceed: false,
-        reason: `Add your ${missing.join(' and ')} to continue.`,
+        reasonKey: 'form.wizard.validation.missingVoice',
+        missingFields: missing,
       }
     }
     default:
-      return { canProceed: true, reason: null }
+      return { canProceed: true, reasonKey: null }
   }
 }
 
 export function isWizardStepComplete(stepIndex: number, profile: Partial<BusinessProfile>): boolean {
   return validateWizardStep(stepIndex, profile).canProceed
 }
+
+export { WIZARD_FIELD_KEYS }

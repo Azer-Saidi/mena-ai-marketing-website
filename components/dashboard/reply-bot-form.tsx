@@ -2,7 +2,6 @@
 
 import * as React from 'react'
 import {
-  ArrowRight,
   Check,
   Copy,
   Loader2,
@@ -13,21 +12,37 @@ import {
   Send,
   Sparkles,
 } from 'lucide-react'
+import { useApp } from '@/components/providers'
+import { CONTENT_LANGUAGES, REPLY_TONES } from '@/lib/form-options'
+import type { TranslationKey } from '@/lib/i18n'
+import { resolveApiError } from '@/lib/resolve-api-message'
 import { cn } from '@/lib/utils'
 
-const tones = ['Friendly', 'Professional', 'Casual', 'Apologetic', 'Persuasive']
-const languages = ['Arabic', 'English']
-
 export function ReplyBotForm() {
+  const { t } = useApp()
   const [customerMessage, setCustomerMessage] = React.useState('')
   const [businessContext, setBusinessContext] = React.useState('')
-  const [tone, setTone] = React.useState(tones[0])
-  const [language, setLanguage] = React.useState(languages[0])
+  const [tone, setTone] = React.useState<string>(REPLY_TONES[0].value)
+  const [language, setLanguage] = React.useState<string>(CONTENT_LANGUAGES[0].value)
   const [replies, setReplies] = React.useState<string[]>([])
   const [isGenerating, setIsGenerating] = React.useState(false)
   const [error, setError] = React.useState('')
   const [copiedIndex, setCopiedIndex] = React.useState<number | null>(null)
   const [savedIndex, setSavedIndex] = React.useState<number | null>(null)
+
+  const languageCode =
+    CONTENT_LANGUAGES.find((l) => l.value === language)?.code ?? 'ar'
+
+  const customerPlaceholder =
+    languageCode === 'ar'
+      ? t('form.reply.customerPlaceholder.ar')
+      : languageCode === 'fr'
+        ? t('form.reply.customerPlaceholder.fr')
+        : t('form.reply.customerPlaceholder.en')
+
+  const toneLabel = REPLY_TONES.find((item) => item.value === tone)?.key ?? REPLY_TONES[0].key
+  const languageLabel =
+    CONTENT_LANGUAGES.find((item) => item.value === language)?.key ?? CONTENT_LANGUAGES[0].key
 
   const generateReplies = React.useCallback(async () => {
     if (!customerMessage.trim()) return
@@ -52,22 +67,22 @@ export function ReplyBotForm() {
 
       const data = await response.json()
 
-      if (response.status === 429 && data.error?.startsWith('Too many requests')) {
-        setError("You're generating requests too quickly — please wait a few seconds.")
+      if (response.status === 429 && data.errorCode === 'RATE_LIMIT') {
+        setError(t('form.post.error.rateLimit'))
         return
       }
 
       if (!response.ok) {
-        throw new Error(data.error || 'Unable to generate replies.')
+        throw new Error(resolveApiError(data, t))
       }
 
       setReplies(data.replies)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to generate replies.')
+      setError(err instanceof Error ? err.message : t('api.error.generateReplyFailed'))
     } finally {
       setIsGenerating(false)
     }
-  }, [customerMessage, tone, language, businessContext])
+  }, [businessContext, customerMessage, language, t, tone])
 
   const copyReply = React.useCallback(async (text: string, index: number) => {
     await navigator.clipboard.writeText(text)
@@ -94,17 +109,17 @@ export function ReplyBotForm() {
           setTimeout(() => setSavedIndex(null), 3000)
         }
       } catch {
-        // Silently fail — inbox save is optional
+        // optional save
       }
     },
     [customerMessage],
   )
 
+  const isArabic = language === 'Arabic'
+
   return (
     <div className="grid gap-8">
-      {/* Input section */}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        {/* Customer message card */}
         <div className="rounded-2xl border border-border/50 bg-card shadow-sm">
           <div className="border-b border-border/50 p-5">
             <div className="flex items-center gap-3">
@@ -112,8 +127,8 @@ export function ReplyBotForm() {
                 <MessageCircle className="size-5 text-blue-600 dark:text-blue-400" />
               </div>
               <div>
-                <h3 className="font-medium text-foreground">Customer Message</h3>
-                <p className="text-xs text-muted-foreground">Paste the message you received</p>
+                <h3 className="font-medium text-foreground">{t('form.reply.customerMessage')}</h3>
+                <p className="text-xs text-muted-foreground">{t('form.reply.customerMessageHint')}</p>
               </div>
             </div>
           </div>
@@ -122,20 +137,15 @@ export function ReplyBotForm() {
               value={customerMessage}
               suppressHydrationWarning
               onChange={(e) => setCustomerMessage(e.target.value)}
-              placeholder={
-                language === 'Arabic'
-                  ? 'السلام عليكم، عندكم الكيكة دي متوفرة النهاردة؟ وكام سعرها؟'
-                  : "Hi, is this product still available? What's the price?"
-              }
+              placeholder={customerPlaceholder}
               className="min-h-[160px] w-full resize-none rounded-xl border border-border bg-muted/30 p-4 text-sm leading-relaxed outline-none transition-all placeholder:text-muted-foreground/50 focus:border-primary focus:ring-4 focus:ring-primary/10"
-              dir={language === 'Arabic' ? 'rtl' : 'ltr'}
+              dir={isArabic ? 'rtl' : 'ltr'}
             />
 
-            {/* Optional context */}
             <div className="mt-4 grid gap-2">
               <label className="text-sm font-medium text-foreground">
-                Business context{' '}
-                <span className="font-normal text-muted-foreground">(optional)</span>
+                {t('form.reply.businessContext')}{' '}
+                <span className="font-normal text-muted-foreground">({t('form.common.optional')})</span>
               </label>
               <input
                 value={businessContext}
@@ -148,60 +158,27 @@ export function ReplyBotForm() {
           </div>
         </div>
 
-        {/* Settings panel */}
         <div className="rounded-2xl border border-border/50 bg-card shadow-sm">
           <div className="border-b border-border/50 p-5">
-            <h3 className="font-medium text-foreground">Reply Settings</h3>
-            <p className="mt-1 text-xs text-muted-foreground">Configure the AI response style</p>
+            <h3 className="font-medium text-foreground">{t('form.reply.settings')}</h3>
+            <p className="mt-1 text-xs text-muted-foreground">{t('form.reply.settingsHint')}</p>
           </div>
           <div className="grid gap-5 p-5">
-            {/* Tone chips */}
-            <div className="grid gap-2">
-              <span className="text-sm font-medium text-foreground">Tone</span>
-              <div className="flex flex-wrap gap-1.5">
-                {tones.map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => setTone(t)}
-                    suppressHydrationWarning
-                    className={cn(
-                      'inline-flex h-8 items-center rounded-lg px-3 text-xs font-medium transition-all duration-200',
-                      tone === t
-                        ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/20'
-                        : 'bg-muted/80 text-muted-foreground hover:bg-muted hover:text-foreground ring-1 ring-inset ring-border/50',
-                    )}
-                  >
-                    {t}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <OptionChips
+              label={t('form.post.tone')}
+              value={tone}
+              options={REPLY_TONES}
+              onChange={setTone}
+              t={t}
+            />
+            <OptionChips
+              label={t('form.post.language')}
+              value={language}
+              options={CONTENT_LANGUAGES}
+              onChange={setLanguage}
+              t={t}
+            />
 
-            {/* Language chips */}
-            <div className="grid gap-2">
-              <span className="text-sm font-medium text-foreground">Language</span>
-              <div className="flex flex-wrap gap-1.5">
-                {languages.map((l) => (
-                  <button
-                    key={l}
-                    type="button"
-                    onClick={() => setLanguage(l)}
-                    suppressHydrationWarning
-                    className={cn(
-                      'inline-flex h-8 items-center rounded-lg px-3 text-xs font-medium transition-all duration-200',
-                      language === l
-                        ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/20'
-                        : 'bg-muted/80 text-muted-foreground hover:bg-muted hover:text-foreground ring-1 ring-inset ring-border/50',
-                    )}
-                  >
-                    {l}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Generate button */}
             <button
               type="button"
               onClick={generateReplies}
@@ -219,13 +196,12 @@ export function ReplyBotForm() {
               ) : (
                 <Sparkles className="size-4" />
               )}
-              {isGenerating ? 'Generating replies...' : 'Generate replies'}
+              {isGenerating ? t('form.reply.generating') : t('form.reply.generate')}
             </button>
           </div>
         </div>
       </div>
 
-      {/* Error */}
       {error && (
         <div className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
           <span className="mt-0.5 shrink-0">⚠️</span>
@@ -233,7 +209,6 @@ export function ReplyBotForm() {
         </div>
       )}
 
-      {/* Loading state */}
       {isGenerating && (
         <div className="flex flex-col items-center gap-4 py-12">
           <div className="relative">
@@ -242,20 +217,22 @@ export function ReplyBotForm() {
             <MessageSquareText className="absolute inset-0 m-auto size-6 text-primary" />
           </div>
           <div className="text-center">
-            <p className="font-medium text-foreground">Crafting reply suggestions...</p>
+            <p className="font-medium text-foreground">{t('form.reply.crafting')}</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Generating {language === 'Arabic' ? 'Arabic' : 'English'} replies in a {tone.toLowerCase()} tone
+              {t('form.reply.craftingHint', {
+                language: t(languageLabel),
+                tone: t(toneLabel).toLowerCase(),
+              })}
             </p>
           </div>
         </div>
       )}
 
-      {/* Replies grid */}
       {replies.length > 0 && !isGenerating && (
         <div className="grid gap-4">
           <div className="flex items-center justify-between">
             <h3 className="font-heading text-lg font-semibold text-foreground">
-              Suggested Replies
+              {t('form.reply.suggested')}
             </h3>
             <button
               type="button"
@@ -265,7 +242,7 @@ export function ReplyBotForm() {
               className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium text-muted-foreground transition-all hover:bg-muted hover:text-foreground"
             >
               <RefreshCw className="size-3" />
-              Regenerate
+              {t('form.common.regenerate')}
             </button>
           </div>
 
@@ -275,30 +252,27 @@ export function ReplyBotForm() {
                 key={index}
                 className="group relative flex flex-col rounded-2xl border border-border/50 bg-card shadow-sm transition-all duration-300 hover:shadow-md hover:border-border hover:-translate-y-0.5"
               >
-                {/* Reply number badge */}
                 <div className="flex items-center justify-between border-b border-border/50 px-5 py-3">
                   <span className="inline-flex size-7 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
                     {index + 1}
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    {reply.length} chars
+                    {t('form.common.chars', { count: String(reply.length) })}
                   </span>
                 </div>
 
-                {/* Reply text */}
                 <div className="flex-1 p-5">
                   <p
                     className={cn(
                       'text-sm leading-relaxed text-foreground',
-                      language === 'Arabic' && 'text-right font-arabic',
+                      isArabic && 'text-right font-arabic',
                     )}
-                    dir={language === 'Arabic' ? 'rtl' : 'ltr'}
+                    dir={isArabic ? 'rtl' : 'ltr'}
                   >
                     {reply}
                   </p>
                 </div>
 
-                {/* Actions */}
                 <div className="flex items-center gap-1.5 border-t border-border/50 px-4 py-3">
                   <button
                     type="button"
@@ -316,7 +290,7 @@ export function ReplyBotForm() {
                     ) : (
                       <Copy className="size-3" />
                     )}
-                    {copiedIndex === index ? 'Copied!' : 'Copy'}
+                    {copiedIndex === index ? t('form.common.copied') : t('form.common.copy')}
                   </button>
                   <button
                     type="button"
@@ -334,7 +308,7 @@ export function ReplyBotForm() {
                     ) : (
                       <Save className="size-3" />
                     )}
-                    {savedIndex === index ? 'Saved!' : 'Save to inbox'}
+                    {savedIndex === index ? t('form.reply.saved') : t('form.reply.saveInbox')}
                   </button>
                 </div>
               </div>
@@ -343,21 +317,55 @@ export function ReplyBotForm() {
         </div>
       )}
 
-      {/* Empty state */}
       {replies.length === 0 && !isGenerating && !error && (
         <div className="flex flex-col items-center gap-4 rounded-2xl border border-dashed border-border/80 bg-muted/20 py-16">
           <div className="flex size-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/10 to-primary/5">
             <Send className="size-6 text-primary/60" />
           </div>
           <div className="text-center">
-            <p className="font-medium text-foreground">No replies generated yet</p>
-            <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-              Paste a customer message above and click &ldquo;Generate replies&rdquo; to get
-              AI-powered response suggestions.
-            </p>
+            <p className="font-medium text-foreground">{t('form.reply.emptyTitle')}</p>
+            <p className="mt-1 max-w-sm text-sm text-muted-foreground">{t('form.reply.emptyDesc')}</p>
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+function OptionChips({
+  label,
+  value,
+  options,
+  onChange,
+  t,
+}: {
+  label: string
+  value: string
+  options: readonly { value: string; key: TranslationKey }[]
+  onChange: (value: string) => void
+  t: (key: TranslationKey, params?: Record<string, string>) => string
+}) {
+  return (
+    <div className="grid gap-2">
+      <span className="text-sm font-medium text-foreground">{label}</span>
+      <div className="flex flex-wrap gap-1.5">
+        {options.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            onClick={() => onChange(option.value)}
+            suppressHydrationWarning
+            className={cn(
+              'inline-flex h-8 items-center rounded-lg px-3 text-xs font-medium transition-all duration-200',
+              value === option.value
+                ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/20'
+                : 'bg-muted/80 text-muted-foreground hover:bg-muted hover:text-foreground ring-1 ring-inset ring-border/50',
+            )}
+          >
+            {t(option.key)}
+          </button>
+        ))}
+      </div>
     </div>
   )
 }

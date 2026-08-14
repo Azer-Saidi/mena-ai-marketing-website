@@ -13,6 +13,7 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Progress, ProgressLabel, ProgressValue } from '@/components/ui/progress'
+import { useApp } from '@/components/providers'
 
 export type OnboardingStep = {
   id: 'connect_whatsapp' | 'business_profile' | 'first_post'
@@ -30,6 +31,7 @@ type OnboardingProgressCardProps = {
 const AUTO_COLLAPSE_DELAY_MS = 3500
 
 export function OnboardingProgressCard({ steps, dismissAction }: OnboardingProgressCardProps) {
+  const { t } = useApp()
   const [collapsedComplete, setCollapsedComplete] = useState(false)
 
   const completedCount = useMemo(
@@ -62,11 +64,11 @@ export function OnboardingProgressCard({ steps, dismissAction }: OnboardingProgr
         <CardContent className="flex items-center justify-between gap-3 py-4">
           <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-sm font-medium text-emerald-700 dark:text-emerald-300">
             <CheckCircle2 className="size-4" />
-            Setup complete
+            {t('form.onboarding.complete')}
           </div>
           <form action={dismissAction}>
             <Button variant="ghost" size="sm" nativeButton>
-              Dismiss
+              {t('form.common.dismiss')}
             </Button>
           </form>
         </CardContent>
@@ -79,17 +81,17 @@ export function OnboardingProgressCard({ steps, dismissAction }: OnboardingProgr
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Sparkles className={`size-4 text-primary ${isComplete ? 'animate-bounce' : ''}`} />
-          First-run setup checklist
+          {t('form.onboarding.title')}
         </CardTitle>
         <CardDescription>
-          Complete these 3 quick steps to unlock better AI output quality and faster wins.
+          {t('form.onboarding.desc')}
         </CardDescription>
         <CardAction className="flex items-center gap-2">
           {isComplete && (
-            <Badge className="bg-emerald-500/90 text-white dark:bg-emerald-500">All done</Badge>
+            <Badge className="bg-emerald-500/90 text-white dark:bg-emerald-500">{t('form.onboarding.allDone')}</Badge>
           )}
           <form action={dismissAction}>
-            <Button variant="ghost" size="icon-sm" nativeButton aria-label="Dismiss onboarding checklist">
+            <Button variant="ghost" size="icon-sm" nativeButton aria-label={t('form.onboarding.dismissAria')}>
               <X className="size-4" />
             </Button>
           </form>
@@ -98,7 +100,10 @@ export function OnboardingProgressCard({ steps, dismissAction }: OnboardingProgr
       <CardContent className="space-y-4">
         <Progress value={progressPercent}>
           <ProgressLabel className="text-sm font-medium text-foreground">
-            {completedCount} of {totalSteps} completed
+            {t('form.onboarding.progress', {
+              done: String(completedCount),
+              total: String(totalSteps),
+            })}
           </ProgressLabel>
           <ProgressValue>
             {(_formattedValue, value) => `${value ?? progressPercent}%`}
@@ -134,7 +139,7 @@ export function OnboardingProgressCard({ steps, dismissAction }: OnboardingProgr
                   </div>
                 </div>
 
-                {isCurrent && <Badge className="shrink-0">Next</Badge>}
+                {isCurrent && <Badge className="shrink-0">{t('form.common.next')}</Badge>}
               </a>
             )
           })}

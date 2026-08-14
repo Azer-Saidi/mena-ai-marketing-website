@@ -1,5 +1,6 @@
 import { createHash } from 'crypto'
 import { NextResponse } from 'next/server'
+import { ApiErrorCode, apiError } from '@/lib/api-errors'
 import { createAdminClient, isSupabaseAdminConfigured } from '@/lib/supabase/admin'
 import {
   findUserIdBySyncToken,
@@ -21,7 +22,7 @@ export function hashSyncToken(token: string): string {
 
 export async function POST(request: Request) {
   if (!isSupabaseConfigured || !isSupabaseAdminConfigured()) {
-    return NextResponse.json({ error: 'Supabase is not configured.' }, { status: 503 })
+    return apiError(ApiErrorCode.SUPABASE_NOT_CONFIGURED, 503)
   }
 
   const ipRateLimit = await enforceIpRateLimit(request, 'productsSync')
@@ -31,12 +32,12 @@ export async function POST(request: Request) {
   try {
     body = (await request.json()) as ProductSyncRequest
   } catch {
-    return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 })
+    return apiError(ApiErrorCode.INVALID_JSON, 400)
   }
 
   const syncToken = body.sync_token?.trim()
   if (!syncToken) {
-    return NextResponse.json({ error: 'sync_token is required.' }, { status: 401 })
+    return apiError(ApiErrorCode.SYNC_TOKEN_REQUIRED, 401)
   }
 
   const tokenRateLimit = await enforceSyncTokenRateLimit(hashSyncToken(syncToken))
@@ -44,7 +45,7 @@ export async function POST(request: Request) {
 
   const validation = validateSyncPayload(body.products)
   if (!validation.valid) {
-    return NextResponse.json({ error: validation.error }, { status: 400 })
+    return apiError(ApiErrorCode.GENERIC, 400, undefined, validation.error)
   }
 
   const admin = createAdminClient()
@@ -54,14 +55,16 @@ export async function POST(request: Request) {
     userId = await findUserIdBySyncToken(admin, syncToken)
   } catch (error) {
     console.error('[products/sync] token lookup failed')
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Failed to authenticate sync token.' },
-      { status: 500 },
+    return apiError(
+      ApiErrorCode.AUTH_SYNC_TOKEN_FAILED,
+      500,
+      undefined,
+      error instanceof Error ? error.message : undefined,
     )
   }
 
   if (!userId) {
-    return NextResponse.json({ error: 'Invalid sync token.' }, { status: 401 })
+    return apiError(ApiErrorCode.INVALID_SYNC_TOKEN, 401)
   }
 
   try {
@@ -71,9 +74,11 @@ export async function POST(request: Request) {
     return NextResponse.json(result)
   } catch (error) {
     console.error('[products/sync] sync failed for user', userId)
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Product sync failed.' },
-      { status: 500 },
+    return apiError(
+      ApiErrorCode.PRODUCT_SYNC_FAILED,
+      500,
+      undefined,
+      error instanceof Error ? error.message : undefined,
     )
   }
 }

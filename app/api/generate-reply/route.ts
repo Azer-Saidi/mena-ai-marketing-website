@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { ApiErrorCode, ApiWarningCode, apiError, apiWarningFields } from '@/lib/api-errors'
 import { createClient } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
 import { enforceIpRateLimit, enforceUserRateLimit } from '@/lib/rate-limit'
@@ -17,12 +18,12 @@ export async function POST(request: Request) {
   const body = (await request.json()) as GenerateReplyRequest
   const customerMessage = body.customerMessage?.trim()
   const tone = body.tone?.trim() || 'Friendly'
-  const language = body.language?.trim().toLowerCase() === 'english' ? 'en' : 'ar'
+  const language = normalizeReplyLanguage(body.language)
   const businessContext = body.businessContext?.trim() || ''
   const count = Math.min(Math.max(body.count ?? 3, 1), 4)
 
   if (!customerMessage) {
-    return NextResponse.json({ error: 'Customer message is required.' }, { status: 400 })
+    return apiError(ApiErrorCode.CUSTOMER_MESSAGE_REQUIRED, 400)
   }
 
   const ipRateLimit = await enforceIpRateLimit(request, 'generateReply')
@@ -34,8 +35,7 @@ export async function POST(request: Request) {
       mode: 'demo',
       model: 'demo:supabase-not-configured',
       remaining: null,
-      warning:
-        'Supabase is not configured. Showing demo replies so you can test the workflow.',
+      ...apiWarningFields(ApiWarningCode.DEMO_SUPABASE_REPLY),
     })
   }
 
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
   } = await supabase.auth.getUser()
 
   if (!user) {
-    return NextResponse.json({ error: 'You must sign in first.' }, { status: 401 })
+    return apiError(ApiErrorCode.AUTH_REQUIRED, 401)
   }
 
   const userRateLimit = await enforceUserRateLimit(user.id, 'generateReply')
@@ -56,9 +56,11 @@ export async function POST(request: Request) {
   const usageCount = await getMonthlyUsageCount(supabase, user.id)
 
   if (plan === 'free' && usageCount >= FREE_REPLY_LIMIT) {
-    return NextResponse.json(
-      { error: `Free plan limit reached: ${FREE_REPLY_LIMIT} AI replies this month.` },
-      { status: 429 },
+    return apiError(
+      ApiErrorCode.FREE_PLAN_REPLY_LIMIT,
+      429,
+      { limit: FREE_REPLY_LIMIT },
+      `Free plan limit reached: ${FREE_REPLY_LIMIT} AI replies this month.`,
     )
   }
 
@@ -88,10 +90,7 @@ export async function POST(request: Request) {
       : await generateWithOllama(prompt)
 
   if (mode === 'ai' && !isValidAIResponse(generatedText)) {
-    return NextResponse.json(
-      { error: 'AI provider returned a malformed or invalid response. Please try again.' },
-      { status: 502 }
-    )
+    return apiError(ApiErrorCode.AI_MALFORMED_RESPONSE, 502)
   }
 
   // Parse replies from the generated text
@@ -113,6 +112,13 @@ export async function POST(request: Request) {
 }
 
 // ──── Helpers ────
+
+function normalizeReplyLanguage(value?: string): 'ar' | 'en' | 'fr' {
+  const normalized = value?.trim().toLowerCase()
+  if (normalized === 'english' || normalized === 'en') return 'en'
+  if (normalized === 'french' || normalized === 'fr') return 'fr'
+  return 'ar'
+}
 
 async function getUserPlan(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
   const { data } = await supabase.from('profiles').select('plan').eq('id', userId).maybeSingle()
@@ -183,7 +189,7 @@ function buildReplyPrompt({
     '',
     `Generate exactly ${count} distinct reply suggestions.`,
     `Tone: ${tone}`,
-    `Language: ${language === 'ar' ? 'Arabic' : 'English'}`,
+    `Language: ${language === 'ar' ? 'Arabic' : language === 'fr' ? 'French' : 'English'}`,
     '',
     'Rules:',
     '- Each reply should be a complete, ready-to-send message.',
@@ -261,6 +267,13 @@ function generateDemoReplies({
       `أهلاً وسهلاً! شكراً لتواصلك معنا. بخصوص "${customerMessage.slice(0, 40)}..." — نعم متوفر! تقدر تطلب الحين وسنوصلك في أسرع وقت.`,
       `مرحبا! يسعدنا خدمتك. خلني أتأكد من التفاصيل وأرد عليك خلال دقائق إن شاء الله.`,
       `هلا! استلمنا رسالتك. لو تبي تفاصيل أكثر أو عندك سؤال ثاني، لا تتردد تراسلنا.`,
+    ]
+  }
+  if (language === 'fr') {
+    return [
+      `Bonjour ! Merci pour votre message. Concernant « ${customerMessage.slice(0, 40)}... » — oui, c’est disponible ! N’hésitez pas à commander.`,
+      `Bonjour ! Avec plaisir. Je vérifie les détails et je reviens vers vous dans quelques minutes.`,
+      `Bonjour ! Message bien reçu. Si vous avez d’autres questions, écrivez-nous sans hésiter.`,
     ]
   }
   return [

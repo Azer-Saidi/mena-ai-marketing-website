@@ -1,4 +1,5 @@
 import { MessageSquareText } from 'lucide-react'
+import { DashboardPageHeader } from '@/components/dashboard/dashboard-page-header'
 import { DashboardShell } from '@/components/dashboard/dashboard-shell'
 import { ReplyBotForm } from '@/components/dashboard/reply-bot-form'
 import { requireCompleteBusinessProfile } from '@/lib/business-profile/server'
@@ -20,22 +21,13 @@ export default async function ReplyBotPage() {
 
   return (
     <DashboardShell userEmail={user?.email} activePath="/dashboard/reply-bot">
-      <section className="grid gap-2">
-        <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500/20 to-blue-500/5">
-            <MessageSquareText className="size-5 text-blue-600 dark:text-blue-400" />
-          </div>
-          <div>
-            <h1 className="font-heading text-3xl font-bold tracking-tight text-foreground">
-              AI Reply Bot
-            </h1>
-            <p className="text-muted-foreground">
-              Paste customer inquiries to generate context-aware Arabic & English response options instantly.
-            </p>
-          </div>
-        </div>
-      </section>
-
+      <DashboardPageHeader
+        icon={MessageSquareText}
+        iconClassName="size-5 text-blue-600 dark:text-blue-400"
+        iconBgClassName="flex size-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500/20 to-blue-500/5"
+        titleKey="form.page.replyBot.title"
+        descriptionKey="form.page.replyBot.desc"
+      />
       <ReplyBotForm />
     </DashboardShell>
   )

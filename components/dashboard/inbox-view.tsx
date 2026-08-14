@@ -17,7 +17,12 @@ import {
   MessageCircle,
   Hash,
 } from 'lucide-react'
+import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import { useApp } from '@/components/providers'
+import { formatDate, formatDateTime } from '@/lib/format'
+import { resolveApiError, resolveApiWarning } from '@/lib/resolve-api-message'
+import type { TranslationKey } from '@/lib/i18n'
 
 type Conversation = {
   id: string
@@ -29,15 +34,16 @@ type Conversation = {
   created_at: string
 }
 
-const channels = [
-  { id: 'all', label: 'All Channels' },
-  { id: 'manual', label: 'Manual Input' },
-  { id: 'whatsapp', label: 'WhatsApp' },
-  { id: 'instagram', label: 'Instagram' },
-  { id: 'facebook', label: 'Facebook' },
+const channelOptions: { id: string; labelKey: TranslationKey }[] = [
+  { id: 'all', labelKey: 'form.inbox.channel.all' },
+  { id: 'manual', labelKey: 'form.inbox.channel.manual' },
+  { id: 'whatsapp', labelKey: 'form.inbox.channel.whatsapp' },
+  { id: 'instagram', labelKey: 'form.inbox.channel.instagram' },
+  { id: 'facebook', labelKey: 'form.inbox.channel.facebook' },
 ]
 
 export function InboxView() {
+  const { t, lang } = useApp()
   const [conversations, setConversations] = React.useState<Conversation[]>([])
   const [selectedId, setSelectedId] = React.useState<string | null>(null)
   const [searchQuery, setSearchQuery] = React.useState('')
@@ -45,6 +51,7 @@ export function InboxView() {
   const [isLoading, setIsLoading] = React.useState(true)
   const [isSaving, setIsSaving] = React.useState(false)
   const [warning, setWarning] = React.useState('')
+  const [fetchError, setFetchError] = React.useState('')
 
   // Modals / Editing States
   const [isAddOpen, setIsAddOpen] = React.useState(false)
@@ -60,6 +67,7 @@ export function InboxView() {
 
   const fetchConversations = React.useCallback(async () => {
     setIsLoading(true)
+    setFetchError('')
     try {
       const params = new URLSearchParams()
       if (searchQuery) params.append('q', searchQuery)
@@ -69,17 +77,23 @@ export function InboxView() {
       const data = await response.json()
       if (response.ok) {
         setConversations(data.conversations || [])
-        setWarning(data.warning || '')
+        setWarning(resolveApiWarning(data, t) ?? '')
         if (data.conversations?.length > 0 && !selectedId) {
           setSelectedId(data.conversations[0].id)
         }
+      } else {
+        const message = resolveApiError(data, t) || t('form.inbox.error.loadFailed')
+        setFetchError(message)
+        toast.error(message)
       }
-    } catch (e) {
-      console.error(e)
+    } catch {
+      const message = t('form.inbox.error.loadFailed')
+      setFetchError(message)
+      toast.error(message)
     } finally {
       setIsLoading(false)
     }
-  }, [searchQuery, selectedChannel, selectedId])
+  }, [searchQuery, selectedChannel, selectedId, t])
 
   React.useEffect(() => {
     fetchConversations()
@@ -156,7 +170,7 @@ export function InboxView() {
   }
 
   const handleDeleteConversation = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this conversation log?')) return
+    if (!confirm(t('form.inbox.confirmDelete'))) return
     try {
       const response = await fetch(`/api/conversations/${id}`, {
         method: 'DELETE',
@@ -195,14 +209,22 @@ export function InboxView() {
 
   return (
     <div className="grid gap-6">
+      {fetchError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+        >
+          {fetchError}
+        </div>
+      )}
       {/* Warning Banner */}
       {warning && (
         <div className="flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/8 p-4 text-sm">
           <span className="text-lg leading-none mt-0.5">⚠️</span>
           <div>
-            <p className="font-semibold text-amber-700 dark:text-amber-400">Demo Mode — Database tables not yet set up</p>
+            <p className="font-semibold text-amber-700 dark:text-amber-400">{t('form.inbox.demoTitle')}</p>
             <p className="mt-0.5 text-amber-600/80 dark:text-amber-300/70">
-              To enable real data: Go to your{' '}
+              {t('form.inbox.demoHint')}{' '}
               <a href="https://supabase.com/dashboard" target="_blank" rel="noopener noreferrer" className="underline font-medium hover:opacity-80">
                 Supabase project
               </a>{' '}
@@ -218,7 +240,7 @@ export function InboxView() {
         {/* Search & Actions Header */}
         <div className="p-4 border-b border-border/50 space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="font-heading font-semibold text-foreground text-sm">Inbox Logs</h3>
+            <h3 className="font-heading font-semibold text-foreground text-sm">{t('form.inbox.title')}</h3>
             <button
               onClick={() => setIsAddOpen(true)}
               className="inline-flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary transition-all hover:bg-primary/20 hover:scale-105"
@@ -229,19 +251,19 @@ export function InboxView() {
 
           {/* Search bar */}
           <div className="relative">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground/60" />
+            <Search className="absolute start-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground/60" />
             <input
               type="text"
-              placeholder="Search conversations..."
+              placeholder={t('form.inbox.search')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-10 w-full rounded-xl border border-border bg-muted/30 pl-10 pr-4 text-sm outline-none transition-all placeholder:text-muted-foreground/50 focus:border-primary focus:ring-3 focus:ring-primary/10"
+              className="h-10 w-full rounded-xl border border-border bg-muted/30 ps-10 pe-4 text-sm outline-none transition-all placeholder:text-muted-foreground/50 focus:border-primary focus:ring-3 focus:ring-primary/10"
             />
           </div>
 
           {/* Channel Tabs */}
           <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-            {channels.map((chan) => (
+            {channelOptions.map((chan) => (
               <button
                 key={chan.id}
                 onClick={() => setSelectedChannel(chan.id)}
@@ -252,7 +274,7 @@ export function InboxView() {
                     : 'bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground',
                 )}
               >
-                {chan.label}
+                {t(chan.labelKey)}
               </button>
             ))}
           </div>
@@ -263,14 +285,14 @@ export function InboxView() {
           {isLoading ? (
             <div className="flex flex-col items-center justify-center py-20 gap-3">
               <div className="size-8 rounded-full border-2 border-primary/20 border-t-primary animate-spin" />
-              <p className="text-xs text-muted-foreground">Loading inbox...</p>
+              <p className="text-xs text-muted-foreground">{t('form.inbox.loading')}</p>
             </div>
           ) : conversations.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-20 text-center px-4">
               <FolderMinus className="size-8 text-muted-foreground/45 mb-2" />
-              <p className="text-sm font-medium text-foreground">No conversations found</p>
+              <p className="text-sm font-medium text-foreground">{t('form.inbox.empty')}</p>
               <p className="text-xs text-muted-foreground mt-1 max-w-[200px]">
-                Try adjusting your search query or add a log.
+                {t('form.inbox.emptyHintAdjust')}
               </p>
             </div>
           ) : (
@@ -290,10 +312,7 @@ export function InboxView() {
                     {convo.customer_name}
                   </span>
                   <span className="text-[10px] text-muted-foreground">
-                    {new Date(convo.created_at).toLocaleDateString([], {
-                      month: 'short',
-                      day: 'numeric',
-                    })}
+                    {formatDate(convo.created_at, lang, { month: 'short', day: 'numeric' })}
                   </span>
                 </div>
                 <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
@@ -331,7 +350,9 @@ export function InboxView() {
                   </h3>
                   <p className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
                     <Calendar className="size-3" />
-                    Saved on {new Date(selectedConversation.created_at).toLocaleString()}
+                    {t('form.inbox.savedOn', {
+                      date: formatDateTime(selectedConversation.created_at, lang),
+                    })}
                   </p>
                 </div>
               </div>
@@ -339,14 +360,14 @@ export function InboxView() {
                 <button
                   onClick={openEditModal}
                   className="flex size-9 items-center justify-center rounded-xl border border-border hover:bg-muted text-muted-foreground hover:text-foreground transition-all"
-                  title="Edit details"
+                  title={t('form.inbox.editDetails')}
                 >
                   <Edit2 className="size-4" />
                 </button>
                 <button
                   onClick={() => handleDeleteConversation(selectedConversation.id)}
                   className="flex size-9 items-center justify-center rounded-xl border border-border hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-all"
-                  title="Delete log"
+                  title={t('form.inbox.deleteLog')}
                 >
                   <Trash2 className="size-4" />
                 </button>
@@ -359,14 +380,14 @@ export function InboxView() {
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-                    <User className="size-3.5" /> Customer Inquiry
+                    <User className="size-3.5" /> {t('form.inbox.customerInquiry')}
                   </span>
                   <button
                     onClick={() => copyToClipboard(selectedConversation.customer_message, 'msg')}
                     className="text-xs text-muted-foreground/60 hover:text-foreground flex items-center gap-1 transition-all"
                   >
                     {copiedMessage ? <Check className="size-3 text-emerald-600" /> : <Copy className="size-3" />}
-                    {copiedMessage ? 'Copied' : 'Copy'}
+                    {copiedMessage ? t('form.common.copied') : t('form.common.copy')}
                   </button>
                 </div>
                 <div className="bg-muted/30 rounded-2xl border border-border/40 p-4">
@@ -381,14 +402,14 @@ export function InboxView() {
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-primary uppercase tracking-wider flex items-center gap-1.5">
-                      <MessageSquare className="size-3.5" /> AI Generated Response
+                      <MessageSquare className="size-3.5" /> {t('form.inbox.aiResponse')}
                     </span>
                     <button
                       onClick={() => copyToClipboard(selectedConversation.ai_reply!, 'reply')}
                       className="text-xs text-muted-foreground/60 hover:text-primary flex items-center gap-1 transition-all"
                     >
                       {copiedReply ? <Check className="size-3 text-emerald-600" /> : <Copy className="size-3" />}
-                      {copiedReply ? 'Copied' : 'Copy'}
+                      {copiedReply ? t('form.common.copied') : t('form.common.copy')}
                     </button>
                   </div>
                   <div className="bg-primary/5 rounded-2xl border border-primary/10 p-4">
@@ -402,21 +423,19 @@ export function InboxView() {
                 </div>
               ) : (
                 <div className="rounded-2xl border border-dashed border-border/80 bg-muted/15 p-6 text-center">
-                  <p className="text-sm text-muted-foreground font-medium">No reply saved yet</p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    You can edit the log to insert a customized response option.
-                  </p>
+                  <p className="text-sm text-muted-foreground font-medium">{t('form.inbox.noReplyYet')}</p>
+                  <p className="text-xs text-muted-foreground mt-1">{t('form.inbox.noReplyHint')}</p>
                 </div>
               )}
 
               {/* Tags Section */}
               <div className="pt-2 border-t border-border/40">
                 <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5 mb-2">
-                  <Hash className="size-3.5" /> Tags & Channels
+                  <Hash className="size-3.5" /> {t('form.inbox.tagsChannels')}
                 </span>
                 <div className="flex flex-wrap gap-2">
                   <span className="inline-flex items-center rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-                    Channel: {selectedConversation.channel}
+                    {t('form.inbox.channelPrefix', { name: selectedConversation.channel })}
                   </span>
                   {selectedConversation.tags?.map((tag) => (
                     <span
@@ -433,9 +452,9 @@ export function InboxView() {
         ) : (
           <div className="flex-1 flex flex-col items-center justify-center text-center p-6">
             <MessageCircle className="size-12 text-muted-foreground/40 mb-3" />
-            <h4 className="font-heading font-semibold text-foreground">Select a conversation</h4>
+            <h4 className="font-heading font-semibold text-foreground">{t('form.inbox.selectConversation')}</h4>
             <p className="text-sm text-muted-foreground mt-1 max-w-[280px]">
-              Choose a message card from the sidebar list to inspect the logs, copy text or modify tags.
+              {t('form.inbox.selectConversationDesc')}
             </p>
           </div>
         )}
@@ -451,10 +470,10 @@ export function InboxView() {
             >
               <X className="size-5" />
             </button>
-            <h3 className="font-heading font-bold text-lg text-foreground mb-4">Log Conversation</h3>
+            <h3 className="font-heading font-bold text-lg text-foreground mb-4">{t('form.inbox.logConversation')}</h3>
             <form onSubmit={handleAddConversation} className="space-y-4">
               <div className="grid gap-2">
-                <label className="text-sm font-medium text-foreground">Customer Name</label>
+                <label className="text-sm font-medium text-foreground">{t('form.inbox.customerName')}</label>
                 <input
                   type="text"
                   required
@@ -466,7 +485,7 @@ export function InboxView() {
               </div>
 
               <div className="grid gap-2">
-                <label className="text-sm font-medium text-foreground">Customer Message</label>
+                <label className="text-sm font-medium text-foreground">{t('form.inbox.customerMessageLabel')}</label>
                 <textarea
                   required
                   placeholder="Paste their message here..."
@@ -477,7 +496,7 @@ export function InboxView() {
               </div>
 
               <div className="grid gap-2">
-                <label className="text-sm font-medium text-foreground">AI / Saved Reply</label>
+                <label className="text-sm font-medium text-foreground">{t('form.inbox.aiSavedReply')}</label>
                 <textarea
                   placeholder="Insert the chosen reply option..."
                   value={newAiReply}
@@ -488,7 +507,7 @@ export function InboxView() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="grid gap-2">
-                  <label className="text-sm font-medium text-foreground">Channel</label>
+                  <label className="text-sm font-medium text-foreground">{t('form.inbox.channelLabel')}</label>
                   <select
                     value={newChannel}
                     onChange={(e) => setNewChannel(e.target.value)}
@@ -501,7 +520,7 @@ export function InboxView() {
                   </select>
                 </div>
                 <div className="grid gap-2">
-                  <label className="text-sm font-medium text-foreground">Tags (comma-separated)</label>
+                  <label className="text-sm font-medium text-foreground">{t('form.inbox.tagsLabel')}</label>
                   <input
                     type="text"
                     placeholder="order, sales, follow-up"
@@ -518,14 +537,14 @@ export function InboxView() {
                   onClick={() => setIsAddOpen(false)}
                   className="h-10 rounded-xl px-4 text-sm font-medium border border-border hover:bg-muted text-muted-foreground transition-all"
                 >
-                  Cancel
+                  {t('form.common.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={isSaving}
                   className="h-10 rounded-xl bg-primary text-primary-foreground px-5 text-sm font-medium shadow-sm transition-all hover:bg-primary/95 disabled:opacity-50"
                 >
-                  {isSaving ? 'Saving...' : 'Save Log'}
+                  {isSaving ? t('form.common.saving') : t('form.inbox.saveLog')}
                 </button>
               </div>
             </form>
@@ -543,10 +562,10 @@ export function InboxView() {
             >
               <X className="size-5" />
             </button>
-            <h3 className="font-heading font-bold text-lg text-foreground mb-4">Edit Conversation Log</h3>
+            <h3 className="font-heading font-bold text-lg text-foreground mb-4">{t('form.inbox.editLog')}</h3>
             <form onSubmit={handleEditConversation} className="space-y-4">
               <div className="grid gap-2">
-                <label className="text-sm font-medium text-foreground">Customer Name</label>
+                <label className="text-sm font-medium text-foreground">{t('form.inbox.customerName')}</label>
                 <input
                   type="text"
                   required
@@ -557,7 +576,7 @@ export function InboxView() {
               </div>
 
               <div className="grid gap-2">
-                <label className="text-sm font-medium text-foreground">Customer Message</label>
+                <label className="text-sm font-medium text-foreground">{t('form.inbox.customerMessageLabel')}</label>
                 <textarea
                   required
                   value={newCustomerMessage}
@@ -567,7 +586,7 @@ export function InboxView() {
               </div>
 
               <div className="grid gap-2">
-                <label className="text-sm font-medium text-foreground">AI / Saved Reply</label>
+                <label className="text-sm font-medium text-foreground">{t('form.inbox.aiSavedReply')}</label>
                 <textarea
                   value={newAiReply}
                   onChange={(e) => setNewAiReply(e.target.value)}
@@ -592,14 +611,14 @@ export function InboxView() {
                   onClick={() => setIsEditOpen(false)}
                   className="h-10 rounded-xl px-4 text-sm font-medium border border-border hover:bg-muted text-muted-foreground transition-all"
                 >
-                  Cancel
+                  {t('form.common.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={isSaving}
                   className="h-10 rounded-xl bg-primary text-primary-foreground px-5 text-sm font-medium shadow-sm transition-all hover:bg-primary/95 disabled:opacity-50"
                 >
-                  {isSaving ? 'Updating...' : 'Update Log'}
+                  {isSaving ? t('form.common.updating') : t('form.inbox.updateLog')}
                 </button>
               </div>
             </form>

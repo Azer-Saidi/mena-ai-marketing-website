@@ -1,3 +1,5 @@
+import type { TranslationKey } from '@/lib/i18n'
+
 export type PriceRange = 'budget' | 'mid_range' | 'premium'
 export type PostingFrequency = 'daily' | 'few_times_week' | 'weekly'
 export type PrimaryLanguage = 'ar' | 'en' | 'fr'
@@ -29,6 +31,7 @@ export type BusinessProfile = {
 export type BusinessProfileFormState = {
   status: 'idle' | 'success' | 'complete' | 'error'
   message: string | null
+  messageKey?: TranslationKey | null
 }
 
 export const BUSINESS_PROFILE_SELECT =

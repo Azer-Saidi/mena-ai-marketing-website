@@ -1,4 +1,5 @@
-import { Inbox } from 'lucide-react'
+import { Inbox, MessageSquareText } from 'lucide-react'
+import { DashboardPageHeader } from '@/components/dashboard/dashboard-page-header'
 import { DashboardShell } from '@/components/dashboard/dashboard-shell'
 import { InboxView } from '@/components/dashboard/inbox-view'
 import { createClient } from '@/lib/supabase/server'
@@ -17,22 +18,13 @@ export default async function InboxPage() {
 
   return (
     <DashboardShell userEmail={user?.email} activePath="/dashboard/inbox">
-      <section className="grid gap-2">
-        <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500/20 to-violet-500/5">
-            <Inbox className="size-5 text-violet-600 dark:text-violet-400" />
-          </div>
-          <div>
-            <h1 className="font-heading text-3xl font-bold tracking-tight text-foreground">
-              Client Inbox
-            </h1>
-            <p className="text-muted-foreground">
-              Manage saved customer conversations, search records, and edit AI replies for CRM organization.
-            </p>
-          </div>
-        </div>
-      </section>
-
+      <DashboardPageHeader
+        icon={Inbox}
+        iconClassName="size-5 text-violet-600 dark:text-violet-400"
+        iconBgClassName="flex size-10 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500/20 to-violet-500/5"
+        titleKey="form.page.inbox.title"
+        descriptionKey="form.page.inbox.desc"
+      />
       <InboxView />
     </DashboardShell>
   )

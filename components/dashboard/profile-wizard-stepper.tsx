@@ -2,7 +2,9 @@
 
 import { Check } from 'lucide-react'
 import { motion } from 'motion/react'
+import { useApp } from '@/components/providers'
 import { WIZARD_STEPS } from '@/lib/business-profile/completion'
+import { WIZARD_STEP_KEYS } from '@/lib/form-options'
 import { cn } from '@/lib/utils'
 
 type ProfileWizardStepperProps = {
@@ -11,36 +13,47 @@ type ProfileWizardStepperProps = {
 }
 
 export function ProfileWizardStepper({ currentStep, completedSteps }: ProfileWizardStepperProps) {
+  const { t } = useApp()
   const progress =
     WIZARD_STEPS.length > 1 ? (currentStep / (WIZARD_STEPS.length - 1)) * 100 : 0
+  const stepMeta = WIZARD_STEP_KEYS[currentStep]
+  const stepLabel = stepMeta ? t(stepMeta.labelKey) : ''
+  const stepDesc = stepMeta ? t(stepMeta.descKey) : ''
 
   return (
     <div className="grid gap-4">
       <div className="hidden sm:block">
         <p className="text-sm font-medium text-foreground">
-          Step {currentStep + 1} of {WIZARD_STEPS.length}: {WIZARD_STEPS[currentStep]?.label}
+          {t('form.wizard.stepOf', {
+            current: String(currentStep + 1),
+            total: String(WIZARD_STEPS.length),
+            label: stepLabel,
+          })}
         </p>
-        <p className="text-xs text-muted-foreground">{WIZARD_STEPS[currentStep]?.description}</p>
+        <p className="text-xs text-muted-foreground">{stepDesc}</p>
       </div>
 
       <div className="sm:hidden">
         <p className="text-sm font-medium text-foreground">
-          Step {currentStep + 1} of {WIZARD_STEPS.length}
+          {t('form.wizard.stepProgress', {
+            current: String(currentStep + 1),
+            total: String(WIZARD_STEPS.length),
+          })}
         </p>
-        <p className="text-xs text-primary">{WIZARD_STEPS[currentStep]?.label}</p>
+        <p className="text-xs text-primary">{stepLabel}</p>
       </div>
 
       <div className="relative px-1">
-        <div className="absolute left-4 right-4 top-4 h-0.5 rounded-full bg-muted rtl:left-4 rtl:right-4" />
+        <div className="absolute inset-x-4 top-4 h-0.5 rounded-full bg-muted" />
         <motion.div
-          className="absolute top-4 h-0.5 rounded-full bg-primary ltr:left-4 rtl:right-4"
+          className="absolute top-4 h-0.5 rounded-full bg-primary start-4"
           initial={false}
           animate={{ width: `calc((100% - 2rem) * ${progress / 100})` }}
           transition={{ duration: 0.45, ease: [0.4, 0, 0.2, 1] }}
         />
 
         <ol className="relative grid grid-cols-4 gap-2">
-          {WIZARD_STEPS.map((step, index) => {
+          {WIZARD_STEP_KEYS.map((step, index) => {
             const isComplete = completedSteps[index] || index < currentStep
             const isActive = index === currentStep
 
@@ -84,7 +97,7 @@ export function ProfileWizardStepper({ currentStep, completedSteps }: ProfileWiz
                     isActive ? 'text-primary' : 'text-muted-foreground',
                   )}
                 >
-                  {step.label}
+                  {t(step.labelKey)}
                 </span>
               </li>
             )

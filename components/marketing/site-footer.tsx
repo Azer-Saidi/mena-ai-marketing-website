@@ -12,15 +12,33 @@ export function SiteFooter() {
   const columns = [
     {
       title: t('footer.product'),
-      links: ['Features', 'Pricing', 'Browser Extension', 'Visual Studio', 'Changelog'],
+      links: [
+        { key: 'footer.link.features', label: t('footer.link.features') },
+        { key: 'footer.link.pricing', label: t('footer.link.pricing') },
+        { key: 'footer.link.extension', label: t('footer.link.extension') },
+        { key: 'footer.link.visualStudio', label: t('footer.link.visualStudio') },
+        { key: 'footer.link.changelog', label: t('footer.link.changelog') },
+      ],
     },
     {
       title: t('footer.company'),
-      links: ['About', 'Careers', 'Blog', 'Contact', 'Press'],
+      links: [
+        { key: 'footer.link.about', label: t('footer.link.about') },
+        { key: 'footer.link.careers', label: t('footer.link.careers') },
+        { key: 'footer.link.blog', label: t('footer.link.blog') },
+        { key: 'footer.link.contact', label: t('footer.link.contact') },
+        { key: 'footer.link.press', label: t('footer.link.press') },
+      ],
     },
     {
       title: t('footer.resources'),
-      links: ['Documentation', 'Help Center', 'Community', 'Dialect Guide', 'Status'],
+      links: [
+        { key: 'footer.link.docs', label: t('footer.link.docs') },
+        { key: 'footer.link.help', label: t('footer.link.help') },
+        { key: 'footer.link.community', label: t('footer.link.community') },
+        { key: 'footer.link.dialectGuide', label: t('footer.link.dialectGuide') },
+        { key: 'footer.link.status', label: t('footer.link.status') },
+      ],
     },
   ]
 
@@ -39,7 +57,7 @@ export function SiteFooter() {
                   key={i}
                   href="#"
                   className="flex size-9 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:border-primary hover:text-primary"
-                  aria-label="Social link"
+                  aria-label={t('common.socialLink')}
                 >
                   <Icon className="size-4" />
                 </Link>
@@ -52,12 +70,12 @@ export function SiteFooter() {
               <h3 className="text-sm font-semibold text-foreground">{col.title}</h3>
               <ul className="mt-4 flex flex-col gap-3">
                 {col.links.map((link) => (
-                  <li key={link}>
+                  <li key={link.key}>
                     <Link
                       href="#"
                       className="text-sm text-muted-foreground transition-colors hover:text-foreground"
                     >
-                      {link}
+                      {link.label}
                     </Link>
                   </li>
                 ))}

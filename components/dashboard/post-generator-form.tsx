@@ -3,21 +3,26 @@
 import * as React from 'react'
 import { useSearchParams } from 'next/navigation'
 import { CalendarDays, Check, Copy, Loader2, RefreshCw, Save, Sparkles, Wand2 } from 'lucide-react'
+import { useApp } from '@/components/providers'
+import {
+  ARABIC_DIALECTS,
+  CONTENT_LANGUAGES,
+  POST_LENGTHS,
+  POST_PLATFORMS,
+  POST_TONES,
+} from '@/lib/form-options'
+import type { TranslationKey } from '@/lib/i18n'
+import { resolveApiError, resolveApiWarning } from '@/lib/resolve-api-message'
 import { cn } from '@/lib/utils'
 
-const platforms = ['Instagram', 'Facebook', 'WhatsApp Status']
-const tones = ['Professional', 'Friendly', 'Witty', 'Persuasive', 'Promotional']
-const lengths = ['Short', 'Medium', 'Long']
-const languages = ['Arabic', 'English']
-const dialects = ['Egyptian', 'Khaleeji', 'Maghrebi', 'Levantine']
-
 export function PostGeneratorForm() {
+  const { t } = useApp()
   const searchParams = useSearchParams()
-  const [platform, setPlatform] = React.useState(platforms[0])
-  const [tone, setTone] = React.useState(tones[1])
-  const [length, setLength] = React.useState(lengths[1])
-  const [language, setLanguage] = React.useState(languages[0])
-  const [dialect, setDialect] = React.useState(dialects[0])
+  const [platform, setPlatform] = React.useState<string>(POST_PLATFORMS[0].value)
+  const [tone, setTone] = React.useState<string>(POST_TONES[1].value)
+  const [length, setLength] = React.useState<string>(POST_LENGTHS[1].value)
+  const [language, setLanguage] = React.useState<string>(CONTENT_LANGUAGES[0].value)
+  const [dialect, setDialect] = React.useState<string>(ARABIC_DIALECTS[0].value)
   const [topic, setTopic] = React.useState('')
   const [audience, setAudience] = React.useState('')
   const [draft, setDraft] = React.useState('')
@@ -44,193 +49,184 @@ export function PostGeneratorForm() {
     try {
       const response = await fetch('/api/generate-post', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          platform,
-          tone,
-          length,
-          language,
-          dialect,
-          topic,
-          audience,
-        }),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ platform, tone, length, language, dialect, topic, audience }),
       })
 
       const data = await response.json()
 
-      if (response.status === 429 && data.error?.startsWith('Too many requests')) {
-        setError("You're generating requests too quickly — please wait a few seconds.")
+      if (response.status === 429 && data.errorCode === 'RATE_LIMIT') {
+        setError(t('form.post.error.rateLimit'))
         return
       }
 
       if (!response.ok) {
-        throw new Error(data.error || 'Unable to generate a post.')
+        throw new Error(resolveApiError(data, t))
       }
 
       setDraft(data.text)
       setPostId(data.id)
       setStatus(
         data.mode === 'demo'
-          ? 'Generated in demo mode. Check your AI provider key/model for live output.'
+          ? t('form.post.status.demo')
           : data.saved
-            ? 'Generated and saved.'
-            : 'Generated, but not saved.',
+            ? t('form.post.status.saved')
+            : t('form.post.status.unsaved'),
       )
 
-      if (data.warning) setError(data.warning)
+      const warning = resolveApiWarning(data, t)
+      if (warning) setError(warning)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to generate a post.')
+      setError(err instanceof Error ? err.message : t('api.error.generatePostFailed'))
     } finally {
       setIsGenerating(false)
     }
-  }, [audience, dialect, language, length, platform, tone, topic])
+  }, [audience, dialect, language, length, platform, t, tone, topic])
 
   const copyDraft = React.useCallback(async () => {
     if (!draft) return
     await navigator.clipboard.writeText(draft)
     setCopied(true)
-    setStatus('Copied to clipboard.')
+    setStatus(t('form.post.status.copied'))
     setTimeout(() => setCopied(false), 2000)
-  }, [draft])
+  }, [draft, t])
 
-  const updatePostSchedule = React.useCallback(async (nextStatus: 'draft' | 'scheduled') => {
-    if (!postId) {
-      setError('Generate a post first before saving or scheduling.')
-      return
-    }
-    setError('')
-    try {
-      const response = await fetch(`/api/calendar/${postId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          status: nextStatus,
-          scheduledFor:
-            nextStatus === 'scheduled'
-              ? new Date(scheduledFor).toISOString()
-              : null,
-        }),
-      })
-      const data = await response.json()
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to update post.')
+  const updatePostSchedule = React.useCallback(
+    async (nextStatus: 'draft' | 'scheduled') => {
+      if (!postId) {
+        setError(t('form.post.error.generateFirst'))
+        return
       }
-      setStatus(
-        nextStatus === 'scheduled'
-          ? 'Scheduled successfully. This is queued as a reminder, not auto-publishing.'
-          : 'Saved as draft.',
-      )
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update post.')
-    }
-  }, [postId, scheduledFor])
+      setError('')
+      try {
+        const response = await fetch(`/api/calendar/${postId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            status: nextStatus,
+            scheduledFor:
+              nextStatus === 'scheduled' ? new Date(scheduledFor).toISOString() : null,
+          }),
+        })
+        const data = await response.json()
+        if (!response.ok) {
+          throw new Error(resolveApiError(data, t))
+        }
+        setStatus(
+          nextStatus === 'scheduled'
+            ? t('form.post.status.scheduled')
+            : t('form.post.status.draftSaved'),
+        )
+      } catch (err) {
+        setError(err instanceof Error ? err.message : t('api.error.updatePostFailed'))
+      }
+    },
+    [postId, scheduledFor, t],
+  )
+
+  const isArabic = language === 'Arabic'
 
   return (
     <section id="post-generator" className="scroll-mt-20">
-      {/* Section header */}
       <div className="mb-6">
         <div className="flex items-center gap-3">
           <div className="flex size-10 items-center justify-center rounded-xl bg-linear-to-br from-primary/20 to-primary/5">
             <Wand2 className="size-5 text-primary" />
           </div>
           <div>
-            <h2 className="font-heading text-xl font-bold text-foreground">AI Post Generator</h2>
-            <p className="text-sm text-muted-foreground">
-              Create localized social content in seconds
-            </p>
+            <h2 className="font-heading text-xl font-bold text-foreground">{t('form.post.title')}</h2>
+            <p className="text-sm text-muted-foreground">{t('form.post.subtitle')}</p>
           </div>
         </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(340px,0.8fr)]">
-        {/* Input panel */}
         <div className="rounded-2xl border border-border/50 bg-card shadow-sm">
           <div className="border-b border-border/50 p-5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary ring-1 ring-inset ring-primary/20">
                 <Sparkles className="size-3" />
-                AI Powered
+                {t('form.post.aiPowered')}
               </span>
               <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-500/20 dark:text-emerald-400">
-                Connected to API
+                {t('form.post.connected')}
               </span>
             </div>
           </div>
 
           <div className="p-5">
             <div className="grid gap-5" suppressHydrationWarning>
-              {/* Topic */}
               <div className="grid gap-2">
                 <label htmlFor="topic" className="text-sm font-medium text-foreground">
-                  Topic or offer <span className="text-destructive">*</span>
+                  {t('form.post.topic')} <span className="text-destructive">*</span>
                 </label>
                 <input
                   id="topic"
                   value={topic}
                   suppressHydrationWarning
                   onChange={(e) => setTopic(e.target.value)}
-                  placeholder="Ramadan dessert box, summer sale, new service..."
+                  placeholder={t('form.post.topicPlaceholder')}
                   className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm outline-none transition-all placeholder:text-muted-foreground/60 focus:border-primary focus:ring-4 focus:ring-primary/10"
                 />
               </div>
 
-              {/* Audience */}
               <div className="grid gap-2">
                 <label htmlFor="audience" className="text-sm font-medium text-foreground">
-                  Target audience
+                  {t('form.post.audience')}
                 </label>
                 <input
                   id="audience"
                   value={audience}
                   suppressHydrationWarning
                   onChange={(e) => setAudience(e.target.value)}
-                  placeholder="Busy parents in Cairo, boutique shoppers in Dubai..."
+                  placeholder={t('form.post.audiencePlaceholder')}
                   className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm outline-none transition-all placeholder:text-muted-foreground/60 focus:border-primary focus:ring-4 focus:ring-primary/10"
                 />
               </div>
 
-              {/* Selectors row */}
               <div className="grid gap-4 sm:grid-cols-2">
                 <ChipSelect
-                  label="Platform"
+                  label={t('form.post.platform')}
                   value={platform}
-                  options={platforms}
+                  options={POST_PLATFORMS}
                   onChange={setPlatform}
+                  t={t}
                 />
                 <ChipSelect
-                  label="Tone"
+                  label={t('form.post.tone')}
                   value={tone}
-                  options={tones}
+                  options={POST_TONES}
                   onChange={setTone}
+                  t={t}
                 />
               </div>
 
               <div className="grid gap-4 sm:grid-cols-3">
                 <ChipSelect
-                  label="Length"
+                  label={t('form.post.length')}
                   value={length}
-                  options={lengths}
+                  options={POST_LENGTHS}
                   onChange={setLength}
+                  t={t}
                 />
                 <ChipSelect
-                  label="Language"
+                  label={t('form.post.language')}
                   value={language}
-                  options={languages}
+                  options={CONTENT_LANGUAGES}
                   onChange={setLanguage}
+                  t={t}
                 />
-                {language === 'Arabic' && (
+                {isArabic && (
                   <ChipSelect
-                    label="Dialect"
+                    label={t('form.post.dialect')}
                     value={dialect}
-                    options={dialects}
+                    options={ARABIC_DIALECTS}
                     onChange={setDialect}
+                    t={t}
                   />
                 )}
               </div>
 
-              {/* Error */}
               {error && (
                 <div className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
                   <span className="mt-0.5 shrink-0">⚠️</span>
@@ -238,7 +234,6 @@ export function PostGeneratorForm() {
                 </div>
               )}
 
-              {/* Status */}
               {status && !error && (
                 <div className="flex items-start gap-2 rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm text-primary">
                   <Check className="mt-0.5 size-4 shrink-0" />
@@ -246,7 +241,6 @@ export function PostGeneratorForm() {
                 </div>
               )}
 
-              {/* Generate button */}
               <button
                 type="button"
                 onClick={generatePost}
@@ -264,36 +258,36 @@ export function PostGeneratorForm() {
                 ) : (
                   <Sparkles className="size-4" />
                 )}
-                {isGenerating ? 'Generating...' : 'Generate draft'}
+                {isGenerating ? t('form.post.generating') : t('form.post.generate')}
               </button>
             </div>
           </div>
         </div>
 
-        {/* Output panel */}
         <div className="rounded-2xl border border-border/50 bg-card shadow-sm">
           <div className="border-b border-border/50 p-5">
-            <h3 className="font-medium text-foreground">Generated Draft</h3>
+            <h3 className="font-medium text-foreground">{t('form.post.draftTitle')}</h3>
             <p className="mt-1 text-xs text-muted-foreground">
-              {postId ? `Saved • ID: ${postId}` : 'Your AI-generated post will appear here'}
+              {postId
+                ? t('form.post.draftSaved', { id: postId })
+                : t('form.post.draftEmpty')}
             </p>
           </div>
 
           <div className="p-5">
             <div className="grid gap-4">
-              {/* Draft output */}
               <div className="relative">
                 <textarea
                   value={draft}
                   suppressHydrationWarning
                   onChange={(e) => setDraft(e.target.value)}
-                  placeholder="✨ Click 'Generate draft' to create your post..."
+                  placeholder={t('form.post.draftPlaceholder')}
                   className={cn(
                     'min-h-[280px] w-full resize-none rounded-xl border border-border bg-muted/30 p-4 text-sm leading-relaxed outline-none transition-all',
                     'placeholder:text-muted-foreground/50 focus:border-primary focus:ring-4 focus:ring-primary/10',
-                    draft && language === 'Arabic' && 'text-right font-arabic',
+                    isArabic && draft && 'text-right font-arabic',
                   )}
-                  dir={draft && language === 'Arabic' ? 'rtl' : 'ltr'}
+                  dir={isArabic && draft ? 'rtl' : 'ltr'}
                 />
                 {isGenerating && (
                   <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-card/80 backdrop-blur-sm">
@@ -303,14 +297,13 @@ export function PostGeneratorForm() {
                         <div className="absolute inset-0 size-12 animate-spin rounded-full border-2 border-transparent border-t-primary" />
                       </div>
                       <p className="text-sm font-medium text-muted-foreground">
-                        Crafting your post...
+                        {t('form.post.crafting')}
                       </p>
                     </div>
                   </div>
                 )}
               </div>
 
-              {/* Action buttons */}
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
@@ -324,12 +317,8 @@ export function PostGeneratorForm() {
                     copied && 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
                   )}
                 >
-                  {copied ? (
-                    <Check className="size-3.5" />
-                  ) : (
-                    <Copy className="size-3.5" />
-                  )}
-                  {copied ? 'Copied!' : 'Copy'}
+                  {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+                  {copied ? t('form.common.copied') : t('form.common.copy')}
                 </button>
                 <button
                   type="button"
@@ -339,7 +328,7 @@ export function PostGeneratorForm() {
                   className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3.5 text-sm font-medium text-muted-foreground transition-all hover:bg-muted hover:text-foreground disabled:opacity-40 disabled:pointer-events-none"
                 >
                   <Save className="size-3.5" />
-                  {postId ? 'Save draft' : 'Save'}
+                  {postId ? t('form.common.saveDraft') : t('form.common.save')}
                 </button>
                 <button
                   type="button"
@@ -349,7 +338,7 @@ export function PostGeneratorForm() {
                   className="inline-flex h-9 items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3.5 text-sm font-medium text-primary transition-all hover:bg-primary/10 hover:text-primary disabled:opacity-40 disabled:pointer-events-none"
                 >
                   <CalendarDays className="size-3.5" />
-                  Schedule for later
+                  {t('form.post.schedule')}
                 </button>
                 <button
                   type="button"
@@ -359,12 +348,12 @@ export function PostGeneratorForm() {
                   className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3.5 text-sm font-medium text-muted-foreground transition-all hover:bg-muted hover:text-foreground disabled:opacity-40 disabled:pointer-events-none"
                 >
                   <RefreshCw className={cn('size-3.5', isGenerating && 'animate-spin')} />
-                  Regenerate
+                  {t('form.common.regenerate')}
                 </button>
               </div>
               <div className="grid gap-2 rounded-xl border border-border/60 bg-muted/20 p-3">
                 <label htmlFor="scheduled-for" className="text-xs font-medium text-foreground">
-                  Schedule date and time
+                  {t('form.post.scheduleDate')}
                 </label>
                 <input
                   id="scheduled-for"
@@ -373,9 +362,7 @@ export function PostGeneratorForm() {
                   onChange={(e) => setScheduledFor(e.target.value)}
                   className="h-9 rounded-lg border border-border bg-background px-3 text-sm outline-none transition-all focus:border-primary focus:ring-3 focus:ring-primary/10"
                 />
-                <p className="text-xs text-muted-foreground">
-                  Scheduling is a planning reminder only. Posts are not auto-published yet.
-                </p>
+                <p className="text-xs text-muted-foreground">{t('form.post.scheduleHint')}</p>
               </div>
             </div>
           </div>
@@ -390,11 +377,13 @@ function ChipSelect({
   value,
   options,
   onChange,
+  t,
 }: {
   label: string
   value: string
-  options: string[]
+  options: readonly { value: string; key: TranslationKey }[]
   onChange: (value: string) => void
+  t: (key: TranslationKey, params?: Record<string, string>) => string
 }) {
   return (
     <div className="grid gap-2">
@@ -402,18 +391,18 @@ function ChipSelect({
       <div className="flex flex-wrap gap-1.5">
         {options.map((option) => (
           <button
-            key={option}
+            key={option.value}
             type="button"
-            onClick={() => onChange(option)}
+            onClick={() => onChange(option.value)}
             suppressHydrationWarning
             className={cn(
               'inline-flex h-8 items-center rounded-lg px-3 text-xs font-medium transition-all duration-200',
-              value === option
+              value === option.value
                 ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/20'
                 : 'bg-muted/80 text-muted-foreground hover:bg-muted hover:text-foreground ring-1 ring-inset ring-border/50',
             )}
           >
-            {option}
+            {t(option.key)}
           </button>
         ))}
       </div>

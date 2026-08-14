@@ -15,7 +15,7 @@ import { LANGUAGES } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
 export function LanguageSwitcher({ variant = 'ghost' }: { variant?: 'ghost' | 'outline' }) {
-  const { lang, setLang, dir } = useApp()
+  const { lang, setLang, dir, t } = useApp()
   const current = LANGUAGES.find((l) => l.code === lang)
 
   return (
@@ -33,7 +33,7 @@ export function LanguageSwitcher({ variant = 'ghost' }: { variant?: 'ghost' | 'o
       />
       <DropdownMenuContent align="end" className="w-44">
         <DropdownMenuGroup>
-          <DropdownMenuLabel>Language</DropdownMenuLabel>
+          <DropdownMenuLabel>{t('common.language')}</DropdownMenuLabel>
           {LANGUAGES.map((l) => (
             <DropdownMenuItem
               key={l.code}

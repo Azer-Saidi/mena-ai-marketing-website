@@ -12,9 +12,17 @@ export type ParsedWhatsAppNumber = {
   localNumber: string
 }
 
+export type WhatsAppValidationCode =
+  | 'COUNTRY_REQUIRED'
+  | 'INVALID_LENGTH'
+  | 'INCOMPLETE'
+  | 'INVALID'
+
 export type WhatsAppValidationResult = {
   valid: boolean
   message: string | null
+  code: WhatsAppValidationCode | null
+  params?: Record<string, string>
 }
 
 export function stripLocalDigits(value: string): string {
@@ -84,11 +92,15 @@ export function validateWhatsAppLocalNumber(
   const digits = stripLocalDigits(localNumber)
 
   if (!digits) {
-    return { valid: true, message: null }
+    return { valid: true, message: null, code: null }
   }
 
   if (!country) {
-    return { valid: false, message: 'Select a country code for your WhatsApp number.' }
+    return {
+      valid: false,
+      message: 'Select a country code for your WhatsApp number.',
+      code: 'COUNTRY_REQUIRED',
+    }
   }
 
   if (digits.length < country.localDigitsMin || digits.length > country.localDigitsMax) {
@@ -99,10 +111,16 @@ export function validateWhatsAppLocalNumber(
     return {
       valid: false,
       message: `Enter a valid ${country.name} number (${rangeLabel} after ${country.dialCode}).`,
+      code: 'INVALID_LENGTH',
+      params: {
+        country: country.name,
+        range: rangeLabel,
+        dialCode: country.dialCode,
+      },
     }
   }
 
-  return { valid: true, message: null }
+  return { valid: true, message: null, code: null }
 }
 
 export function validateWhatsAppNumber(
@@ -111,7 +129,7 @@ export function validateWhatsAppNumber(
 ): WhatsAppValidationResult {
   const trimmed = stored?.trim() ?? ''
   if (!trimmed) {
-    return { valid: true, message: null }
+    return { valid: true, message: null, code: null }
   }
 
   const parsed = parseWhatsAppNumber(trimmed, countryHint)
@@ -126,10 +144,14 @@ export function validateWhatsAppNumber(
   }
 
   if (!parsed.dialCode || !parsed.localNumber) {
-    return { valid: false, message: 'Enter a complete WhatsApp number with country code.' }
+    return {
+      valid: false,
+      message: 'Enter a complete WhatsApp number with country code.',
+      code: 'INCOMPLETE',
+    }
   }
 
-  return { valid: true, message: null }
+  return { valid: true, message: null, code: null }
 }
 
 export function normalizeWhatsAppNumber(

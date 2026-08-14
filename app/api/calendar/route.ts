@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { ApiErrorCode, ApiWarningCode, apiError, apiWarningFields } from '@/lib/api-errors'
 import { createClient } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
 
@@ -36,7 +37,7 @@ export async function GET(request: Request) {
   if (!isSupabaseConfigured) {
     return NextResponse.json({
       items: mockCalendarItems,
-      warning: 'Supabase is not configured. Displaying demo calendar items.',
+      ...apiWarningFields(ApiWarningCode.DEMO_CALENDAR),
       isDemo: true,
     })
   }
@@ -47,7 +48,7 @@ export async function GET(request: Request) {
   } = await supabase.auth.getUser()
 
   if (!user) {
-    return NextResponse.json({ error: 'You must sign in first.' }, { status: 401 })
+    return apiError(ApiErrorCode.AUTH_REQUIRED, 401)
   }
 
   const { searchParams } = new URL(request.url)
@@ -101,7 +102,11 @@ export async function GET(request: Request) {
       if (error.code === 'PGRST205') {
         return NextResponse.json({
           items: mockCalendarItems,
-          warning: 'Database tables missing. Run supabase/schema.sql in Supabase. Displaying demo items.',
+          ...apiWarningFields(
+            ApiWarningCode.DB_TABLES_MISSING_CALENDAR,
+            undefined,
+            'Database tables missing. Run supabase/schema.sql in Supabase. Displaying demo items.',
+          ),
           isDemo: true,
         })
       }
@@ -121,10 +126,7 @@ export async function GET(request: Request) {
         })) ?? [],
     })
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Failed to fetch calendar items.' },
-      { status: 500 },
-    )
+    return apiError(ApiErrorCode.FETCH_CALENDAR_FAILED, 500)
   }
 }
 
@@ -143,7 +145,7 @@ export async function POST(request: Request) {
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       },
-      warning: 'Supabase is not configured. Saved in demo session only.',
+      ...apiWarningFields(ApiWarningCode.DEMO_CALENDAR_SAVE),
       isDemo: true,
     })
   }
@@ -154,7 +156,7 @@ export async function POST(request: Request) {
   } = await supabase.auth.getUser()
 
   if (!user) {
-    return NextResponse.json({ error: 'You must sign in first.' }, { status: 401 })
+    return apiError(ApiErrorCode.AUTH_REQUIRED, 401)
   }
 
   try {
@@ -162,7 +164,7 @@ export async function POST(request: Request) {
     const { postId, scheduledFor } = body
 
     if (!postId || !scheduledFor) {
-      return NextResponse.json({ error: 'postId and scheduledFor are required.' }, { status: 400 })
+      return apiError(ApiErrorCode.POST_ID_SCHEDULE_REQUIRED, 400)
     }
 
     const { data: item, error } = await supabase
@@ -194,9 +196,6 @@ export async function POST(request: Request) {
       },
     })
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Failed to save calendar item.' },
-      { status: 500 },
-    )
+    return apiError(ApiErrorCode.SAVE_CALENDAR_FAILED, 500)
   }
 }

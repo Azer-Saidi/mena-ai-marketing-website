@@ -1,3 +1,5 @@
+'use client'
+
 import Link from 'next/link'
 import { ArrowRight, LockKeyhole, Mail, UserRound } from 'lucide-react'
 import { signIn, signUp } from '@/app/auth/actions'
@@ -13,17 +15,18 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Logo } from '@/components/logo'
+import { LanguageSwitcher } from '@/components/language-switcher'
+import { useApp } from '@/components/providers'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
+import type { TranslationKey } from '@/lib/i18n'
 
 type AuthMode = 'login' | 'register'
 
-const messageMap: Record<string, string> = {
-  'supabase-not-configured':
-    'Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to enable auth.',
-  'check-email': 'Check your email and click the confirmation link to activate your account.',
-  'missing-confirmation-code': 'The confirmation link is missing its verification code.',
-  'email rate limit exceeded':
-    'Too many confirmation emails were requested. Please wait a while before trying again.',
+const messageKeyMap: Record<string, TranslationKey> = {
+  'supabase-not-configured': 'auth.error.supabaseNotConfigured',
+  'check-email': 'auth.error.checkEmail',
+  'missing-confirmation-code': 'auth.error.missingConfirmationCode',
+  'email rate limit exceeded': 'auth.error.emailRateLimit',
 }
 
 export function AuthForm({
@@ -35,28 +38,36 @@ export function AuthForm({
   message?: string
   next?: string
 }) {
+  const { t } = useApp()
   const isLogin = mode === 'login'
   const action = isLogin ? signIn : signUp
-  const title = isLogin ? 'Sign in to MENA AI' : 'Create your workspace'
-  const description = isLogin
-    ? 'Continue to your AI marketing dashboard.'
-    : 'Start the MVP flow with a free workspace.'
-  const resolvedMessage = message ? messageMap[message] ?? message : null
+  const title = isLogin ? t('auth.login.title') : t('auth.register.title')
+  const description = isLogin ? t('auth.login.desc') : t('auth.register.desc')
+  const resolvedMessage = message
+    ? messageKeyMap[message]
+      ? t(messageKeyMap[message])
+      : message
+    : null
 
   return (
     <main className="grid min-h-screen place-items-center bg-muted/25 px-4 py-10">
       <div className="grid w-full max-w-md gap-5">
-        <Link href="/" className="mx-auto" aria-label="MENA AI home">
-          <Logo />
-        </Link>
+        <div className="flex items-center justify-between gap-3">
+          <Link href="/" className="mx-auto" aria-label={t('common.homeAria')}>
+            <Logo />
+          </Link>
+          <LanguageSwitcher variant="outline" />
+        </div>
 
         <Card className="rounded-lg">
           <CardHeader>
             <div className="flex items-center justify-between gap-3">
               <Badge variant={isSupabaseConfigured ? 'secondary' : 'destructive'}>
-                {isSupabaseConfigured ? 'Supabase ready' : 'Setup needed'}
+                {isSupabaseConfigured ? t('auth.supabaseReady') : t('auth.setupNeeded')}
               </Badge>
-              <Badge variant="outline">{isLogin ? 'Login' : 'Register'}</Badge>
+              <Badge variant="outline">
+                {isLogin ? t('auth.login.badge') : t('auth.register.badge')}
+              </Badge>
             </div>
             <CardTitle className="text-2xl">{title}</CardTitle>
             <CardDescription>{description}</CardDescription>
@@ -68,30 +79,39 @@ export function AuthForm({
               {!isLogin && (
                 <>
                   <div className="grid gap-2">
-                    <Label htmlFor="full_name">Full name</Label>
+                    <Label htmlFor="full_name">{t('auth.fullName')}</Label>
                     <div className="relative">
-                      <UserRound className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                      <Input id="full_name" name="full_name" className="pl-8" placeholder="Layla Haddad" />
+                      <UserRound className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                      <Input
+                        id="full_name"
+                        name="full_name"
+                        className="ps-8"
+                        placeholder="Layla Haddad"
+                      />
                     </div>
                   </div>
 
                   <div className="grid gap-2">
-                    <Label htmlFor="business_name">Business name</Label>
-                    <Input id="business_name" name="business_name" placeholder="Layla Beauty Salon" />
+                    <Label htmlFor="business_name">{t('auth.businessName')}</Label>
+                    <Input
+                      id="business_name"
+                      name="business_name"
+                      placeholder="Layla Beauty Salon"
+                    />
                   </div>
                 </>
               )}
 
               <div className="grid gap-2">
-                <Label htmlFor="email">Email</Label>
+                <Label htmlFor="email">{t('auth.email')}</Label>
                 <div className="relative">
-                  <Mail className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Mail className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     id="email"
                     name="email"
                     type="email"
                     autoComplete="email"
-                    className="pl-8"
+                    className="ps-8"
                     placeholder="you@business.com"
                     required
                   />
@@ -99,15 +119,15 @@ export function AuthForm({
               </div>
 
               <div className="grid gap-2">
-                <Label htmlFor="password">Password</Label>
+                <Label htmlFor="password">{t('auth.password')}</Label>
                 <div className="relative">
-                  <LockKeyhole className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <LockKeyhole className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     id="password"
                     name="password"
                     type="password"
                     autoComplete={isLogin ? 'current-password' : 'new-password'}
-                    className="pl-8"
+                    className="ps-8"
                     minLength={6}
                     required
                   />
@@ -121,18 +141,18 @@ export function AuthForm({
               )}
 
               <Button className="mt-2 gap-2" type="submit">
-                {isLogin ? 'Sign in' : 'Create account'}
+                {isLogin ? t('auth.signIn') : t('auth.createAccount')}
                 <ArrowRight data-icon="inline-end" />
               </Button>
             </form>
 
             <p className="mt-5 text-center text-sm text-muted-foreground">
-              {isLogin ? 'No account yet?' : 'Already have an account?'}{' '}
+              {isLogin ? t('auth.noAccount') : t('auth.hasAccount')}{' '}
               <Link
                 href={isLogin ? '/register' : '/login'}
                 className="font-medium text-primary hover:underline"
               >
-                {isLogin ? 'Create one' : 'Sign in'}
+                {isLogin ? t('auth.createOne') : t('auth.signIn')}
               </Link>
             </p>
           </CardContent>

@@ -1,4 +1,11 @@
+import { appDictionaries } from '@/lib/i18n-app'
+import { errorDictionaries } from '@/lib/i18n-errors'
+import { formDictionaries } from '@/lib/i18n-forms'
+
 export type Lang = 'en' | 'ar' | 'fr'
+
+export const LANG_STORAGE_KEY = 'mena-ai-lang'
+export const LANG_COOKIE = 'mena-ai-lang'
 
 export const LANGUAGES: { code: Lang; label: string; native: string; dir: 'ltr' | 'rtl' }[] = [
   { code: 'en', label: 'English', native: 'English', dir: 'ltr' },
@@ -95,6 +102,9 @@ export const dictionaries = {
     'footer.company': 'Company',
     'footer.resources': 'Resources',
     'footer.rights': 'All rights reserved.',
+    ...appDictionaries.en,
+    ...errorDictionaries.en,
+    ...formDictionaries.en,
   },
   ar: {
     'nav.features': 'المميزات',
@@ -184,6 +194,9 @@ export const dictionaries = {
     'footer.company': 'الشركة',
     'footer.resources': 'الموارد',
     'footer.rights': 'جميع الحقوق محفوظة.',
+    ...appDictionaries.ar,
+    ...errorDictionaries.ar,
+    ...formDictionaries.ar,
   },
   fr: {
     'nav.features': 'Fonctionnalités',
@@ -273,6 +286,9 @@ export const dictionaries = {
     'footer.company': 'Entreprise',
     'footer.resources': 'Ressources',
     'footer.rights': 'Tous droits réservés.',
+    ...appDictionaries.fr,
+    ...errorDictionaries.fr,
+    ...formDictionaries.fr,
   },
 } as const
 

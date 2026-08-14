@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { ApiErrorCode, ApiWarningCode, apiError, apiWarningFields } from '@/lib/api-errors'
 import { createClient } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
 
@@ -36,7 +37,7 @@ export async function GET(request: Request) {
   if (!isSupabaseConfigured) {
     return NextResponse.json({
       conversations: mockConversations,
-      warning: 'Supabase is not configured. Displaying demo logs.',
+      ...apiWarningFields(ApiWarningCode.DEMO_CONVERSATIONS),
       isDemo: true,
     })
   }
@@ -47,7 +48,7 @@ export async function GET(request: Request) {
   } = await supabase.auth.getUser()
 
   if (!user) {
-    return NextResponse.json({ error: 'You must sign in first.' }, { status: 401 })
+    return apiError(ApiErrorCode.AUTH_REQUIRED, 401)
   }
 
   const { searchParams } = new URL(request.url)
@@ -85,7 +86,11 @@ export async function GET(request: Request) {
         }
         return NextResponse.json({
           conversations: filtered,
-          warning: 'Database tables missing. Run supabase/schema.sql in Supabase. Displaying demo logs.',
+          ...apiWarningFields(
+            ApiWarningCode.DB_TABLES_MISSING_CONVERSATIONS,
+            undefined,
+            'Database tables missing. Run supabase/schema.sql in Supabase. Displaying demo logs.',
+          ),
           isDemo: true,
         })
       }
@@ -105,19 +110,13 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ conversations: filtered })
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Failed to fetch conversations.' },
-      { status: 500 },
-    )
+    return apiError(ApiErrorCode.FETCH_CONVERSATIONS_FAILED, 500)
   }
 }
 
 export async function POST(request: Request) {
   if (!isSupabaseConfigured) {
-    return NextResponse.json(
-      { error: 'Supabase is not configured yet.' },
-      { status: 503 },
-    )
+    return apiError(ApiErrorCode.SUPABASE_NOT_CONFIGURED, 503, undefined, 'Supabase is not configured yet.')
   }
 
   const supabase = await createClient()
@@ -126,7 +125,7 @@ export async function POST(request: Request) {
   } = await supabase.auth.getUser()
 
   if (!user) {
-    return NextResponse.json({ error: 'You must sign in first.' }, { status: 401 })
+    return apiError(ApiErrorCode.AUTH_REQUIRED, 401)
   }
 
   try {
@@ -134,7 +133,7 @@ export async function POST(request: Request) {
     const { customerName, customerMessage, aiReply, channel, tags } = body
 
     if (!customerMessage) {
-      return NextResponse.json({ error: 'Customer message is required.' }, { status: 400 })
+      return apiError(ApiErrorCode.CUSTOMER_MESSAGE_REQUIRED, 400)
     }
 
     const { data: conversation, error } = await supabase
@@ -165,7 +164,11 @@ export async function POST(request: Request) {
             created_at: new Date().toISOString(),
             updated_at: new Date().toISOString(),
           },
-          warning: 'Database tables missing. Saved in demo session memory only.',
+          ...apiWarningFields(
+            ApiWarningCode.DEMO_CONVERSATION_SAVE,
+            undefined,
+            'Database tables missing. Saved in demo session memory only.',
+          ),
           isDemo: true,
         })
       }
@@ -174,9 +177,6 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ conversation })
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Failed to save conversation.' },
-      { status: 500 },
-    )
+    return apiError(ApiErrorCode.SAVE_CONVERSATION_FAILED, 500)
   }
 }

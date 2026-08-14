@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { ApiErrorCode, ApiWarningCode, apiError, apiWarningFields } from '@/lib/api-errors'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
 import { createClient } from '@/lib/supabase/server'
 
@@ -7,7 +8,7 @@ export async function POST() {
     return NextResponse.json({
       ok: true,
       isDemo: true,
-      warning: 'Supabase is not configured. Extension connect ping is running in demo mode.',
+      ...apiWarningFields(ApiWarningCode.DEMO_EXTENSION_CONNECT),
     })
   }
 
@@ -17,10 +18,8 @@ export async function POST() {
   } = await supabase.auth.getUser()
 
   if (!user) {
-    return NextResponse.json(
-      { ok: false, error: 'You must sign in first.' },
-      { status: 401 },
-    )
+    const errorBody = await apiError(ApiErrorCode.AUTH_REQUIRED, 401).json()
+    return NextResponse.json({ ok: false, ...errorBody }, { status: 401 })
   }
 
   const now = new Date().toISOString()
@@ -30,10 +29,8 @@ export async function POST() {
     .eq('id', user.id)
 
   if (error) {
-    return NextResponse.json(
-      { ok: false, error: error.message },
-      { status: 500 },
-    )
+    const errorBody = await apiError(ApiErrorCode.GENERIC, 500, undefined, error.message).json()
+    return NextResponse.json({ ok: false, ...errorBody }, { status: 500 })
   }
 
   return NextResponse.json({ ok: true, extension_connected_at: now })

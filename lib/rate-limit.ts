@@ -1,6 +1,7 @@
 import { Ratelimit } from '@upstash/ratelimit'
 import { Redis } from '@upstash/redis'
 import { NextResponse } from 'next/server'
+import { rateLimitJson } from '@/lib/api-errors'
 import { RATE_LIMITS, type RateLimitRoute } from '@/lib/rate-limit-config'
 
 export type RateLimitCheckResult =
@@ -71,13 +72,7 @@ export function getClientIp(request: Request): string {
 }
 
 export function rateLimitResponse(retryAfter: number): NextResponse {
-  return NextResponse.json(
-    { error: 'Too many requests, please wait a moment and try again.' },
-    {
-      status: 429,
-      headers: { 'Retry-After': String(retryAfter) },
-    },
-  )
+  return rateLimitJson(retryAfter)
 }
 
 /** IP-layer limit — run before auth to catch unauthenticated abuse. */

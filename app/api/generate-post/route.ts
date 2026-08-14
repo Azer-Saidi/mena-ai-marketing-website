@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { ApiErrorCode, ApiWarningCode, apiError, apiWarningFields } from '@/lib/api-errors'
 import { createClient } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
 import { enforceIpRateLimit, enforceUserRateLimit } from '@/lib/rate-limit'
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
   const dialect = body.dialect?.trim() || 'Maghrebi'
 
   if (!topic) {
-    return NextResponse.json({ error: 'Topic is required.' }, { status: 400 })
+    return apiError(ApiErrorCode.TOPIC_REQUIRED, 400)
   }
 
   const ipRateLimit = await enforceIpRateLimit(request, 'generatePost')
@@ -55,8 +56,7 @@ export async function POST(request: Request) {
       id: null,
       saved: false,
       mode: 'demo',
-      warning:
-        'Supabase is not configured. Showing a demo draft so you can test the workflow.',
+      ...apiWarningFields(ApiWarningCode.DEMO_SUPABASE_POST),
     })
   }
 
@@ -66,7 +66,7 @@ export async function POST(request: Request) {
   } = await supabase.auth.getUser()
 
   if (!user) {
-    return NextResponse.json({ error: 'You must sign in first.' }, { status: 401 })
+    return apiError(ApiErrorCode.AUTH_REQUIRED, 401)
   }
 
   const userRateLimit = await enforceUserRateLimit(user.id, 'generatePost')
@@ -76,9 +76,11 @@ export async function POST(request: Request) {
   const usageCount = await getMonthlyUsageCount(supabase, user.id)
 
   if (plan === 'free' && usageCount >= FREE_POST_LIMIT) {
-    return NextResponse.json(
-      { error: `Free plan limit reached: ${FREE_POST_LIMIT} AI posts this month.` },
-      { status: 429 },
+    return apiError(
+      ApiErrorCode.FREE_PLAN_POST_LIMIT,
+      429,
+      { limit: FREE_POST_LIMIT },
+      `Free plan limit reached: ${FREE_POST_LIMIT} AI posts this month.`,
     )
   }
 
@@ -108,10 +110,7 @@ export async function POST(request: Request) {
       : await generateWithOllama({ prompt, platform, topic, audience, tone, language, length })
 
   if (mode === 'ai' && !isValidAIResponse(generatedText)) {
-    return NextResponse.json(
-      { error: 'AI provider returned a malformed or invalid response. Please try again.' },
-      { status: 502 }
-    )
+    return apiError(ApiErrorCode.AI_MALFORMED_RESPONSE, 502)
   }
 
   const { data: post, error: postError } = await supabase
@@ -141,9 +140,13 @@ export async function POST(request: Request) {
     id: post?.id ?? null,
     saved: !postError,
     mode,
-    warning: postError
-      ? 'The draft was generated, but it could not be saved. Run supabase/schema.sql if tables are missing.'
-      : null,
+    ...(postError
+      ? apiWarningFields(
+          ApiWarningCode.POST_SAVE_FAILED,
+          undefined,
+          'The draft was generated, but it could not be saved. Run supabase/schema.sql if tables are missing.',
+        )
+      : { warning: null }),
   })
 }
 
@@ -510,16 +513,24 @@ function generateDemoPost({
   const headline =
     language === 'ar'
       ? 'منشور تجريبي جاهز للتعديل'
-      : 'Demo draft ready to edit'
+      : language === 'fr'
+        ? 'Brouillon de démonstration prêt à modifier'
+        : 'Demo draft ready to edit'
 
   return [
     `${headline} (${platform}, ${length}, ${tone}${language === 'ar' ? `, ${dialect}` : ''})`,
     '',
     language === 'ar'
       ? `روّج لـ ${topic} بطريقة قريبة من ${audience}. ركّز على الفائدة، اجعل الرسالة واضحة، وأنهِ بدعوة مباشرة للتواصل أو الطلب.`
-      : `Promote ${topic} for ${audience}. Lead with the customer benefit, keep the message clear, and end with a direct call to action.`,
+      : language === 'fr'
+        ? `Promouvez ${topic} auprès de ${audience}. Mettez en avant le bénéfice client, gardez le message clair et terminez par un appel à l’action direct.`
+        : `Promote ${topic} for ${audience}. Lead with the customer benefit, keep the message clear, and end with a direct call to action.`,
     '',
-    language === 'ar' ? '#مشاريع_صغيرة #تسويق #MENA' : '#MENA #SmallBusiness #Marketing',
+    language === 'ar'
+      ? '#مشاريع_صغيرة #تسويق #MENA'
+      : language === 'fr'
+        ? '#MENA #PME #Marketing'
+        : '#MENA #SmallBusiness #Marketing',
   ].join('\n')
 }
 

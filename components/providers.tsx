@@ -1,7 +1,14 @@
 'use client'
 
 import * as React from 'react'
-import { dictionaries, LANGUAGES, type Lang, type TranslationKey } from '@/lib/i18n'
+import {
+  dictionaries,
+  LANG_COOKIE,
+  LANG_STORAGE_KEY,
+  LANGUAGES,
+  type Lang,
+  type TranslationKey,
+} from '@/lib/i18n'
 
 type Theme = 'light' | 'dark'
 
@@ -9,7 +16,7 @@ type AppContextValue = {
   lang: Lang
   dir: 'ltr' | 'rtl'
   setLang: (lang: Lang) => void
-  t: (key: TranslationKey) => string
+  t: (key: TranslationKey, params?: Record<string, string>) => string
   theme: Theme
   toggleTheme: () => void
 }
@@ -20,10 +27,15 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = React.useState<Lang>('en')
   const [theme, setTheme] = React.useState<Theme>('light')
 
-  // Read saved theme from localStorage after mount (avoids SSR hydration mismatch)
+  // Read saved preferences after mount (avoids SSR hydration mismatch)
   React.useEffect(() => {
-    const saved = localStorage.getItem('mena-ai-theme') as Theme | null
-    if (saved === 'dark' || saved === 'light') setTheme(saved)
+    const savedTheme = localStorage.getItem('mena-ai-theme') as Theme | null
+    if (savedTheme === 'dark' || savedTheme === 'light') setTheme(savedTheme)
+
+    const savedLang = localStorage.getItem(LANG_STORAGE_KEY) as Lang | null
+    if (savedLang === 'en' || savedLang === 'ar' || savedLang === 'fr') {
+      setLangState(savedLang)
+    }
   }, [])
 
   const dir = React.useMemo(
@@ -43,14 +55,26 @@ export function Providers({ children }: { children: React.ReactNode }) {
     localStorage.setItem('mena-ai-theme', theme)
   }, [theme])
 
-  const setLang = React.useCallback((next: Lang) => setLangState(next), [])
+  const setLang = React.useCallback((next: Lang) => {
+    setLangState(next)
+    localStorage.setItem(LANG_STORAGE_KEY, next)
+    document.cookie = `${LANG_COOKIE}=${next};path=/;max-age=31536000;SameSite=Lax`
+  }, [])
   const toggleTheme = React.useCallback(
     () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark')),
     [],
   )
 
   const t = React.useCallback(
-    (key: TranslationKey) => dictionaries[lang][key] ?? dictionaries.en[key] ?? key,
+    (key: TranslationKey, params?: Record<string, string>) => {
+      let value: string = dictionaries[lang][key] ?? dictionaries.en[key] ?? key
+      if (params) {
+        for (const [paramKey, paramValue] of Object.entries(params)) {
+          value = value.replace(`{${paramKey}}`, paramValue)
+        }
+      }
+      return value
+    },
     [lang],
   )
 

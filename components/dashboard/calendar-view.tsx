@@ -12,7 +12,12 @@ import {
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import { useApp } from '@/components/providers'
+import { formatDate, formatDateTime } from '@/lib/format'
+import { resolveApiError, resolveApiWarning } from '@/lib/resolve-api-message'
+import type { TranslationKey } from '@/lib/i18n'
 
 const Facebook = ({ className }: { className?: string }) => (
   <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -61,11 +66,11 @@ const statusColors: Record<string, string> = {
   failed: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20',
 }
 
-const statusLabels: Record<string, string> = {
-  draft: 'Draft',
-  scheduled: 'Scheduled',
-  published: 'Published',
-  failed: 'Failed',
+const statusLabelKeys: Record<string, TranslationKey> = {
+  draft: 'form.calendar.status.draft',
+  scheduled: 'form.calendar.status.scheduled',
+  published: 'form.calendar.status.published',
+  failed: 'form.calendar.status.failed',
 }
 
 function getDaysInMonth(year: number, month: number) {
@@ -82,6 +87,7 @@ function formatDateKey(dateStr: string | null) {
 }
 
 export function CalendarView() {
+  const { t, lang } = useApp()
   const today = new Date()
   const [currentYear, setCurrentYear] = React.useState(today.getFullYear())
   const [currentMonth, setCurrentMonth] = React.useState(today.getMonth())
@@ -89,10 +95,12 @@ export function CalendarView() {
   const [isLoading, setIsLoading] = React.useState(true)
   const [selectedDateKey, setSelectedDateKey] = React.useState<string | null>(null)
   const [warning, setWarning] = React.useState('')
+  const [fetchError, setFetchError] = React.useState('')
   const [isSaving, setIsSaving] = React.useState<string | null>(null)
 
   const fetchItems = React.useCallback(async () => {
     setIsLoading(true)
+    setFetchError('')
     try {
       const monthStr = String(currentMonth + 1).padStart(2, '0')
       const response = await fetch(`/api/calendar?year=${currentYear}&month=${monthStr}`)
@@ -103,14 +111,20 @@ export function CalendarView() {
       }
       if (response.ok) {
         setItems(data.items || [])
-        setWarning(data.warning || '')
+        setWarning(resolveApiWarning(data, t) ?? '')
+      } else {
+        const message = resolveApiError(data, t) || t('form.calendar.error.loadFailed')
+        setFetchError(message)
+        toast.error(message)
       }
-    } catch (e) {
-      console.error(e)
+    } catch {
+      const message = t('form.calendar.error.loadFailed')
+      setFetchError(message)
+      toast.error(message)
     } finally {
       setIsLoading(false)
     }
-  }, [currentYear, currentMonth])
+  }, [currentYear, currentMonth, t])
 
   React.useEffect(() => {
     fetchItems()
@@ -177,7 +191,14 @@ export function CalendarView() {
   // Build calendar grid
   const daysInMonth = getDaysInMonth(currentYear, currentMonth)
   const firstDay = getFirstDayOfMonth(currentYear, currentMonth)
-  const monthName = new Date(currentYear, currentMonth).toLocaleString('en-US', { month: 'long', year: 'numeric' })
+  const monthName = formatDate(new Date(currentYear, currentMonth, 1), lang, {
+    month: 'long',
+    year: 'numeric',
+  })
+
+  const weekDays = Array.from({ length: 7 }, (_, i) =>
+    formatDate(new Date(2024, 0, 7 + i), lang, { weekday: 'short' }),
+  )
 
   const itemMap = React.useMemo(() => {
     const map: Record<string, CalendarItem[]> = {}
@@ -190,8 +211,6 @@ export function CalendarView() {
     }
     return map
   }, [items])
-
-  const weekDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
   const calendarDays: Array<{ day: number; dateKey: string | null; items: CalendarItem[] }> = []
 
@@ -217,12 +236,20 @@ export function CalendarView() {
 
   return (
     <div className="grid gap-6">
+      {fetchError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+        >
+          {fetchError}
+        </div>
+      )}
       {/* Warning */}
       {warning && (
         <div className="flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm">
           <span className="text-lg leading-none mt-0.5">⚠️</span>
           <div>
-            <p className="font-semibold text-amber-700 dark:text-amber-400">Demo Mode</p>
+            <p className="font-semibold text-amber-700 dark:text-amber-400">{t('form.calendar.demoMode')}</p>
             <p className="mt-0.5 text-amber-600/80 dark:text-amber-300/70">{warning}</p>
           </div>
         </div>
@@ -252,13 +279,13 @@ export function CalendarView() {
           className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground shadow-sm transition-all hover:bg-primary/90 hover:shadow-md"
         >
           <Plus className="size-4" />
-          New Post
+          {t('form.calendar.newPost')}
         </a>
       </div>
 
       <div className="flex items-center gap-2 rounded-xl border border-primary/15 bg-primary/5 p-3 text-xs text-muted-foreground">
         <Info className="size-4 text-primary" />
-        Scheduled posts are planning reminders only - they do not auto-publish to social platforms yet.
+        {t('form.calendar.planningHint')}
       </div>
 
       {/* Calendar Grid */}
@@ -303,7 +330,7 @@ export function CalendarView() {
                       </span>
                       {cell.items.length > 0 && (
                         <span className="text-[10px] font-medium text-muted-foreground">
-                          {cell.items.length} item{cell.items.length > 1 ? 's' : ''}
+                          {t('form.calendar.itemsCount', { count: String(cell.items.length) })}
                         </span>
                       )}
                     </div>
@@ -336,7 +363,7 @@ export function CalendarView() {
                             item.scheduled_for &&
                             new Date(item.scheduled_for).getTime() < now ? (
                               <span className="inline-flex rounded px-1 py-0.5 text-[9px] font-semibold uppercase bg-amber-500/10 text-amber-700 dark:text-amber-400">
-                                Past due
+                                {t('form.calendar.pastDue')}
                               </span>
                             ) : (
                               <span
@@ -345,7 +372,7 @@ export function CalendarView() {
                                   statusColors[item.status],
                                 )}
                               >
-                                {statusLabels[item.status]}
+                                {t(statusLabelKeys[item.status])}
                               </span>
                             )}
                           </div>
@@ -357,7 +384,7 @@ export function CalendarView() {
                           className="mt-1 inline-flex h-6 items-center justify-center rounded-md border border-dashed border-primary/30 bg-primary/5 text-[10px] font-medium text-primary transition hover:bg-primary/10"
                         >
                           <Plus className="size-3" />
-                          Schedule Post
+                          {t('form.calendar.schedulePost')}
                         </a>
                       )}
                     </div>
@@ -374,8 +401,10 @@ export function CalendarView() {
           <div className="mx-auto max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card p-5 shadow-lg">
             <div className="mb-4 flex items-center justify-between">
               <div>
-                <h3 className="font-heading text-lg font-semibold">Scheduled for {selectedDateKey}</h3>
-                <p className="text-xs text-muted-foreground">Click any post to reschedule or update status.</p>
+                <h3 className="font-heading text-lg font-semibold">
+                  {t('form.calendar.scheduledFor', { date: selectedDateKey })}
+                </h3>
+                <p className="text-xs text-muted-foreground">{t('form.calendar.clickToManage')}</p>
               </div>
               <Button variant="ghost" size="icon-sm" onClick={() => setSelectedDateKey(null)}>
                 <X className="size-4" />
@@ -387,12 +416,12 @@ export function CalendarView() {
                 className="inline-flex h-8 items-center gap-1 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground"
               >
                 <Plus className="size-3.5" />
-                Schedule New Post
+                {t('form.calendar.scheduleNewPost')}
               </a>
             </div>
             {selectedItems.length === 0 ? (
               <div className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-                No scheduled posts on this day yet.
+                {t('form.calendar.noPostsDay')}
               </div>
             ) : (
               <div className="space-y-3">
@@ -414,11 +443,11 @@ export function CalendarView() {
                           {isPastDue && (
                             <Badge variant="outline" className="border-amber-500/30 text-amber-700 dark:text-amber-400">
                               <CircleAlert className="size-3" />
-                              Past due
+                              {t('form.calendar.pastDue')}
                             </Badge>
                           )}
                           <Badge variant="outline" className={statusColors[item.status]}>
-                            {statusLabels[item.status]}
+                            {t(statusLabelKeys[item.status])}
                           </Badge>
                         </div>
                       </div>
@@ -426,7 +455,9 @@ export function CalendarView() {
                       <div className="mt-3 flex flex-wrap items-center gap-2">
                         <div className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs text-muted-foreground">
                           <Clock3 className="size-3.5" />
-                          {item.scheduled_for ? new Date(item.scheduled_for).toLocaleString() : 'No time'}
+                          {item.scheduled_for
+                            ? formatDateTime(item.scheduled_for, lang)
+                            : t('form.calendar.noTime')}
                         </div>
                         <input
                           type="datetime-local"
@@ -448,16 +479,18 @@ export function CalendarView() {
                           variant="outline"
                           onClick={() => handleStatusChange(item.id, 'published')}
                         >
-                          Mark published
+                          {t('form.calendar.markPublished')}
                         </Button>
                         <Button
                           size="xs"
                           variant="ghost"
                           onClick={() => handleStatusChange(item.id, 'failed')}
                         >
-                          Mark failed
+                          {t('form.calendar.markFailed')}
                         </Button>
-                        {isSaving === item.id && <span className="text-xs text-primary">Saving...</span>}
+                        {isSaving === item.id && (
+                          <span className="text-xs text-primary">{t('form.calendar.saving')}</span>
+                        )}
                       </div>
                     </div>
                   )

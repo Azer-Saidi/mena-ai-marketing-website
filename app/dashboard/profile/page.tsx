@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation'
 import { ensureProductsSyncToken } from '@/app/dashboard/profile/sync-token-actions'
 import { BusinessProfileWizard } from '@/components/dashboard/business-profile-wizard'
 import { DashboardShell } from '@/components/dashboard/dashboard-shell'
-import { Badge } from '@/components/ui/badge'
+import { ProfilePageIntro } from '@/components/dashboard/profile-page-intro'
 import { BUSINESS_PROFILE_SELECT } from '@/lib/business-profile/types'
 import type { BusinessProfile } from '@/lib/business-profile/types'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
@@ -38,30 +38,7 @@ export default async function BusinessProfilePage({
 
   return (
     <DashboardShell userEmail={user?.email} activePath="/dashboard/profile">
-      <section className="grid gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge>Task 1</Badge>
-          <Badge variant="secondary">Business Profile</Badge>
-        </div>
-        <h1 className="text-balance font-heading text-3xl font-bold tracking-tight text-foreground">
-          Teach the AI about your business
-        </h1>
-        <p className="max-w-2xl text-pretty text-muted-foreground">
-          Complete this guided setup so Post Generator, Reply Bot, and Visual Studio can produce
-          content that sounds like your business — not generic AI filler.
-        </p>
-      </section>
-
-      {params.gate === '1' && (
-        <section className="flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm">
-          <span className="text-lg leading-none">⚠️</span>
-          <p className="text-amber-800 dark:text-amber-300">
-            Complete your business profile first — this helps the AI generate content that actually
-            sounds like your business.
-          </p>
-        </section>
-      )}
-
+      <ProfilePageIntro showGate={params.gate === '1'} />
       <BusinessProfileWizard profile={businessProfile} productsSyncToken={productsSyncToken} />
     </DashboardShell>
   )
