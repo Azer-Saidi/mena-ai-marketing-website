@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server'
 import { ApiErrorCode, ApiWarningCode, apiError, apiWarningFields } from '@/lib/api-errors'
+import { isDemoFallbackAllowed } from '@/lib/ai-config'
+import { handleAiRouteError, rejectDemoMode } from '@/lib/ai-route-helpers'
+import { AiProviderError } from '@/lib/ai-provider-error'
 import { createClient } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
 import { enforceIpRateLimit, enforceUserRateLimit } from '@/lib/rate-limit'
@@ -30,6 +33,9 @@ export async function POST(request: Request) {
   if (ipRateLimit) return ipRateLimit
 
   if (!isSupabaseConfigured) {
+    if (!isDemoFallbackAllowed()) {
+      return apiError(ApiErrorCode.SUPABASE_NOT_CONFIGURED, 503)
+    }
     return NextResponse.json({
       replies: generateDemoReplies({ customerMessage, tone, language }).slice(0, count),
       mode: 'demo',
@@ -76,32 +82,51 @@ export async function POST(request: Request) {
   })
 
   const provider = process.env.AI_PROVIDER || 'openrouter'
-  const { generatedText, model, mode } =
-    provider === 'deepseek'
-      ? await generateWithDeepSeek(prompt)
-      : provider === 'groq'
-      ? await generateWithGroq(prompt)
-      : provider === 'gemini'
-      ? await generateWithGeminiReply(prompt)
-      : provider === 'openrouter'
-      ? await generateWithOpenRouter(prompt)
-      : provider === 'openai'
-      ? await generateWithOpenAI(prompt)
-      : await generateWithOllama(prompt)
+
+  let generatedText: string
+  let model: string
+  let mode: 'ai' | 'demo'
+
+  try {
+    const result =
+      provider === 'deepseek'
+        ? await generateWithDeepSeek(prompt)
+        : provider === 'groq'
+          ? await generateWithGroq(prompt)
+          : provider === 'gemini'
+            ? await generateWithGeminiReply(prompt)
+            : provider === 'openrouter'
+              ? await generateWithOpenRouter(prompt)
+              : provider === 'openai'
+                ? await generateWithOpenAI(prompt)
+                : await generateWithOllama(prompt)
+
+    generatedText = result.generatedText
+    model = result.model
+    mode = result.mode === 'demo' ? 'demo' : 'ai'
+    rejectDemoMode(mode)
+  } catch (error) {
+    return handleAiRouteError(error)
+  }
 
   if (mode === 'ai' && !isValidAIResponse(generatedText)) {
     return apiError(ApiErrorCode.AI_MALFORMED_RESPONSE, 502)
   }
 
-  // Parse replies from the generated text
-  const replies = parseReplies(generatedText, count, { customerMessage, tone, language })
+  let replies: string[]
+  try {
+    replies = parseReplies(generatedText, count, { customerMessage, tone, language })
+  } catch (error) {
+    return handleAiRouteError(error)
+  }
 
-  // Log usage
-  await supabase.from('usage_logs').insert({
-    user_id: user.id,
-    feature: 'generate_reply',
-    model,
-  })
+  if (mode === 'ai') {
+    await supabase.from('usage_logs').insert({
+      user_id: user.id,
+      feature: 'generate_reply',
+      model,
+    })
+  }
 
   return NextResponse.json({
     replies,
@@ -210,7 +235,14 @@ function parseReplies(
   expectedCount: number,
   fallback: { customerMessage: string; tone: string; language: string },
 ): string[] {
-  if (!text) return generateDemoReplies(fallback).slice(0, expectedCount)
+  const allowDemo = isDemoFallbackAllowed()
+
+  if (!text) {
+    if (!allowDemo) {
+      throw new AiProviderError(ApiErrorCode.AI_MALFORMED_RESPONSE)
+    }
+    return generateDemoReplies(fallback).slice(0, expectedCount)
+  }
 
   // Try splitting by ---
   let replies = text
@@ -239,8 +271,8 @@ function parseReplies(
     .map((r) => r.replace(/^-\s+/, '').trim())
     .filter((r) => r.length > 0 && r !== '---')
 
-  // If still fewer than expectedCount, pad with demo replies
-  if (replies.length < expectedCount) {
+  // Pad with demo replies only in local dev when demo fallback is allowed
+  if (replies.length < expectedCount && allowDemo) {
     const demos = generateDemoReplies(fallback)
     for (const demo of demos) {
       if (replies.length >= expectedCount) break
@@ -248,6 +280,10 @@ function parseReplies(
         replies.push(demo)
       }
     }
+  }
+
+  if (replies.length === 0 && !allowDemo) {
+    throw new AiProviderError(ApiErrorCode.AI_MALFORMED_RESPONSE)
   }
 
   return replies.slice(0, expectedCount)
@@ -285,12 +321,19 @@ function generateDemoReplies({
 
 // ──── AI Providers ────
 
+function demoProviderFallback(model: string) {
+  if (!isDemoFallbackAllowed()) {
+    throw new AiProviderError(ApiErrorCode.AI_PROVIDER_UNAVAILABLE)
+  }
+  return { generatedText: '', model, mode: 'demo' as const }
+}
+
 async function generateWithDeepSeek(prompt: string) {
   const apiKey = process.env.DEEPSEEK_API_KEY
   const model = process.env.DEEPSEEK_MODEL || 'deepseek-chat'
 
   if (!apiKey) {
-    return { generatedText: '', model: 'deepseek:demo-fallback', mode: 'demo' as const }
+    return demoProviderFallback('deepseek:demo-fallback')
   }
 
   try {
@@ -329,7 +372,7 @@ async function generateWithDeepSeek(prompt: string) {
     return { generatedText, model: `deepseek:${model}`, mode: 'ai' as const }
   } catch (error) {
     console.error('[DeepSeek/reply] error:', error)
-    return { generatedText: '', model: `deepseek:${model}:demo-fallback`, mode: 'demo' as const }
+    return demoProviderFallback(`deepseek:${model}:demo-fallback`)
   }
 }
 
@@ -338,7 +381,7 @@ async function generateWithOpenRouter(prompt: string) {
   const model = process.env.OPENROUTER_MODEL || 'meta-llama/llama-3.3-70b-instruct:free'
 
   if (!apiKey) {
-    return { generatedText: '', model: 'openrouter:demo-fallback', mode: 'demo' as const }
+    return demoProviderFallback('openrouter:demo-fallback')
   }
 
   const makeRequest = () =>
@@ -386,7 +429,7 @@ async function generateWithOpenRouter(prompt: string) {
     return { generatedText, model: `openrouter:${model}`, mode: 'ai' as const }
   } catch (error) {
     console.error('[OpenRouter/reply] error:', error)
-    return { generatedText: '', model: `openrouter:${model}:demo-fallback`, mode: 'demo' as const }
+    return demoProviderFallback(`openrouter:${model}:demo-fallback`)
   }
 }
 
@@ -415,7 +458,7 @@ async function generateWithOllama(prompt: string) {
 
     return { generatedText, model: `ollama:${model}`, mode: 'ai' as const }
   } catch {
-    return { generatedText: '', model: `ollama:${model}:demo-fallback`, mode: 'demo' as const }
+    return demoProviderFallback(`ollama:${model}:demo-fallback`)
   }
 }
 
@@ -424,7 +467,7 @@ async function generateWithOpenAI(prompt: string) {
   const apiKey = process.env.OPENAI_API_KEY
 
   if (!apiKey) {
-    return { generatedText: '', model: 'openai:demo-fallback', mode: 'demo' as const }
+    return demoProviderFallback('openai:demo-fallback')
   }
 
   try {
@@ -460,7 +503,7 @@ async function generateWithOpenAI(prompt: string) {
 
     return { generatedText, model: `openai:${model}`, mode: 'ai' as const }
   } catch {
-    return { generatedText: '', model: `openai:${model}:demo-fallback`, mode: 'demo' as const }
+    return demoProviderFallback(`openai:${model}:demo-fallback`)
   }
 }
 
@@ -469,7 +512,7 @@ async function generateWithGroq(prompt: string) {
   const model = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile'
 
   if (!apiKey) {
-    return { generatedText: '', model: 'groq:demo-fallback', mode: 'demo' as const }
+    return demoProviderFallback('groq:demo-fallback')
   }
 
   try {
@@ -505,7 +548,7 @@ async function generateWithGroq(prompt: string) {
     return { generatedText, model: `groq:${model}`, mode: 'ai' as const }
   } catch (error) {
     console.error('[Groq/reply] error:', error)
-    return { generatedText: '', model: `groq:${model}:demo-fallback`, mode: 'demo' as const }
+    return demoProviderFallback(`groq:${model}:demo-fallback`)
   }
 }
 
@@ -514,7 +557,7 @@ async function generateWithGeminiReply(prompt: string) {
   const model = process.env.GEMINI_MODEL || 'gemini-2.0-flash'
 
   if (!apiKey) {
-    return { generatedText: '', model: 'gemini:demo-fallback', mode: 'demo' as const }
+    return demoProviderFallback('gemini:demo-fallback')
   }
 
   try {
@@ -547,7 +590,7 @@ async function generateWithGeminiReply(prompt: string) {
     return { generatedText, model: `gemini:${model}`, mode: 'ai' as const }
   } catch (error) {
     console.error('[Gemini/reply] error:', error)
-    return { generatedText: '', model: `gemini:${model}:demo-fallback`, mode: 'demo' as const }
+    return demoProviderFallback(`gemini:${model}:demo-fallback`)
   }
 }
 

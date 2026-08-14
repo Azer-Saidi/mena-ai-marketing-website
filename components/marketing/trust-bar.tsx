@@ -6,10 +6,10 @@ export function TrustBar() {
   const { t } = useApp()
 
   const stats = [
-    { value: '500+', label: t('trust.smes') },
-    { value: '20+', label: t('trust.countries') },
     { value: '3', label: t('trust.languages') },
     { value: '3', label: t('trust.dialects') },
+    { value: 'RTL', label: t('trust.rtlSupport') },
+    { value: t('trust.freeValue'), label: t('trust.freeStart') },
   ]
 
   return (

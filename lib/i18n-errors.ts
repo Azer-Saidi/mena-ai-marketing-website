@@ -14,6 +14,9 @@ export const errorDictionaries = {
     'api.error.freePlanPostLimit': 'Free plan limit reached: {limit} AI posts this month.',
     'api.error.freePlanReplyLimit': 'Free plan limit reached: {limit} AI replies this month.',
     'api.error.aiMalformed': 'AI provider returned a malformed or invalid response. Please try again.',
+    'api.error.aiUnavailable': 'AI generation is temporarily unavailable. Please try again.',
+    'api.error.aiNotConfigured': 'AI provider is not configured. Contact support or try again later.',
+    'api.error.generateImageFailed': 'Image generation failed. Please try again.',
     'api.error.fetchConversationsFailed': 'Failed to fetch conversations.',
     'api.error.saveConversationFailed': 'Failed to save conversation.',
     'api.error.deleteConversationFailed': 'Failed to delete conversation.',
@@ -64,6 +67,9 @@ export const errorDictionaries = {
     'api.error.freePlanPostLimit': 'تم بلوغ حد الخطة المجانية: {limit} منشور بالذكاء الاصطناعي هذا الشهر.',
     'api.error.freePlanReplyLimit': 'تم بلوغ حد الخطة المجانية: {limit} رد بالذكاء الاصطناعي هذا الشهر.',
     'api.error.aiMalformed': 'أعاد مزود الذكاء الاصطناعي استجابة غير صالحة. حاول مجدداً.',
+    'api.error.aiUnavailable': 'توليد المحتوى بالذكاء الاصطناعي غير متاح مؤقتًا. يرجى المحاولة مرة أخرى.',
+    'api.error.aiNotConfigured': 'مزود الذكاء الاصطناعي غير مُعد. تواصل مع الدعم أو حاول لاحقاً.',
+    'api.error.generateImageFailed': 'فشل إنشاء الصورة. يرجى المحاولة مرة أخرى.',
     'api.error.fetchConversationsFailed': 'تعذّر جلب المحادثات.',
     'api.error.saveConversationFailed': 'تعذّر حفظ المحادثة.',
     'api.error.deleteConversationFailed': 'تعذّر حذف المحادثة.',
@@ -117,6 +123,11 @@ export const errorDictionaries = {
       'Limite de l’offre gratuite atteinte : {limit} réponses IA ce mois-ci.',
     'api.error.aiMalformed':
       'Le fournisseur IA a renvoyé une réponse invalide. Veuillez réessayer.',
+    'api.error.aiUnavailable':
+      'La génération IA est temporairement indisponible. Veuillez réessayer.',
+    'api.error.aiNotConfigured':
+      'Le fournisseur IA n’est pas configuré. Contactez le support ou réessayez plus tard.',
+    'api.error.generateImageFailed': 'Échec de la génération d’image. Veuillez réessayer.',
     'api.error.fetchConversationsFailed': 'Impossible de récupérer les conversations.',
     'api.error.saveConversationFailed': 'Impossible d’enregistrer la conversation.',
     'api.error.deleteConversationFailed': 'Impossible de supprimer la conversation.',

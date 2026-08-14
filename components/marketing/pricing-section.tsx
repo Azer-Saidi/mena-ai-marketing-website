@@ -66,6 +66,7 @@ export function PricingSection() {
             {t('pricing.title')}
           </h2>
           <p className="mt-4 text-pretty text-lg text-muted-foreground">{t('pricing.subtitle')}</p>
+          <p className="mt-2 text-sm text-muted-foreground">{t('pricing.plannedNote')}</p>
         </Reveal>
 
         <div className="mt-14 grid items-start gap-6 lg:grid-cols-3">

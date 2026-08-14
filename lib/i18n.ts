@@ -26,7 +26,7 @@ export const dictionaries = {
     'hero.badge': 'Now supporting Khaleeji, Maghrebi & Egyptian dialects',
     'hero.title': 'Your AI-powered digital workforce for MENA businesses',
     'hero.subtitle':
-      'Dialect-aware content, WhatsApp & Instagram automation, and zero-friction setup — built for small and medium businesses across the Middle East and North Africa.',
+      'Dialect-aware content tools, a guided business profile, and AI-assisted replies — built for small businesses across the Middle East and North Africa.',
     'hero.ctaPrimary': 'Start Free',
     'hero.ctaSecondary': 'Watch Demo',
     'hero.note': 'No credit card required · 10 free AI posts every month',
@@ -35,6 +35,9 @@ export const dictionaries = {
     'trust.countries': 'MENA countries',
     'trust.languages': 'Languages supported',
     'trust.dialects': 'Arabic dialects',
+    'trust.rtlSupport': 'Native RTL support',
+    'trust.freeValue': 'Free',
+    'trust.freeStart': 'Tier to get started',
 
     'problem.title': 'Three walls standing between MENA SMEs and growth',
     'problem.subtitle': 'Generic tools were not built for your market. MENA AI was.',
@@ -57,7 +60,7 @@ export const dictionaries = {
     'features.f2.tag': 'Browser Extension',
     'features.f2.title': 'Smart Browser Extension',
     'features.f2.desc':
-      'An "AI Reply" button injected directly into WhatsApp Web and Instagram DMs. Draft the perfect response in your dialect without leaving the chat.',
+      'A browser extension adds an AI Reply helper on WhatsApp Web (manual copy/paste workflow). Draft responses in your dialect without switching tools.',
     'features.f3.tag': 'Visual Studio',
     'features.f3.title': 'Visual AI Studio',
     'features.f3.desc':
@@ -65,16 +68,16 @@ export const dictionaries = {
     'features.f4.tag': 'Growth Tools',
     'features.f4.title': 'WhatsApp Lead Magnet & Growth Tools',
     'features.f4.desc':
-      'One-click WhatsApp link generator with analytics that show exactly which posts drive inquiries and revenue.',
+      'Plan content in the dashboard calendar and keep product info ready for AI-assisted replies. Channel analytics are on the roadmap.',
 
     'how.title': 'Live in minutes, not months',
     'how.subtitle': 'Zero-friction onboarding designed for busy business owners.',
     'how.s1.title': 'Connect your channels',
-    'how.s1.desc': 'Link WhatsApp, Instagram, and Facebook in a guided 3-step wizard.',
+    'how.s1.desc': 'Complete your business profile and optional product sheet in a guided wizard.',
     'how.s2.title': 'AI generates localized content',
-    'how.s2.desc': 'Pick a dialect and tone — MENA AI drafts posts and replies instantly.',
-    'how.s3.title': 'Track growth in your dashboard',
-    'how.s3.desc': 'Watch inquiries, engagement, and revenue climb from one clean view.',
+    'how.s2.desc': 'Pick a dialect and tone — MENA AI drafts posts and reply suggestions from your profile.',
+    'how.s3.title': 'Review and schedule in your dashboard',
+    'how.s3.desc': 'Save drafts, log customer conversations, and plan posts in the content calendar.',
 
     'pricing.title': 'Simple pricing that scales with you',
     'pricing.subtitle': 'Start free. Upgrade when you are ready to grow.',
@@ -90,11 +93,24 @@ export const dictionaries = {
     'pricing.cta.growth': 'Start 14-day trial',
     'pricing.cta.ent': 'Contact Sales',
 
-    'testimonials.title': 'Loved by businesses across the region',
-    'testimonials.subtitle': 'From Cairo bakeries to Dubai boutiques.',
+    'testimonials.title': 'Example workflows',
+    'testimonials.subtitle':
+      'Illustrative scenarios showing how MENA AI fits common seller workflows — not verified customer results.',
+    'testimonials.example1.quote':
+      'A home bakery could draft Egyptian-dialect WhatsApp replies and Instagram captions from one business profile.',
+    'testimonials.example1.role': 'Example: home bakery',
+    'testimonials.example1.location': 'Cairo, Egypt',
+    'testimonials.example2.quote':
+      'A boutique seller could use the browser extension to draft Khaleeji replies, then copy them into WhatsApp Web.',
+    'testimonials.example2.role': 'Example: Instagram boutique',
+    'testimonials.example2.location': 'Dubai, UAE',
+    'testimonials.example3.quote':
+      'A Maghreb-based shop could generate French and Arabic posts with RTL-friendly visuals from the same dashboard.',
+    'testimonials.example3.role': 'Example: multi-language retailer',
+    'testimonials.example3.location': 'Casablanca, Morocco',
 
     'cta.title': 'Ready to put your marketing on autopilot?',
-    'cta.subtitle': 'Join 500+ MENA businesses growing faster with dialect-aware AI.',
+    'cta.subtitle': 'Start with a free account and see how dialect-aware AI fits your business workflow.',
     'cta.button': 'Start Free Today',
 
     'footer.tagline': 'The AI-powered digital workforce for MENA businesses.',
@@ -118,7 +134,7 @@ export const dictionaries = {
     'hero.badge': 'ندعم الآن اللهجات الخليجية والمغاربية والمصرية',
     'hero.title': 'قوّتك الرقمية المدعومة بالذكاء الاصطناعي لأعمال منطقة الشرق الأوسط',
     'hero.subtitle':
-      'محتوى يفهم لهجتك، وأتمتة للواتساب وإنستغرام، وإعداد بلا تعقيد — مصمم للشركات الصغيرة والمتوسطة في الشرق الأوسط وشمال أفريقيا.',
+      'أدوات محتوى تفهم لهجتك، وملف نشاط موجّه، وردود بمساعدة الذكاء الاصطناعي — للشركات الصغيرة في الشرق الأوسط وشمال أفريقيا.',
     'hero.ctaPrimary': 'ابدأ مجاناً',
     'hero.ctaSecondary': 'شاهد العرض',
     'hero.note': 'بدون بطاقة ائتمان · 10 منشورات مجانية بالذكاء الاصطناعي شهرياً',
@@ -127,6 +143,9 @@ export const dictionaries = {
     'trust.countries': 'دولة عربية',
     'trust.languages': 'لغات مدعومة',
     'trust.dialects': 'لهجات عربية',
+    'trust.rtlSupport': 'دعم RTL أصلي',
+    'trust.freeValue': 'مجاني',
+    'trust.freeStart': 'ابدأ بدون تكلفة',
 
     'problem.title': 'ثلاثة حواجز تقف بين الشركات الصغيرة والنمو',
     'problem.subtitle': 'الأدوات العامة لم تُبنَ لسوقك. أما مينا AI فنعم.',
@@ -149,7 +168,7 @@ export const dictionaries = {
     'features.f2.tag': 'إضافة المتصفح',
     'features.f2.title': 'إضافة المتصفح الذكية',
     'features.f2.desc':
-      'زر "رد بالذكاء الاصطناعي" مدمج مباشرة في واتساب ويب ورسائل إنستغرام. اكتب الرد المثالي بلهجتك دون مغادرة المحادثة.',
+      'إضافة متصفح تضيف مساعد ردود على واتساب ويب (نسخ ولصق يدوي). صِغ ردوداً بلهجتك دون تبديل الأدوات.',
     'features.f3.tag': 'الاستوديو المرئي',
     'features.f3.title': 'استوديو الذكاء الاصطناعي المرئي',
     'features.f3.desc':
@@ -157,16 +176,16 @@ export const dictionaries = {
     'features.f4.tag': 'أدوات النمو',
     'features.f4.title': 'أدوات جذب العملاء عبر واتساب',
     'features.f4.desc':
-      'مولّد روابط واتساب بنقرة واحدة مع تحليلات توضح المنشورات التي تجلب الاستفسارات والإيرادات.',
+      'خطّط للمحتوى في التقويم واحتفظ بمعلومات المنتجات للردود بمساعدة الذكاء الاصطناعي. تحليلات القنوات على خارطة الطريق.',
 
     'how.title': 'ابدأ خلال دقائق، لا شهور',
     'how.subtitle': 'إعداد بلا تعقيد مصمم لأصحاب الأعمال المشغولين.',
     'how.s1.title': 'اربط قنواتك',
-    'how.s1.desc': 'اربط واتساب وإنستغرام وفيسبوك عبر معالج من ثلاث خطوات.',
+    'how.s1.desc': 'أكمل ملف نشاطك التجاري وورقة المنتجات الاختيارية في معالج موجّه.',
     'how.s2.title': 'الذكاء الاصطناعي ينشئ محتوى محلياً',
-    'how.s2.desc': 'اختر اللهجة والأسلوب — ومينا AI يكتب المنشورات فوراً.',
-    'how.s3.title': 'تابع النمو في لوحتك',
-    'how.s3.desc': 'راقب الاستفسارات والتفاعل والإيرادات من مكان واحد.',
+    'how.s2.desc': 'اختر اللهجة والأسلوب — MENA AI يصوغ منشورات واقتراحات رد من ملفك.',
+    'how.s3.title': 'راجع وجدول من لوحتك',
+    'how.s3.desc': 'احفظ المسودات، سجّل محادثات العملاء، وخطّط للمنشورات في التقويم.',
 
     'pricing.title': 'أسعار بسيطة تنمو معك',
     'pricing.subtitle': 'ابدأ مجاناً. طوّر عند استعدادك للنمو.',
@@ -182,11 +201,24 @@ export const dictionaries = {
     'pricing.cta.growth': 'ابدأ تجربة 14 يوماً',
     'pricing.cta.ent': 'تواصل مع المبيعات',
 
-    'testimonials.title': 'محبوب من الشركات في كل المنطقة',
-    'testimonials.subtitle': 'من مخابز القاهرة إلى بوتيكات دبي.',
+    'testimonials.title': 'أمثلة على سير العمل',
+    'testimonials.subtitle':
+      'سيناريوهات توضيحية لكيفية استخدام MENA AI — وليست نتائج عملاء موثّقة.',
+    'testimonials.example1.quote':
+      'مخبز منزلي يمكنه صياغة ردود واتساب ومنشورات إنستغرام بلهجة مصرية من ملف نشاط واحد.',
+    'testimonials.example1.role': 'مثال: مخبز منزلي',
+    'testimonials.example1.location': 'القاهرة، مصر',
+    'testimonials.example2.quote':
+      'بائع بوتيك يمكنه استخدام إضافة المتصفح لصياغة ردود خليجية ثم نسخها إلى واتساب ويب.',
+    'testimonials.example2.role': 'مثال: بوتيك على إنستغرام',
+    'testimonials.example2.location': 'دبي، الإمارات',
+    'testimonials.example3.quote':
+      'متجر في المغرب العربي يمكنه إنشاء منشورات بالفرنسية والعربية مع مرئيات متوافقة مع RTL.',
+    'testimonials.example3.role': 'مثال: متجر متعدد اللغات',
+    'testimonials.example3.location': 'الدار البيضاء، المغرب',
 
-    'cta.title': 'جاهز لجعل تسويقك يعمل تلقائياً؟',
-    'cta.subtitle': 'انضم إلى أكثر من 500 شركة في المنطقة تنمو أسرع بالذكاء الاصطناعي.',
+    'cta.title': 'جاهز لتجربة MENA AI؟',
+    'cta.subtitle': 'ابدأ مجاناً وجرّب كيف يناسبك الذكاء الاصطناعي الذي يفهم لهجتك.',
     'cta.button': 'ابدأ مجاناً اليوم',
 
     'footer.tagline': 'القوة الرقمية المدعومة بالذكاء الاصطناعي لأعمال المنطقة.',
@@ -210,7 +242,7 @@ export const dictionaries = {
     'hero.badge': 'Désormais compatible avec les dialectes du Golfe, du Maghreb et égyptien',
     'hero.title': 'Votre main-d’œuvre numérique alimentée par l’IA pour les entreprises MENA',
     'hero.subtitle':
-      'Contenu adapté au dialecte, automatisation WhatsApp et Instagram, et une configuration sans friction — conçu pour les PME du Moyen-Orient et d’Afrique du Nord.',
+      'Outils de contenu qui comprennent votre dialecte, un profil entreprise guidé et des réponses assistées par l’IA — pour les PME MENA.',
     'hero.ctaPrimary': 'Commencer',
     'hero.ctaSecondary': 'Voir la démo',
     'hero.note': 'Sans carte bancaire · 10 publications IA gratuites par mois',
@@ -219,6 +251,9 @@ export const dictionaries = {
     'trust.countries': 'pays MENA',
     'trust.languages': 'langues prises en charge',
     'trust.dialects': 'dialectes arabes',
+    'trust.rtlSupport': 'Prise en charge RTL native',
+    'trust.freeValue': 'Gratuit',
+    'trust.freeStart': 'Offre pour démarrer',
 
     'problem.title': 'Trois murs entre les PME MENA et la croissance',
     'problem.subtitle': 'Les outils génériques n’ont pas été conçus pour votre marché. MENA AI si.',
@@ -241,7 +276,7 @@ export const dictionaries = {
     'features.f2.tag': 'Extension navigateur',
     'features.f2.title': 'Extension de navigateur intelligente',
     'features.f2.desc':
-      'Un bouton « Réponse IA » injecté directement dans WhatsApp Web et les DM Instagram. Rédigez la réponse parfaite dans votre dialecte.',
+      'Extension navigateur qui ajoute un assistant de réponses sur WhatsApp Web (copier-coller manuel). Rédigez dans votre dialecte sans changer d’outil.',
     'features.f3.tag': 'Studio visuel',
     'features.f3.title': 'Studio visuel IA',
     'features.f3.desc':
@@ -249,16 +284,16 @@ export const dictionaries = {
     'features.f4.tag': 'Outils de croissance',
     'features.f4.title': 'Aimant à prospects WhatsApp',
     'features.f4.desc':
-      'Générateur de liens WhatsApp en un clic avec des analyses montrant quelles publications génèrent des demandes.',
+      'Planifiez le contenu dans le calendrier et gardez vos produits prêts pour les réponses IA. Analyses des canaux à venir.',
 
     'how.title': 'Opérationnel en minutes, pas en mois',
     'how.subtitle': 'Une intégration sans friction pensée pour les chefs d’entreprise occupés.',
-    'how.s1.title': 'Connectez vos canaux',
-    'how.s1.desc': 'Reliez WhatsApp, Instagram et Facebook via un assistant en 3 étapes.',
+    'how.s1.title': 'Configurez votre profil',
+    'how.s1.desc': 'Complétez votre profil entreprise et votre catalogue produits optionnel.',
     'how.s2.title': 'L’IA génère du contenu localisé',
-    'how.s2.desc': 'Choisissez un dialecte et un ton — MENA AI rédige instantanément.',
-    'how.s3.title': 'Suivez la croissance sur votre tableau de bord',
-    'how.s3.desc': 'Suivez demandes, engagement et revenus depuis une seule vue.',
+    'how.s2.desc': 'Choisissez un dialecte et un ton — MENA AI rédige à partir de votre profil.',
+    'how.s3.title': 'Relisez et planifiez dans le tableau de bord',
+    'how.s3.desc': 'Enregistrez des brouillons, des conversations clients et planifiez vos publications.',
 
     'pricing.title': 'Une tarification simple qui évolue avec vous',
     'pricing.subtitle': 'Commencez gratuitement. Évoluez quand vous êtes prêt.',
@@ -274,11 +309,24 @@ export const dictionaries = {
     'pricing.cta.growth': 'Essai de 14 jours',
     'pricing.cta.ent': 'Contacter les ventes',
 
-    'testimonials.title': 'Adoré par les entreprises de toute la région',
-    'testimonials.subtitle': 'Des boulangeries du Caire aux boutiques de Dubaï.',
+    'testimonials.title': 'Exemples de workflows',
+    'testimonials.subtitle':
+      'Scénarios illustratifs — pas des résultats clients vérifiés.',
+    'testimonials.example1.quote':
+      'Une boulangerie pourrait rédiger des réponses WhatsApp et légendes Instagram en dialecte égyptien depuis un seul profil.',
+    'testimonials.example1.role': 'Exemple : boulangerie artisanale',
+    'testimonials.example1.location': 'Le Caire, Égypte',
+    'testimonials.example2.quote':
+      'Une boutique pourrait utiliser l’extension pour rédiger des réponses khaleeji, puis les copier dans WhatsApp Web.',
+    'testimonials.example2.role': 'Exemple : boutique Instagram',
+    'testimonials.example2.location': 'Dubaï, ÉAU',
+    'testimonials.example3.quote':
+      'Un commerce maghrébin pourrait générer des posts en français et arabe avec des visuels RTL.',
+    'testimonials.example3.role': 'Exemple : commerce multilingue',
+    'testimonials.example3.location': 'Casablanca, Maroc',
 
-    'cta.title': 'Prêt à mettre votre marketing en pilote automatique ?',
-    'cta.subtitle': 'Rejoignez plus de 500 entreprises MENA qui grandissent plus vite grâce à l’IA.',
+    'cta.title': 'Prêt à essayer MENA AI ?',
+    'cta.subtitle': 'Commencez gratuitement et voyez si l’IA dialectale convient à votre activité.',
     'cta.button': 'Commencer gratuitement',
 
     'footer.tagline': 'La main-d’œuvre numérique alimentée par l’IA pour les entreprises MENA.',

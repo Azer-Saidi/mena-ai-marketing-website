@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { ApiErrorCode, ApiWarningCode, apiError, apiWarningFields } from '@/lib/api-errors'
+import { isDevMockDataAllowed } from '@/lib/ai-config'
 import { createClient } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
 
@@ -35,6 +36,9 @@ const mockConversations = [
 
 export async function GET(request: Request) {
   if (!isSupabaseConfigured) {
+    if (!isDevMockDataAllowed()) {
+      return apiError(ApiErrorCode.SUPABASE_NOT_CONFIGURED, 503)
+    }
     return NextResponse.json({
       conversations: mockConversations,
       ...apiWarningFields(ApiWarningCode.DEMO_CONVERSATIONS),
@@ -71,6 +75,9 @@ export async function GET(request: Request) {
     if (error) {
       // Fallback to mock data if the table doesn't exist
       if (error.code === 'PGRST205') {
+        if (!isDevMockDataAllowed()) {
+          return apiError(ApiErrorCode.FETCH_CONVERSATIONS_FAILED, 503)
+        }
         let filtered = [...mockConversations]
         if (channel && channel !== 'all') {
           filtered = filtered.filter((c) => c.channel === channel)
@@ -151,7 +158,10 @@ export async function POST(request: Request) {
 
     if (error) {
       if (error.code === 'PGRST205') {
-        // Mock save success response
+        if (!isDevMockDataAllowed()) {
+          return apiError(ApiErrorCode.SAVE_CONVERSATION_FAILED, 503)
+        }
+        // Mock save success response (dev only)
         return NextResponse.json({
           conversation: {
             id: `mock-${Math.random().toString(36).substr(2, 9)}`,

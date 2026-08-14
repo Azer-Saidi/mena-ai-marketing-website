@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { ApiErrorCode, ApiWarningCode, apiError, apiWarningFields } from '@/lib/api-errors'
+import { isDevMockDataAllowed } from '@/lib/ai-config'
 import { createClient } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
 
@@ -16,6 +17,9 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> },
 ) {
   if (!isSupabaseConfigured) {
+    if (!isDevMockDataAllowed()) {
+      return apiError(ApiErrorCode.SUPABASE_NOT_CONFIGURED, 503)
+    }
     const body = await request.json().catch(() => ({}))
     const { id } = await params
     return NextResponse.json({
@@ -63,7 +67,7 @@ export async function PATCH(
       .single()
 
     if (error) {
-      if (id.startsWith('mock-')) {
+      if (id.startsWith('mock-') && isDevMockDataAllowed()) {
         return NextResponse.json({
           item: {
             id,
@@ -102,6 +106,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   if (!isSupabaseConfigured) {
+    if (!isDevMockDataAllowed()) {
+      return apiError(ApiErrorCode.SUPABASE_NOT_CONFIGURED, 503)
+    }
     const { id } = await params
     return NextResponse.json({ success: true, isDemo: true })
   }
@@ -125,7 +132,7 @@ export async function DELETE(
       .eq('user_id', user.id)
 
     if (error) {
-      if (error.code === 'PGRST205' || id.startsWith('mock-')) {
+      if ((error.code === 'PGRST205' || id.startsWith('mock-')) && isDevMockDataAllowed()) {
         return NextResponse.json({ success: true, isDemo: true })
       }
       throw error

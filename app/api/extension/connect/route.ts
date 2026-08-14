@@ -1,10 +1,14 @@
 import { NextResponse } from 'next/server'
 import { ApiErrorCode, ApiWarningCode, apiError, apiWarningFields } from '@/lib/api-errors'
+import { isDevMockDataAllowed } from '@/lib/ai-config'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
 import { createClient } from '@/lib/supabase/server'
 
 export async function POST() {
   if (!isSupabaseConfigured) {
+    if (!isDevMockDataAllowed()) {
+      return apiError(ApiErrorCode.SUPABASE_NOT_CONFIGURED, 503)
+    }
     return NextResponse.json({
       ok: true,
       isDemo: true,

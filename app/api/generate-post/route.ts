@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server'
 import { ApiErrorCode, ApiWarningCode, apiError, apiWarningFields } from '@/lib/api-errors'
+import { isDemoFallbackAllowed } from '@/lib/ai-config'
+import { handleAiRouteError, rejectDemoMode, assertAiConfigured } from '@/lib/ai-route-helpers'
 import { createClient } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
 import { enforceIpRateLimit, enforceUserRateLimit } from '@/lib/rate-limit'
@@ -51,6 +53,9 @@ export async function POST(request: Request) {
   if (ipRateLimit) return ipRateLimit
 
   if (!isSupabaseConfigured) {
+    if (!isDemoFallbackAllowed()) {
+      return apiError(ApiErrorCode.SUPABASE_NOT_CONFIGURED, 503)
+    }
     return NextResponse.json({
       text: generateDemoPost({ platform, topic, audience, tone, language, length, dialect }),
       id: null,
@@ -96,18 +101,32 @@ export async function POST(request: Request) {
   })
 
   const provider = process.env.AI_PROVIDER || 'openrouter'
-  const { generatedText, model, mode } =
-    provider === 'deepseek'
-      ? await generateWithDeepSeek({ prompt, platform, topic, audience, tone, language, length })
-      : provider === 'groq'
-      ? await generateWithGroq({ prompt, platform, topic, audience, tone, language, length })
-      : provider === 'gemini'
-      ? await generateWithGemini({ prompt, platform, topic, audience, tone, language, length })
-      : provider === 'openrouter'
-      ? await generateWithOpenRouter({ prompt, platform, topic, audience, tone, language, length })
-      : provider === 'openai'
-      ? await generateWithOptionalOpenAI({ prompt, platform, topic, audience, tone, language, length })
-      : await generateWithOllama({ prompt, platform, topic, audience, tone, language, length })
+
+  let generatedText: string
+  let model: string
+  let mode: 'ai' | 'demo'
+
+  try {
+    const result =
+      provider === 'deepseek'
+        ? await generateWithDeepSeek({ prompt, platform, topic, audience, tone, language, length })
+        : provider === 'groq'
+          ? await generateWithGroq({ prompt, platform, topic, audience, tone, language, length })
+          : provider === 'gemini'
+            ? await generateWithGemini({ prompt, platform, topic, audience, tone, language, length })
+            : provider === 'openrouter'
+              ? await generateWithOpenRouter({ prompt, platform, topic, audience, tone, language, length })
+              : provider === 'openai'
+                ? await generateWithOptionalOpenAI({ prompt, platform, topic, audience, tone, language, length })
+                : await generateWithOllama({ prompt, platform, topic, audience, tone, language, length })
+
+    generatedText = result.generatedText
+    model = result.model
+    mode = result.mode === 'demo' ? 'demo' : 'ai'
+    rejectDemoMode(mode)
+  } catch (error) {
+    return handleAiRouteError(error)
+  }
 
   if (mode === 'ai' && !isValidAIResponse(generatedText)) {
     return apiError(ApiErrorCode.AI_MALFORMED_RESPONSE, 502)
@@ -129,11 +148,13 @@ export async function POST(request: Request) {
     .select('id')
     .single()
 
-  await supabase.from('usage_logs').insert({
-    user_id: user.id,
-    feature: 'generate_post',
-    model,
-  })
+  if (mode === 'ai') {
+    await supabase.from('usage_logs').insert({
+      user_id: user.id,
+      feature: 'generate_post',
+      model,
+    })
+  }
 
   return NextResponse.json({
     text: generatedText,
@@ -267,6 +288,7 @@ async function generateWithOpenRouter({
   const model = process.env.OPENROUTER_MODEL || 'meta-llama/llama-3.3-70b-instruct:free'
 
   if (!apiKey) {
+    assertAiConfigured(false)
     return {
       generatedText: generateDemoPost({ platform, topic, audience, tone, language, length }),
       model: 'openrouter:demo-fallback',
@@ -325,7 +347,7 @@ async function generateWithOpenRouter({
     return { generatedText, model: `openrouter:${model}`, mode: 'ai' }
   } catch (error) {
     console.error('[OpenRouter] generation error:', error)
-    if (process.env.AI_ALLOW_DEMO_FALLBACK === 'false') throw error
+    if (!isDemoFallbackAllowed()) throw error
 
     return {
       generatedText: generateDemoPost({ platform, topic, audience, tone, language, length }),
@@ -388,7 +410,7 @@ async function generateWithOllama({
       mode: 'ai',
     }
   } catch (error) {
-    if (process.env.AI_ALLOW_DEMO_FALLBACK === 'false') {
+    if (!isDemoFallbackAllowed()) {
       throw error
     }
 
@@ -421,6 +443,7 @@ async function generateWithOptionalOpenAI({
   const apiKey = process.env.OPENAI_API_KEY
 
   if (!apiKey) {
+    assertAiConfigured(false)
     return {
       generatedText: generateDemoPost({ platform, topic, audience, tone, language, length }),
       model: 'openai:demo-fallback',
@@ -436,7 +459,7 @@ async function generateWithOptionalOpenAI({
       mode: 'ai',
     }
   } catch (error) {
-    if (process.env.AI_ALLOW_DEMO_FALLBACK === 'false') throw error
+    if (!isDemoFallbackAllowed()) throw error
 
     return {
       generatedText: generateDemoPost({ platform, topic, audience, tone, language, length }),
@@ -557,6 +580,7 @@ async function generateWithDeepSeek({
   const model = process.env.DEEPSEEK_MODEL || 'deepseek-chat'
 
   if (!apiKey) {
+    assertAiConfigured(false)
     return {
       generatedText: generateDemoPost({ platform, topic, audience, tone, language, length }),
       model: 'deepseek:demo-fallback',
@@ -603,7 +627,7 @@ async function generateWithDeepSeek({
     return { generatedText, model: `deepseek:${model}`, mode: 'ai' }
   } catch (error) {
     console.error('[DeepSeek] generation error:', error)
-    if (process.env.AI_ALLOW_DEMO_FALLBACK === 'false') throw error
+    if (!isDemoFallbackAllowed()) throw error
 
     return {
       generatedText: generateDemoPost({ platform, topic, audience, tone, language, length }),
@@ -636,6 +660,7 @@ async function generateWithGroq({
   const model = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile'
 
   if (!apiKey) {
+    assertAiConfigured(false)
     return {
       generatedText: generateDemoPost({ platform, topic, audience, tone, language, length }),
       model: 'groq:demo-fallback',
@@ -682,7 +707,7 @@ async function generateWithGroq({
     return { generatedText, model: `groq:${model}`, mode: 'ai' }
   } catch (error) {
     console.error('[Groq] generation error:', error)
-    if (process.env.AI_ALLOW_DEMO_FALLBACK === 'false') throw error
+    if (!isDemoFallbackAllowed()) throw error
 
     return {
       generatedText: generateDemoPost({ platform, topic, audience, tone, language, length }),
@@ -715,6 +740,7 @@ async function generateWithGemini({
   const model = process.env.GEMINI_MODEL || 'gemini-2.0-flash'
 
   if (!apiKey) {
+    assertAiConfigured(false)
     return {
       generatedText: generateDemoPost({ platform, topic, audience, tone, language, length }),
       model: 'gemini:demo-fallback',
@@ -757,7 +783,7 @@ async function generateWithGemini({
     return { generatedText, model: `gemini:${model}`, mode: 'ai' }
   } catch (error) {
     console.error('[Gemini] generation error:', error)
-    if (process.env.AI_ALLOW_DEMO_FALLBACK === 'false') throw error
+    if (!isDemoFallbackAllowed()) throw error
 
     return {
       generatedText: generateDemoPost({ platform, topic, audience, tone, language, length }),

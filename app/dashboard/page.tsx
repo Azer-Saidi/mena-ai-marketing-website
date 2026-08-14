@@ -15,7 +15,7 @@ export default async function DashboardPage() {
           getOnboardingState(supabase, user.id),
           getUpcomingScheduledPosts(supabase, user.id),
         ])
-      : [null, getDemoOnboardingState(), getDemoUpcomingScheduledPosts()]
+      : [null, getDemoOnboardingState(), []]
 
   return (
     <DashboardShell userEmail={user?.email} activePath="/dashboard">
@@ -149,13 +149,4 @@ async function getUpcomingScheduledPosts(
       scheduledFor: row.scheduled_for as string,
     })) ?? []
   )
-}
-
-function getDemoUpcomingScheduledPosts(): UpcomingPost[] {
-  const day1 = new Date(Date.now() + 2 * 86400000).toISOString()
-  const day2 = new Date(Date.now() + 4 * 86400000).toISOString()
-  return [
-    { id: 'demo-upcoming-1', title: 'Summer offer announcement', scheduledFor: day1 },
-    { id: 'demo-upcoming-2', title: 'Customer testimonial spotlight', scheduledFor: day2 },
-  ]
 }

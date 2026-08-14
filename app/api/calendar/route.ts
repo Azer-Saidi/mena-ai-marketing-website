@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { ApiErrorCode, ApiWarningCode, apiError, apiWarningFields } from '@/lib/api-errors'
+import { isDevMockDataAllowed } from '@/lib/ai-config'
 import { createClient } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
 
@@ -35,6 +36,9 @@ const mockCalendarItems = [
 
 export async function GET(request: Request) {
   if (!isSupabaseConfigured) {
+    if (!isDevMockDataAllowed()) {
+      return apiError(ApiErrorCode.SUPABASE_NOT_CONFIGURED, 503)
+    }
     return NextResponse.json({
       items: mockCalendarItems,
       ...apiWarningFields(ApiWarningCode.DEMO_CALENDAR),
@@ -100,6 +104,9 @@ export async function GET(request: Request) {
 
     if (error) {
       if (error.code === 'PGRST205') {
+        if (!isDevMockDataAllowed()) {
+          return apiError(ApiErrorCode.FETCH_CALENDAR_FAILED, 503)
+        }
         return NextResponse.json({
           items: mockCalendarItems,
           ...apiWarningFields(

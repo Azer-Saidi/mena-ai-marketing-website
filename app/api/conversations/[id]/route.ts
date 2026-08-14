@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { ApiErrorCode, apiError } from '@/lib/api-errors'
+import { isDevMockDataAllowed } from '@/lib/ai-config'
 import { createClient } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
 
@@ -30,7 +31,7 @@ export async function DELETE(
       .eq('user_id', user.id)
 
     if (error) {
-      if (error.code === 'PGRST205' || id.startsWith('mock-')) {
+      if ((error.code === 'PGRST205' || id.startsWith('mock-')) && isDevMockDataAllowed()) {
         return NextResponse.json({ success: true, isDemo: true })
       }
       throw error
@@ -81,7 +82,7 @@ export async function PATCH(
       .single()
 
     if (error) {
-      if (error.code === 'PGRST205' || id.startsWith('mock-')) {
+      if ((error.code === 'PGRST205' || id.startsWith('mock-')) && isDevMockDataAllowed()) {
         return NextResponse.json({
           conversation: {
             id,

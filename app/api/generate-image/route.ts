@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server'
 import { ApiErrorCode, ApiWarningCode, apiError, apiWarningFields } from '@/lib/api-errors'
+import { isDemoFallbackAllowed } from '@/lib/ai-config'
+import { assertAiConfigured, handleAiRouteError } from '@/lib/ai-route-helpers'
+import { AiProviderError } from '@/lib/ai-provider-error'
 import { createClient } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
 
@@ -27,7 +30,6 @@ const SIZE_MAP: Record<string, string> = {
   story: '576x1024',
 }
 
-// Demo placeholder images for when no API key is configured
 const DEMO_IMAGES = [
   'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=1024&h=1024&fit=crop',
   'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=1024&h=1024&fit=crop',
@@ -45,47 +47,44 @@ export async function POST(request: Request) {
     return apiError(ApiErrorCode.PROMPT_REQUIRED, 400)
   }
 
-  // Check auth if Supabase is configured
-  if (isSupabaseConfigured) {
-    const supabase = await createClient()
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
+  if (!isSupabaseConfigured) {
+    return apiError(ApiErrorCode.SUPABASE_NOT_CONFIGURED, 503)
+  }
 
-    if (!user) {
-      return apiError(ApiErrorCode.AUTH_REQUIRED, 401)
-    }
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
 
-    // Log usage
-    await supabase.from('usage_logs').insert({
-      user_id: user.id,
-      feature: 'generate_post', // reusing existing feature type
-      model: 'siliconflow:flux-schnell',
-    })
+  if (!user) {
+    return apiError(ApiErrorCode.AUTH_REQUIRED, 401)
   }
 
   const apiKey = process.env.SILICONFLOW_API_KEY
+  const model = process.env.SILICONFLOW_MODEL || 'black-forest-labs/FLUX.1-schnell'
 
   if (!apiKey) {
-    // Demo mode — return a random placeholder
-    const demoUrl = DEMO_IMAGES[Math.floor(Math.random() * DEMO_IMAGES.length)]
-    return NextResponse.json({
-      url: demoUrl,
-      mode: 'demo',
-      model: 'demo:no-api-key',
-      ...apiWarningFields(
-        ApiWarningCode.SILICONFLOW_NOT_CONFIGURED,
-        undefined,
-        'SiliconFlow API key not configured. Showing a placeholder image. Add SILICONFLOW_API_KEY to your environment variables.',
-      ),
-    })
+    try {
+      assertAiConfigured(false)
+      const demoUrl = DEMO_IMAGES[Math.floor(Math.random() * DEMO_IMAGES.length)]
+      return NextResponse.json({
+        url: demoUrl,
+        mode: 'demo',
+        model: 'demo:no-api-key',
+        ...apiWarningFields(
+          ApiWarningCode.SILICONFLOW_NOT_CONFIGURED,
+          undefined,
+          'SiliconFlow API key not configured.',
+        ),
+      })
+    } catch (error) {
+      return handleAiRouteError(error)
+    }
   }
 
-  // Build the enhanced prompt
   const styleEnhancer = STYLE_ENHANCERS[style] || STYLE_ENHANCERS.modern
   const enhancedPrompt = `${prompt}. ${styleEnhancer}`
   const imageSize = SIZE_MAP[size] || SIZE_MAP.square
-  const model = process.env.SILICONFLOW_MODEL || 'black-forest-labs/FLUX.1-schnell'
 
   try {
     const response = await fetch('https://api.siliconflow.cn/v1/images/generations', {
@@ -111,10 +110,15 @@ export async function POST(request: Request) {
     const imageUrl = data?.images?.[0]?.url || data?.data?.[0]?.url
 
     if (!imageUrl) {
-      throw new Error('SiliconFlow returned no image URL.')
+      throw new AiProviderError(ApiErrorCode.AI_MALFORMED_RESPONSE, 'SiliconFlow returned no image URL.')
     }
 
-    console.log('[SiliconFlow] OK | model:', model)
+    await supabase.from('usage_logs').insert({
+      user_id: user.id,
+      feature: 'generate_image',
+      model: `siliconflow:${model}`,
+    })
+
     return NextResponse.json({
       url: imageUrl,
       mode: 'ai',
@@ -123,19 +127,20 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error('[SiliconFlow] generation error:', error)
 
-    // Fallback to demo
+    if (!isDemoFallbackAllowed()) {
+      return handleAiRouteError(
+        error instanceof AiProviderError
+          ? error
+          : new AiProviderError(ApiErrorCode.GENERATE_IMAGE_FAILED),
+      )
+    }
+
     const demoUrl = DEMO_IMAGES[Math.floor(Math.random() * DEMO_IMAGES.length)]
     return NextResponse.json({
       url: demoUrl,
       mode: 'demo',
       model: `siliconflow:${model}:demo-fallback`,
-      ...apiWarningFields(
-        ApiWarningCode.DEMO_IMAGE,
-        undefined,
-        error instanceof Error
-          ? error.message
-          : 'Image generation failed. Showing a placeholder.',
-      ),
+      ...apiWarningFields(ApiWarningCode.DEMO_IMAGE),
     })
   }
 }
