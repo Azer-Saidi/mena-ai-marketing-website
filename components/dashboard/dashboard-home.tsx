@@ -174,10 +174,8 @@ export function DashboardHomeContent({
 
   return (
     <>
-      <section className="relative overflow-hidden rounded-2xl bg-linear-to-br from-primary/10 via-primary/5 to-transparent border border-primary/10 p-6 sm:p-8">
-        <div className="absolute -end-20 -top-20 size-64 rounded-full bg-primary/5 blur-3xl" />
-        <div className="absolute -bottom-10 -start-10 size-40 rounded-full bg-accent/10 blur-2xl" />
-        <div className="relative">
+      <section className="rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
+        <div>
           <p className="text-sm font-medium text-primary">{greeting}</p>
           <h1 className="mt-2 font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             {userEmail
@@ -188,14 +186,14 @@ export function DashboardHomeContent({
           <div className="mt-5 flex flex-wrap gap-3">
             <a
               href="/dashboard/post-generator"
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground shadow-md shadow-primary/20 transition-all hover:bg-primary/90 hover:shadow-lg hover:shadow-primary/30 hover:-translate-y-0.5 active:translate-y-0"
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <Sparkles className="size-4" />
               {t('dash.home.newPost')}
             </a>
             <a
               href="/dashboard/profile"
-              className="inline-flex h-10 items-center gap-2 rounded-xl border border-border bg-card px-5 text-sm font-medium text-foreground shadow-sm transition-all hover:bg-muted hover:shadow-md hover:-translate-y-0.5 active:translate-y-0"
+              className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <Settings className="size-4" />
               {t('dash.home.setupProfile')}
@@ -228,10 +226,10 @@ export function DashboardHomeContent({
         {stats.map((stat) => (
           <div
             key={stat.label}
-            className="group relative overflow-hidden rounded-2xl border border-border/50 bg-card p-5 shadow-sm transition-all duration-300 hover:shadow-md hover:border-border hover:-translate-y-0.5"
+            className="rounded-xl border border-border bg-card p-5 shadow-sm transition-shadow hover:shadow-md"
           >
             <div
-              className={`absolute inset-0 bg-linear-to-br ${stat.gradient} opacity-0 transition-opacity duration-300 group-hover:opacity-100`}
+              className={`absolute inset-0 bg-linear-to-br ${stat.gradient} opacity-0`}
             />
             <div className="relative">
               <div className="flex items-center justify-between">
@@ -251,6 +249,26 @@ export function DashboardHomeContent({
             </div>
           </div>
         ))}
+      </section>
+
+      <section className="rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6" aria-labelledby="workspace-activity-title">
+        <div className="mb-5">
+          <h2 id="workspace-activity-title" className="font-heading text-lg font-semibold">{t('dash.home.activity.title')}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{t('dash.home.activity.subtitle')}</p>
+        </div>
+        {metrics ? <div className="grid gap-5 sm:grid-cols-3">
+          {[
+            { label: t('dash.home.activity.posts'), value: metrics.postsGenerated },
+            { label: t('dash.home.activity.replies'), value: metrics.repliesGenerated },
+            { label: t('dash.home.activity.conversations'), value: metrics.conversations },
+          ].map((item) => {
+            const maximum = Math.max(metrics.postsGenerated, metrics.repliesGenerated, metrics.conversations, 1)
+            return <div key={item.label}>
+              <div className="mb-2 flex items-baseline justify-between gap-2 text-sm"><span className="text-muted-foreground">{item.label}</span><span className="font-semibold tabular-nums">{item.value}</span></div>
+              <div className="h-2 overflow-hidden rounded-full bg-muted" role="img" aria-label={`${item.label}: ${item.value}`}><div className="h-full rounded-full bg-primary transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${item.value ? Math.max(item.value / maximum * 100, 3) : 0}%` }} /></div>
+            </div>
+          })}
+        </div> : <p className="text-sm text-muted-foreground">{t('dash.home.activity.empty')}</p>}
       </section>
 
       <section>
