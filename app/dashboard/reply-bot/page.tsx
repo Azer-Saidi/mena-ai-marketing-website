@@ -1,4 +1,3 @@
-import { MessageSquareText } from 'lucide-react'
 import { DashboardPageHeader } from '@/components/dashboard/dashboard-page-header'
 import { DashboardShell } from '@/components/dashboard/dashboard-shell'
 import { ReplyBotForm } from '@/components/dashboard/reply-bot-form'
@@ -22,7 +21,7 @@ export default async function ReplyBotPage() {
   return (
     <DashboardShell userEmail={user?.email} activePath="/dashboard/reply-bot">
       <DashboardPageHeader
-        icon={MessageSquareText}
+        icon="reply"
         iconClassName="size-5 text-blue-600 dark:text-blue-400"
         iconBgClassName="flex size-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500/20 to-blue-500/5"
         titleKey="form.page.replyBot.title"

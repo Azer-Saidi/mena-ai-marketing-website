@@ -1,5 +1,5 @@
 /**
- * Per-route rate limits (sliding window). Tune here when adding plan tiers.
+ * Per-route fixed-window rate limits. Tune here when adding plan tiers.
  * Monthly quotas remain in usage_logs; these are short-window burst guards.
  */
 export const RATE_LIMITS = {

@@ -1,4 +1,3 @@
-import { CalendarDays } from 'lucide-react'
 import { CalendarView } from '@/components/dashboard/calendar-view'
 import { DashboardPageHeader } from '@/components/dashboard/dashboard-page-header'
 import { DashboardShell } from '@/components/dashboard/dashboard-shell'
@@ -16,7 +15,7 @@ export default async function CalendarPage() {
   return (
     <DashboardShell userEmail={user?.email} activePath="/dashboard/calendar">
       <DashboardPageHeader
-        icon={CalendarDays}
+        icon="calendar"
         titleKey="form.page.calendar.title"
         descriptionKey="form.page.calendar.desc"
       />

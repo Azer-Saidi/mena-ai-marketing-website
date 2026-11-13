@@ -1,18 +1,18 @@
 'use client'
 
-import type { LucideIcon } from 'lucide-react'
+import { CalendarDays, Inbox, MessageSquareText } from 'lucide-react'
 import { useApp } from '@/components/providers'
 import type { TranslationKey } from '@/lib/i18n'
 
 export function DashboardPageHeader({
-  icon: Icon,
+  icon,
   iconClassName,
   iconBgClassName,
   titleKey,
   descriptionKey,
   badges,
 }: {
-  icon: LucideIcon
+  icon: 'calendar' | 'inbox' | 'reply'
   iconClassName?: string
   iconBgClassName?: string
   titleKey: TranslationKey
@@ -20,6 +20,11 @@ export function DashboardPageHeader({
   badges?: { labelKey: TranslationKey; variant?: 'default' | 'secondary' }[]
 }) {
   const { t } = useApp()
+  const Icon = {
+    calendar: CalendarDays,
+    inbox: Inbox,
+    reply: MessageSquareText,
+  }[icon]
 
   return (
     <section className="grid gap-2">

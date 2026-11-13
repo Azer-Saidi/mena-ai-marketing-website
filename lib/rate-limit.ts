@@ -1,34 +1,24 @@
-import { Ratelimit } from '@upstash/ratelimit'
-import { Redis } from '@upstash/redis'
 import { NextResponse } from 'next/server'
 import { rateLimitJson } from '@/lib/api-errors'
 import { RATE_LIMITS, type RateLimitRoute } from '@/lib/rate-limit-config'
+import { createAdminClient, isSupabaseAdminConfigured } from '@/lib/supabase/admin'
+import { isSupabaseConfigured } from '@/lib/supabase/config'
 
 export type RateLimitCheckResult =
   | { allowed: true; remaining: number }
   | { allowed: false; retryAfter: number }
 
-const limiterCache = new Map<string, Ratelimit>()
-
 export function isRateLimitConfigured(): boolean {
-  return Boolean(
-    process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN,
-  )
+  return isSupabaseConfigured && isSupabaseAdminConfigured()
 }
 
-function getLimiter(limit: number, window: string): Ratelimit {
-  const cacheKey = `${limit}:${window}`
-  const cached = limiterCache.get(cacheKey)
-  if (cached) return cached
+function windowToSeconds(window: string): number {
+  const match = /^(\d+)\s*(ms|s|m|h|d)$/.exec(window)
+  if (!match) throw new Error(`Unsupported rate limit window: ${window}`)
 
-  const limiter = new Ratelimit({
-    redis: Redis.fromEnv(),
-    limiter: Ratelimit.slidingWindow(limit, window as `${number} ${'ms' | 's' | 'm' | 'h' | 'd'}`),
-    prefix: 'mena-ai',
-  })
-
-  limiterCache.set(cacheKey, limiter)
-  return limiter
+  const amount = Number(match[1])
+  const unitSeconds = { ms: 0.001, s: 1, m: 60, h: 3600, d: 86400 } as const
+  return Math.max(1, Math.ceil(amount * unitSeconds[match[2] as keyof typeof unitSeconds]))
 }
 
 export async function checkRateLimit(
@@ -41,17 +31,27 @@ export async function checkRateLimit(
   }
 
   try {
-    const { success, remaining, reset } = await getLimiter(limit, window).limit(identifier)
+    const { data, error } = await createAdminClient().rpc('consume_rate_limit', {
+      p_identifier: identifier,
+      p_limit: limit,
+      p_window_seconds: windowToSeconds(window),
+    })
 
-    if (success) {
-      return { allowed: true, remaining }
+    if (error) throw error
+    const result = Array.isArray(data) ? data[0] : data
+    if (!result || typeof result.allowed !== 'boolean') {
+      throw new Error('Supabase rate limit RPC returned an invalid result.')
     }
 
-    const retryAfter = Math.max(1, Math.ceil((reset - Date.now()) / 1000))
+    if (result.allowed) {
+      return { allowed: true, remaining: Number(result.remaining) }
+    }
+
+    const retryAfter = Math.max(1, Math.ceil((Number(result.reset_at) * 1000 - Date.now()) / 1000))
     return { allowed: false, retryAfter }
   } catch (error) {
-    console.error('[rate-limit] Upstash check failed:', error)
-    // Fail open locally so dev without Redis still works; fail closed in production.
+    console.error('[rate-limit] Supabase check failed:', error)
+    // Preserve the production fail-closed behavior when the shared limiter is unavailable.
     if (process.env.NODE_ENV !== 'production') {
       return { allowed: true, remaining: limit }
     }
@@ -61,9 +61,7 @@ export async function checkRateLimit(
 
 export function getClientIp(request: Request): string {
   const forwarded = request.headers.get('x-forwarded-for')
-  if (forwarded) {
-    return forwarded.split(',')[0]?.trim() || 'unknown'
-  }
+  if (forwarded) return forwarded.split(',')[0]?.trim() || 'unknown'
 
   const realIp = request.headers.get('x-real-ip')
   if (realIp) return realIp.trim()
@@ -81,28 +79,19 @@ export async function enforceIpRateLimit(
   route: RateLimitRoute,
 ): Promise<NextResponse | null> {
   const config = RATE_LIMITS[route]
-  const ip = getClientIp(request)
-  const result = await checkRateLimit(`ip:${route}:${ip}`, config.ip.limit, config.ip.window)
-  if (!result.allowed) {
-    return rateLimitResponse(result.retryAfter)
-  }
-  return null
+  const result = await checkRateLimit(`ip:${route}:${getClientIp(request)}`, config.ip.limit, config.ip.window)
+  return result.allowed ? null : rateLimitResponse(result.retryAfter)
 }
 
-/** Token-layer limit for n8n product sync webhooks (hashed token identifier). */
-export async function enforceSyncTokenRateLimit(
-  tokenHash: string,
-): Promise<NextResponse | null> {
+/** Token-layer limit for product sync webhooks (hashed token identifier). */
+export async function enforceSyncTokenRateLimit(tokenHash: string): Promise<NextResponse | null> {
   const config = RATE_LIMITS.productsSync
   const result = await checkRateLimit(
     `token:productsSync:${tokenHash}`,
     config.token.limit,
     config.token.window,
   )
-  if (!result.allowed) {
-    return rateLimitResponse(result.retryAfter)
-  }
-  return null
+  return result.allowed ? null : rateLimitResponse(result.retryAfter)
 }
 
 /** User-layer limit — run after auth, before quota/AI work. */
@@ -116,8 +105,5 @@ export async function enforceUserRateLimit(
     config.user.limit,
     config.user.window,
   )
-  if (!result.allowed) {
-    return rateLimitResponse(result.retryAfter)
-  }
-  return null
+  return result.allowed ? null : rateLimitResponse(result.retryAfter)
 }
