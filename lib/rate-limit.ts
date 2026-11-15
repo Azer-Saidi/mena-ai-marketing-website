@@ -97,7 +97,7 @@ export async function enforceSyncTokenRateLimit(tokenHash: string): Promise<Next
 /** User-layer limit — run after auth, before quota/AI work. */
 export async function enforceUserRateLimit(
   userId: string,
-  route: Exclude<RateLimitRoute, 'productsSync'>,
+  route: RateLimitRoute,
 ): Promise<NextResponse | null> {
   const config = RATE_LIMITS[route]
   const result = await checkRateLimit(

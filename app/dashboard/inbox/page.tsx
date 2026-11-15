@@ -5,7 +5,12 @@ import { createClient } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
 import { redirect } from 'next/navigation'
 
-export default async function InboxPage() {
+export default async function InboxPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ filter?: string }>
+}) {
+  const params = await searchParams
   const supabase = isSupabaseConfigured ? await createClient() : null
   const {
     data: { user },
@@ -24,7 +29,7 @@ export default async function InboxPage() {
         titleKey="form.page.inbox.title"
         descriptionKey="form.page.inbox.desc"
       />
-      <InboxView />
+      <InboxView initialFilter={params.filter} />
     </DashboardShell>
   )
 }

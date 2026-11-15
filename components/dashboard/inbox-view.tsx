@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { usePathname, useRouter } from 'next/navigation'
 import {
   Search,
   Filter,
@@ -42,12 +43,15 @@ const channelOptions: { id: string; labelKey: TranslationKey }[] = [
   { id: 'facebook', labelKey: 'form.inbox.channel.facebook' },
 ]
 
-export function InboxView() {
+export function InboxView({ initialFilter }: { initialFilter?: string }) {
   const { t, lang } = useApp()
+  const router = useRouter()
+  const pathname = usePathname()
   const [conversations, setConversations] = React.useState<Conversation[]>([])
   const [selectedId, setSelectedId] = React.useState<string | null>(null)
   const [searchQuery, setSearchQuery] = React.useState('')
   const [selectedChannel, setSelectedChannel] = React.useState('all')
+  const [onlyWithoutReply, setOnlyWithoutReply] = React.useState(initialFilter === 'no-reply')
   const [isLoading, setIsLoading] = React.useState(true)
   const [isSaving, setIsSaving] = React.useState(false)
   const [warning, setWarning] = React.useState('')
@@ -76,11 +80,15 @@ export function InboxView() {
       const response = await fetch(`/api/conversations?${params.toString()}`)
       const data = await response.json()
       if (response.ok) {
-        setConversations(data.conversations || [])
+        const nextConversations: Conversation[] = data.conversations || []
+        const nextVisible = onlyWithoutReply
+          ? nextConversations.filter((conversation) => !conversation.ai_reply?.trim())
+          : nextConversations
+        setConversations(nextConversations)
         setWarning(resolveApiWarning(data, t) ?? '')
-        if (data.conversations?.length > 0 && !selectedId) {
-          setSelectedId(data.conversations[0].id)
-        }
+        setSelectedId((currentId) => nextVisible.some((conversation) => conversation.id === currentId)
+          ? currentId
+          : nextVisible[0]?.id ?? null)
       } else {
         const message = resolveApiError(data, t) || t('form.inbox.error.loadFailed')
         setFetchError(message)
@@ -93,13 +101,29 @@ export function InboxView() {
     } finally {
       setIsLoading(false)
     }
-  }, [searchQuery, selectedChannel, selectedId, t])
+  }, [searchQuery, selectedChannel, onlyWithoutReply, t])
 
   React.useEffect(() => {
-    fetchConversations()
-  }, [selectedChannel, searchQuery])
+    const request = window.setTimeout(() => {
+      void fetchConversations()
+    }, 0)
+    return () => window.clearTimeout(request)
+  }, [fetchConversations])
 
-  const selectedConversation = conversations.find((c) => c.id === selectedId)
+  const visibleConversations = onlyWithoutReply
+    ? conversations.filter((conversation) => !conversation.ai_reply?.trim())
+    : conversations
+  const selectedConversation = visibleConversations.find((c) => c.id === selectedId)
+
+  const toggleReplyFilter = () => {
+    const nextFilter = !onlyWithoutReply
+    const nextVisible = nextFilter
+      ? conversations.filter((conversation) => !conversation.ai_reply?.trim())
+      : conversations
+    setOnlyWithoutReply(nextFilter)
+    setSelectedId(nextVisible[0]?.id ?? null)
+    router.replace(nextFilter ? `${pathname}?filter=no-reply` : pathname, { scroll: false })
+  }
 
   // Actions
   const handleAddConversation = async (e: React.FormEvent) => {
@@ -277,6 +301,20 @@ export function InboxView() {
                 {t(chan.labelKey)}
               </button>
             ))}
+            <button
+              type="button"
+              aria-pressed={onlyWithoutReply}
+              onClick={toggleReplyFilter}
+              className={cn(
+                'shrink-0 h-7 rounded-lg px-2.5 text-xs font-medium transition-all',
+                onlyWithoutReply
+                  ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/20'
+                  : 'bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground',
+              )}
+            >
+              <Filter className="me-1 inline size-3.5" />
+              {t('dash.home.attention.unanswered')}
+            </button>
           </div>
         </div>
 
@@ -287,16 +325,17 @@ export function InboxView() {
               <div className="size-8 rounded-full border-2 border-primary/20 border-t-primary animate-spin" />
               <p className="text-xs text-muted-foreground">{t('form.inbox.loading')}</p>
             </div>
-          ) : conversations.length === 0 ? (
+          ) : visibleConversations.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-20 text-center px-4">
               <FolderMinus className="size-8 text-muted-foreground/45 mb-2" />
-              <p className="text-sm font-medium text-foreground">{t('form.inbox.empty')}</p>
+              <p className="text-sm font-medium text-foreground">{onlyWithoutReply && conversations.length > 0 ? t('form.inbox.noSavedReplies') : t('form.inbox.empty')}</p>
               <p className="text-xs text-muted-foreground mt-1 max-w-[200px]">
                 {t('form.inbox.emptyHintAdjust')}
               </p>
+              {onlyWithoutReply && <button type="button" onClick={toggleReplyFilter} className="mt-3 min-h-11 rounded-lg border border-border px-3 text-xs font-medium hover:bg-muted">{t('form.inbox.showAll')}</button>}
             </div>
           ) : (
-            conversations.map((convo) => (
+            visibleConversations.map((convo) => (
               <button
                 key={convo.id}
                 onClick={() => setSelectedId(convo.id)}

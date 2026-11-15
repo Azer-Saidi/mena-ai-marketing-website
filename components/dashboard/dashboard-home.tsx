@@ -2,10 +2,14 @@
 
 import {
   ArrowRight,
+  CheckCircle2,
   CalendarClock,
+  CircleAlert,
   FileText,
   Inbox,
+  ImagePlus,
   MessageSquareText,
+  PackagePlus,
   Settings,
   Sparkles,
   Zap,
@@ -13,7 +17,7 @@ import {
 import { dismissOnboardingChecklist } from '@/app/dashboard/actions'
 import { OnboardingProgressCard, type OnboardingStep } from '@/components/dashboard/onboarding-progress-card'
 import { useApp } from '@/components/providers'
-import { formatDate } from '@/lib/format'
+import { formatDate, formatDateTime } from '@/lib/format'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
 
 const FREE_POST_LIMIT = 10
@@ -26,10 +30,13 @@ type DashboardMetrics = {
 } | null
 
 type OnboardingState = {
-  connectWhatsApp: boolean
   businessProfileComplete: boolean
+  firstProductAdded: boolean
+  firstReplySaved: boolean
   firstPostGenerated: boolean
   dismissed: boolean
+  businessName: string | null
+  ownerName: string | null
 }
 
 type UpcomingPost = {
@@ -38,16 +45,34 @@ type UpcomingPost = {
   scheduledFor: string
 }
 
+type UpcomingPosts = {
+  items: UpcomingPost[]
+  count: number
+}
+
+type RecentConversation = {
+  id: string
+  customerName: string
+  preview: string
+  channel: string
+  hasReply: boolean
+  createdAt: string
+}
+
 export function DashboardHomeContent({
   userEmail,
   metrics,
   onboarding,
   upcoming,
+  recentConversations,
+  catalogNeedsReview,
 }: {
   userEmail?: string | null
   metrics: DashboardMetrics
-  onboarding: OnboardingState
-  upcoming: UpcomingPost[]
+  onboarding: OnboardingState | null
+  upcoming: UpcomingPosts | null
+  recentConversations: { items: RecentConversation[]; unansweredCount: number } | null
+  catalogNeedsReview: number | null
 }) {
   const { t, lang } = useApp()
 
@@ -99,16 +124,29 @@ export function DashboardHomeContent({
       iconBg: 'bg-gradient-to-br from-violet-500/20 to-violet-500/5',
       iconColor: 'text-violet-600 dark:text-violet-400',
     },
+    {
+      title: t('dash.home.action.addProduct.title'),
+      description: t('dash.home.action.addProduct.desc'),
+      icon: PackagePlus,
+      href: '/dashboard/products',
+      badge: t('dash.home.badge.setup'),
+      badgeColor: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 ring-amber-500/20',
+      iconBg: 'bg-amber-500/10',
+      iconColor: 'text-amber-700 dark:text-amber-400',
+    },
+    {
+      title: t('dash.home.action.visual.title'),
+      description: t('dash.home.action.visual.desc'),
+      icon: ImagePlus,
+      href: '/dashboard/visuals',
+      badge: t('dash.home.badge.ready'),
+      badgeColor: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 ring-emerald-500/20',
+      iconBg: 'bg-violet-500/10',
+      iconColor: 'text-violet-700 dark:text-violet-400',
+    },
   ]
 
-  const onboardingSteps: OnboardingStep[] = [
-    {
-      id: 'connect_whatsapp',
-      label: t('dash.onboarding.connectWhatsApp.label'),
-      description: t('dash.onboarding.connectWhatsApp.desc'),
-      href: '/dashboard/reply-bot',
-      completed: onboarding.connectWhatsApp,
-    },
+  const onboardingSteps: OnboardingStep[] = onboarding ? [
     {
       id: 'business_profile',
       label: t('dash.onboarding.profile.label'),
@@ -117,13 +155,39 @@ export function DashboardHomeContent({
       completed: onboarding.businessProfileComplete,
     },
     {
+      id: 'first_product',
+      label: t('dash.onboarding.product.label'),
+      description: t('dash.onboarding.product.desc'),
+      href: '/dashboard/products',
+      completed: onboarding.firstProductAdded,
+    },
+    {
+      id: 'first_reply',
+      label: t('dash.onboarding.reply.label'),
+      description: t('dash.onboarding.reply.desc'),
+      href: '/dashboard/reply-bot',
+      completed: onboarding.firstReplySaved,
+    },
+    {
       id: 'first_post',
       label: t('dash.onboarding.firstPost.label'),
       description: t('dash.onboarding.firstPost.desc'),
       href: '/dashboard/post-generator',
       completed: onboarding.firstPostGenerated,
     },
-  ]
+  ] : []
+
+  const nextAction = !onboarding
+    ? { title: t('dash.home.next.reply'), href: '/dashboard/reply-bot' }
+    : !onboarding.businessProfileComplete
+      ? { title: t('dash.home.next.profile'), href: '/dashboard/profile' }
+        : !onboarding.firstProductAdded
+        ? { title: t('dash.home.next.product'), href: '/dashboard/products' }
+        : (recentConversations?.unansweredCount ?? 0) > 0
+          ? { title: t('dash.home.next.inbox'), href: '/dashboard/inbox?filter=no-reply' }
+          : upcoming?.count === 0
+            ? { title: t('dash.home.next.post'), href: '/dashboard/post-generator' }
+            : { title: t('dash.home.next.reply'), href: '/dashboard/reply-bot' }
 
   const stats = [
     {
@@ -178,10 +242,10 @@ export function DashboardHomeContent({
         <div>
           <p className="text-sm font-medium text-primary">{greeting}</p>
           <h1 className="mt-2 font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            {userEmail
-              ? t('dash.home.welcomeBack', { name: userEmail.split('@')[0] })
-              : t('dash.home.workspaceTitle')}
+            {t('dash.home.welcomeBack', { name: onboarding?.ownerName || userEmail?.split('@')[0] || t('common.guest') })}
           </h1>
+          {onboarding?.businessName && <p className="mt-1 text-sm font-medium text-foreground"><bdi dir="auto">{onboarding.businessName}</bdi></p>}
+          <p className="mt-1 text-sm text-muted-foreground">{new Intl.DateTimeFormat(lang, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(new Date())}</p>
           <p className="mt-2 max-w-xl text-muted-foreground">{t('dash.home.subtitle')}</p>
           <div className="mt-5 flex flex-wrap gap-3">
             <a
@@ -202,7 +266,12 @@ export function DashboardHomeContent({
         </div>
       </section>
 
-      {!onboarding.dismissed && (
+      <section className="flex flex-col gap-3 rounded-2xl border border-primary/20 bg-primary/5 p-5 sm:flex-row sm:items-center sm:justify-between" aria-labelledby="next-step-title">
+        <div><p className="text-xs font-semibold uppercase tracking-wide text-primary">{t('dash.home.nextStep')}</p><h2 id="next-step-title" className="mt-1 font-heading text-lg font-semibold">{nextAction.title}</h2></div>
+        <a href={nextAction.href} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><span>{t('dash.home.nextAction')}</span><ArrowRight className="size-4 rtl:rotate-180" /></a>
+      </section>
+
+      {onboarding && !onboarding.dismissed && (
         <section>
           <OnboardingProgressCard steps={onboardingSteps} dismissAction={dismissOnboardingChecklist} />
         </section>
@@ -222,7 +291,7 @@ export function DashboardHomeContent({
         </section>
       )}
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {metrics && <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {stats.map((stat) => (
           <div
             key={stat.label}
@@ -249,7 +318,7 @@ export function DashboardHomeContent({
             </div>
           </div>
         ))}
-      </section>
+      </section>}
 
       <section className="rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6" aria-labelledby="workspace-activity-title">
         <div className="mb-5">
@@ -307,6 +376,77 @@ export function DashboardHomeContent({
         </div>
       </section>
 
+      <section className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6" aria-labelledby="attention-title">
+        <div className="mb-4 flex items-center gap-2">
+          <CircleAlert className="size-5 text-primary" />
+          <h2 id="attention-title" className="font-heading text-lg font-semibold">{t('dash.home.attention.title')}</h2>
+        </div>
+        {recentConversations && catalogNeedsReview !== null && upcoming !== null ? (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <AttentionCount
+              href="/dashboard/inbox?filter=no-reply"
+              label={t('dash.home.attention.unanswered')}
+              count={recentConversations.unansweredCount}
+              clearLabel={t('dash.home.attention.clear')}
+              locale={lang}
+            />
+            <AttentionCount
+              href="/dashboard/products?filter=needs-review"
+              label={t('dash.home.attention.catalog')}
+              count={catalogNeedsReview}
+              clearLabel={t('dash.home.attention.clear')}
+              locale={lang}
+            />
+            <AttentionCount
+              href="/dashboard/calendar"
+              label={t('dash.home.attention.upcoming')}
+              count={upcoming.count}
+              clearLabel={t('dash.home.attention.clear')}
+              locale={lang}
+            />
+          </div>
+        ) : (
+          <RetryPanel />
+        )}
+      </section>
+
+      <section className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6" aria-labelledby="recent-conversations-title">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Inbox className="size-5 text-primary" />
+            <h2 id="recent-conversations-title" className="font-heading text-lg font-semibold">{t('dash.home.recentConversations')}</h2>
+          </div>
+          <a href="/dashboard/inbox" className="text-sm font-medium text-primary hover:underline">{t('dash.home.openInbox')}</a>
+        </div>
+        {recentConversations === null ? (
+          <RetryPanel />
+        ) : recentConversations.items.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-border p-5 text-center">
+            <p className="text-sm text-muted-foreground">{t('dash.home.noConversations')}</p>
+            <a href="/dashboard/reply-bot" className="mt-3 inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">{t('dash.home.pasteMessage')}</a>
+          </div>
+        ) : (
+          <div className="divide-y divide-border">
+            {recentConversations.items.map((conversation) => (
+              <a key={conversation.id} href="/dashboard/inbox" className="flex min-h-16 items-center justify-between gap-4 py-3 focus-visible:outline-2 focus-visible:outline-ring">
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-semibold"><bdi dir="auto">{conversation.customerName}</bdi></span>
+                  <span dir="auto" className="mt-1 block truncate text-sm text-muted-foreground">{conversation.preview}</span>
+                  <span className="mt-1 block text-xs text-muted-foreground"><bdi dir="auto">{conversation.channel.replaceAll('_', ' ')}</bdi></span>
+                </span>
+                <span className="shrink-0 text-end">
+                  <span className="flex items-center justify-end gap-1 text-xs font-medium">
+                    {conversation.hasReply ? <CheckCircle2 className="size-3.5 text-emerald-600" /> : <CircleAlert className="size-3.5 text-amber-600" />}
+                    {conversation.hasReply ? t('dash.home.replyDrafted') : t('dash.home.awaitingReply')}
+                  </span>
+                  <span className="mt-1 block text-xs text-muted-foreground">{formatDateTime(conversation.createdAt, lang)}</span>
+                </span>
+              </a>
+            ))}
+          </div>
+        )}
+      </section>
+
       <section className="rounded-2xl border border-border/50 bg-card p-5 shadow-sm">
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -319,11 +459,14 @@ export function DashboardHomeContent({
             {t('dash.home.openCalendar')}
           </a>
         </div>
-        {upcoming.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t('dash.home.noScheduled')}</p>
+        {upcoming === null ? <RetryPanel /> : upcoming.items.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-border p-5">
+            <p className="text-sm text-muted-foreground">{t('dash.home.noScheduled')}</p>
+            <a href="/dashboard/post-generator" className="mt-3 inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">{t('dash.home.newPost')}</a>
+          </div>
         ) : (
           <div className="grid gap-2">
-            {upcoming.map((item) => (
+            {upcoming.items.map((item) => (
               <a
                 key={item.id}
                 href="/dashboard/calendar"
@@ -339,5 +482,55 @@ export function DashboardHomeContent({
         )}
       </section>
     </>
+  )
+}
+
+function RetryPanel() {
+  const { t } = useApp()
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm">
+      <span>{t('dash.home.loadError')}</span>
+      <a href="/dashboard" className="font-semibold text-primary underline">{t('dash.home.tryAgain')}</a>
+    </div>
+  )
+}
+
+function AttentionCount({
+  href,
+  label,
+  count,
+  clearLabel,
+  locale,
+  note,
+}: {
+  href?: string
+  label: string
+  count: number
+  clearLabel: string
+  locale: string
+  note?: string
+}) {
+  const isClear = count === 0
+  const content = (
+    <>
+      <span className="text-sm font-medium">
+        {label}
+        {note && <span className="mt-1 block text-xs font-normal text-muted-foreground">{note}</span>}
+      </span>
+      <span className="inline-flex items-center gap-1 text-sm font-semibold">
+        {isClear && <CheckCircle2 className="size-4 text-emerald-600" />}
+        {isClear ? clearLabel : new Intl.NumberFormat(locale).format(count)}
+      </span>
+    </>
+  )
+  const className = 'flex min-h-14 items-center justify-between gap-3 rounded-xl border border-border p-4'
+
+  if (!href) return <div className={className}>{content}</div>
+
+  return (
+    <a href={href} className={`${className} hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}>
+      {content}
+    </a>
   )
 }

@@ -6,7 +6,8 @@ import { createClient } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
 import { redirect } from 'next/navigation'
 
-export default async function ReplyBotPage() {
+export default async function ReplyBotPage({ searchParams }: { searchParams: Promise<{ product?: string }> }) {
+  const { product } = await searchParams
   const supabase = isSupabaseConfigured ? await createClient() : null
   const {
     data: { user },
@@ -27,7 +28,7 @@ export default async function ReplyBotPage() {
         titleKey="form.page.replyBot.title"
         descriptionKey="form.page.replyBot.desc"
       />
-      <ReplyBotForm />
+      <ReplyBotForm initialProductId={product} />
     </DashboardShell>
   )
 }

@@ -16,7 +16,7 @@ import { Progress, ProgressLabel, ProgressValue } from '@/components/ui/progress
 import { useApp } from '@/components/providers'
 
 export type OnboardingStep = {
-  id: 'connect_whatsapp' | 'business_profile' | 'first_post'
+  id: string
   label: string
   description: string
   href: string
@@ -32,7 +32,7 @@ const AUTO_COLLAPSE_DELAY_MS = 3500
 
 export function OnboardingProgressCard({ steps, dismissAction }: OnboardingProgressCardProps) {
   const { t } = useApp()
-  const [collapsedComplete, setCollapsedComplete] = useState(false)
+  const [collapsedSignature, setCollapsedSignature] = useState<string | null>(null)
 
   const completedCount = useMemo(
     () => steps.filter((step) => step.completed).length,
@@ -41,24 +41,22 @@ export function OnboardingProgressCard({ steps, dismissAction }: OnboardingProgr
   const totalSteps = steps.length
   const progressPercent = totalSteps > 0 ? Math.round((completedCount / totalSteps) * 100) : 0
   const isComplete = completedCount === totalSteps
+  const completionSignature = steps.map((step) => step.completed ? '1' : '0').join('')
   const currentStepIndex = steps.findIndex((step) => !step.completed)
 
   useEffect(() => {
-    if (!isComplete) {
-      setCollapsedComplete(false)
-      return
-    }
+    if (!isComplete) return
 
     const timer = window.setTimeout(() => {
-      setCollapsedComplete(true)
+      setCollapsedSignature(completionSignature)
     }, AUTO_COLLAPSE_DELAY_MS)
 
     return () => {
       window.clearTimeout(timer)
     }
-  }, [isComplete])
+  }, [completionSignature, isComplete])
 
-  if (isComplete && collapsedComplete) {
+  if (isComplete && collapsedSignature === completionSignature) {
     return (
       <Card className="rounded-2xl border-emerald-500/30 bg-emerald-500/5 shadow-sm">
         <CardContent className="flex items-center justify-between gap-3 py-4">
@@ -90,11 +88,11 @@ export function OnboardingProgressCard({ steps, dismissAction }: OnboardingProgr
           {isComplete && (
             <Badge className="bg-emerald-500/90 text-white dark:bg-emerald-500">{t('form.onboarding.allDone')}</Badge>
           )}
-          <form action={dismissAction}>
+          {isComplete && <form action={dismissAction}>
             <Button variant="ghost" size="icon-sm" nativeButton aria-label={t('form.onboarding.dismissAria')}>
               <X className="size-4" />
             </Button>
-          </form>
+          </form>}
         </CardAction>
       </CardHeader>
       <CardContent className="space-y-4">
