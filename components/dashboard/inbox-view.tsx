@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import { FormFeedback } from '@/components/dashboard/form-feedback'
 import { useApp } from '@/components/providers'
 import { formatDate, formatDateTime } from '@/lib/format'
 import { resolveApiError, resolveApiWarning } from '@/lib/resolve-api-message'
@@ -68,6 +69,8 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
 
   const [copiedMessage, setCopiedMessage] = React.useState(false)
   const [copiedReply, setCopiedReply] = React.useState(false)
+  const dialogRef = React.useRef<HTMLDivElement>(null)
+  const returnFocusRef = React.useRef<HTMLElement | null>(null)
 
   const fetchConversations = React.useCallback(async () => {
     setIsLoading(true)
@@ -110,6 +113,37 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
     return () => window.clearTimeout(request)
   }, [fetchConversations])
 
+  React.useEffect(() => {
+    if (!isAddOpen && !isEditOpen) return
+    const dialog = dialogRef.current
+    const focusable = () => Array.from(dialog?.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+    ) ?? []).filter((item) => item.offsetParent !== null)
+    dialog?.querySelector<HTMLElement>('[data-dialog-initial-focus]')?.focus()
+    if (!dialog?.querySelector('[data-dialog-initial-focus]')) focusable()[0]?.focus()
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsAddOpen(false)
+        setIsEditOpen(false)
+      }
+      if (event.key !== 'Tab') return
+      const items = focusable()
+      if (!items.length) return
+      if (event.shiftKey && document.activeElement === items[0]) {
+        event.preventDefault()
+        items.at(-1)?.focus()
+      } else if (!event.shiftKey && document.activeElement === items.at(-1)) {
+        event.preventDefault()
+        items[0].focus()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      if (returnFocusRef.current?.isConnected) returnFocusRef.current.focus()
+    }
+  }, [isAddOpen, isEditOpen])
+
   const visibleConversations = onlyWithoutReply
     ? conversations.filter((conversation) => !conversation.ai_reply?.trim())
     : conversations
@@ -130,13 +164,14 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
     e.preventDefault()
     if (!newCustomerMessage.trim()) return
     setIsSaving(true)
+    setFetchError('')
 
     try {
       const response = await fetch('/api/conversations', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          customerName: newCustomerName || 'Valued Customer',
+          customerName: newCustomerName.trim() || t('form.inbox.unknownCustomer'),
           customerMessage: newCustomerMessage,
           aiReply: newAiReply,
           channel: newChannel,
@@ -144,19 +179,21 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
         }),
       })
 
-      if (response.ok) {
-        const data = await response.json()
-        setConversations((prev) => [data.conversation, ...prev])
-        setSelectedId(data.conversation.id)
-        setIsAddOpen(false)
-        setNewCustomerName('')
-        setNewCustomerMessage('')
-        setNewAiReply('')
-        setNewChannel('manual')
-        setNewTags('')
-      }
-    } catch (e) {
-      console.error(e)
+      const data = await response.json()
+      if (!response.ok) throw new Error(resolveApiError(data, t) || t('form.inbox.error.saveFailed'))
+      setConversations((prev) => [data.conversation, ...prev])
+      setSelectedId(data.conversation.id)
+      setIsAddOpen(false)
+      setNewCustomerName('')
+      setNewCustomerMessage('')
+      setNewAiReply('')
+      setNewChannel('manual')
+      setNewTags('')
+      toast.success(t('form.inbox.saved'))
+    } catch (error) {
+      const message = error instanceof Error ? error.message : t('form.inbox.error.saveFailed')
+      setFetchError(message)
+      toast.error(message)
     } finally {
       setIsSaving(false)
     }
@@ -166,6 +203,7 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
     e.preventDefault()
     if (!selectedId) return
     setIsSaving(true)
+    setFetchError('')
 
     try {
       const response = await fetch(`/api/conversations/${selectedId}`, {
@@ -179,15 +217,17 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
         }),
       })
 
-      if (response.ok) {
-        const data = await response.json()
-        setConversations((prev) =>
-          prev.map((c) => (c.id === selectedId ? data.conversation : c)),
-        )
-        setIsEditOpen(false)
-      }
-    } catch (e) {
-      console.error(e)
+      const data = await response.json()
+      if (!response.ok) throw new Error(resolveApiError(data, t) || t('form.inbox.error.saveFailed'))
+      setConversations((prev) =>
+        prev.map((c) => (c.id === selectedId ? data.conversation : c)),
+      )
+      setIsEditOpen(false)
+      toast.success(t('form.inbox.saved'))
+    } catch (error) {
+      const message = error instanceof Error ? error.message : t('form.inbox.error.saveFailed')
+      setFetchError(message)
+      toast.error(message)
     } finally {
       setIsSaving(false)
     }
@@ -212,18 +252,23 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
   }
 
   const copyToClipboard = async (text: string, type: 'msg' | 'reply') => {
-    await navigator.clipboard.writeText(text)
-    if (type === 'msg') {
-      setCopiedMessage(true)
-      setTimeout(() => setCopiedMessage(false), 2000)
-    } else {
-      setCopiedReply(true)
-      setTimeout(() => setCopiedReply(false), 2000)
+    try {
+      await navigator.clipboard.writeText(text)
+      if (type === 'msg') {
+        setCopiedMessage(true)
+        setTimeout(() => setCopiedMessage(false), 2000)
+      } else {
+        setCopiedReply(true)
+        setTimeout(() => setCopiedReply(false), 2000)
+      }
+    } catch {
+      toast.error(t('form.common.copyFailed'))
     }
   }
 
   const openEditModal = () => {
     if (!selectedConversation) return
+    returnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setNewCustomerName(selectedConversation.customer_name)
     setNewCustomerMessage(selectedConversation.customer_message)
     setNewAiReply(selectedConversation.ai_reply || '')
@@ -233,14 +278,7 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
 
   return (
     <div className="grid gap-6">
-      {fetchError && (
-        <div
-          role="alert"
-          className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
-        >
-          {fetchError}
-        </div>
-      )}
+      {fetchError && <FormFeedback>{fetchError}</FormFeedback>}
       {/* Warning Banner */}
       {warning && (
         <div className="flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/8 p-4 text-sm">
@@ -266,7 +304,7 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
           <div className="flex items-center justify-between">
             <h3 className="font-heading font-semibold text-foreground text-sm">{t('form.inbox.title')}</h3>
             <button
-              onClick={() => setIsAddOpen(true)}
+              onClick={(event) => { returnFocusRef.current = event.currentTarget; setIsAddOpen(true) }}
               className="inline-flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary transition-all hover:bg-primary/20 hover:scale-105"
             >
               <Plus className="size-4" />
@@ -340,7 +378,7 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
                 key={convo.id}
                 onClick={() => setSelectedId(convo.id)}
                 className={cn(
-                  'w-full text-left rounded-xl p-3.5 transition-all flex flex-col gap-1.5 relative border border-transparent',
+                  'w-full text-start rounded-xl p-3.5 transition-all flex flex-col gap-1.5 relative border border-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                   selectedId === convo.id
                     ? 'bg-primary/5 border-primary/20 shadow-sm'
                     : 'hover:bg-muted/30 hover:border-border/30',
@@ -502,21 +540,24 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
       {/* Add Conversation Modal */}
       {isAddOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="w-full max-w-lg rounded-2xl border border-border/50 bg-card p-6 shadow-lg relative animate-in zoom-in-95 duration-200">
+          <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="add-conversation-title" className="max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-border/50 bg-card p-6 shadow-lg relative animate-in zoom-in-95 duration-200">
             <button
+              type="button"
+              aria-label={t('common.closeMenu')}
               onClick={() => setIsAddOpen(false)}
-              className="absolute right-4 top-4 text-muted-foreground hover:text-foreground"
+              className="absolute end-4 top-4 rounded p-2 text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
             >
               <X className="size-5" />
             </button>
-            <h3 className="font-heading font-bold text-lg text-foreground mb-4">{t('form.inbox.logConversation')}</h3>
+            <h3 id="add-conversation-title" className="pe-10 font-heading font-bold text-lg text-foreground mb-4">{t('form.inbox.logConversation')}</h3>
             <form onSubmit={handleAddConversation} className="space-y-4">
               <div className="grid gap-2">
-                <label className="text-sm font-medium text-foreground">{t('form.inbox.customerName')}</label>
+                <label htmlFor="new-customer-name" className="text-sm font-medium text-foreground">{t('form.inbox.customerName')} <span className="font-normal text-muted-foreground">({t('form.common.optional')})</span></label>
                 <input
+                  id="new-customer-name"
+                  data-dialog-initial-focus
                   type="text"
-                  required
-                  placeholder="e.g. Fatima Al-Mansoor"
+                  placeholder={t('form.inbox.unknownCustomer')}
                   value={newCustomerName}
                   onChange={(e) => setNewCustomerName(e.target.value)}
                   className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none transition-all focus:border-primary focus:ring-3 focus:ring-primary/10"
@@ -524,10 +565,10 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
               </div>
 
               <div className="grid gap-2">
-                <label className="text-sm font-medium text-foreground">{t('form.inbox.customerMessageLabel')}</label>
+                <label htmlFor="new-customer-message" className="text-sm font-medium text-foreground">{t('form.inbox.customerMessageLabel')}</label>
                 <textarea
+                  id="new-customer-message"
                   required
-                  placeholder="Paste their message here..."
                   value={newCustomerMessage}
                   onChange={(e) => setNewCustomerMessage(e.target.value)}
                   className="min-h-24 w-full resize-none rounded-xl border border-border bg-background p-3 text-sm outline-none transition-all focus:border-primary focus:ring-3 focus:ring-primary/10"
@@ -535,9 +576,9 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
               </div>
 
               <div className="grid gap-2">
-                <label className="text-sm font-medium text-foreground">{t('form.inbox.aiSavedReply')}</label>
+                <label htmlFor="new-ai-reply" className="text-sm font-medium text-foreground">{t('form.inbox.aiSavedReply')}</label>
                 <textarea
-                  placeholder="Insert the chosen reply option..."
+                  id="new-ai-reply"
                   value={newAiReply}
                   onChange={(e) => setNewAiReply(e.target.value)}
                   className="min-h-24 w-full resize-none rounded-xl border border-border bg-background p-3 text-sm outline-none transition-all focus:border-primary focus:ring-3 focus:ring-primary/10"
@@ -546,23 +587,24 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="grid gap-2">
-                  <label className="text-sm font-medium text-foreground">{t('form.inbox.channelLabel')}</label>
+                  <label htmlFor="new-channel" className="text-sm font-medium text-foreground">{t('form.inbox.channelLabel')}</label>
                   <select
+                    id="new-channel"
                     value={newChannel}
                     onChange={(e) => setNewChannel(e.target.value)}
                     className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none transition-all focus:border-primary focus:ring-3 focus:ring-primary/10"
                   >
-                    <option value="manual">Manual Input</option>
-                    <option value="whatsapp">WhatsApp</option>
-                    <option value="instagram">Instagram</option>
-                    <option value="facebook">Facebook</option>
+                    <option value="manual">{t('form.inbox.channel.manual')}</option>
+                    <option value="whatsapp">{t('form.inbox.channel.whatsapp')}</option>
+                    <option value="instagram">{t('form.inbox.channel.instagram')}</option>
+                    <option value="facebook">{t('form.inbox.channel.facebook')}</option>
                   </select>
                 </div>
                 <div className="grid gap-2">
-                  <label className="text-sm font-medium text-foreground">{t('form.inbox.tagsLabel')}</label>
+                  <label htmlFor="new-tags" className="text-sm font-medium text-foreground">{t('form.inbox.tagsLabel')}</label>
                   <input
+                    id="new-tags"
                     type="text"
-                    placeholder="order, sales, follow-up"
                     value={newTags}
                     onChange={(e) => setNewTags(e.target.value)}
                     className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none transition-all focus:border-primary focus:ring-3 focus:ring-primary/10"
@@ -594,20 +636,23 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
       {/* Edit Conversation Modal */}
       {isEditOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="w-full max-w-lg rounded-2xl border border-border/50 bg-card p-6 shadow-lg relative animate-in zoom-in-95 duration-200">
+              <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="edit-conversation-title" className="max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-border/50 bg-card p-6 shadow-lg relative animate-in zoom-in-95 duration-200">
             <button
+              type="button"
+              aria-label={t('common.closeMenu')}
               onClick={() => setIsEditOpen(false)}
-              className="absolute right-4 top-4 text-muted-foreground hover:text-foreground"
+              className="absolute end-4 top-4 rounded p-2 text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
             >
               <X className="size-5" />
             </button>
-            <h3 className="font-heading font-bold text-lg text-foreground mb-4">{t('form.inbox.editLog')}</h3>
+            <h3 id="edit-conversation-title" className="pe-10 font-heading font-bold text-lg text-foreground mb-4">{t('form.inbox.editLog')}</h3>
             <form onSubmit={handleEditConversation} className="space-y-4">
               <div className="grid gap-2">
-                <label className="text-sm font-medium text-foreground">{t('form.inbox.customerName')}</label>
+                <label htmlFor="edit-customer-name" className="text-sm font-medium text-foreground">{t('form.inbox.customerName')}</label>
                 <input
+                  id="edit-customer-name"
+                  data-dialog-initial-focus
                   type="text"
-                  required
                   value={newCustomerName}
                   onChange={(e) => setNewCustomerName(e.target.value)}
                   className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none transition-all focus:border-primary focus:ring-3 focus:ring-primary/10"
@@ -615,8 +660,9 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
               </div>
 
               <div className="grid gap-2">
-                <label className="text-sm font-medium text-foreground">{t('form.inbox.customerMessageLabel')}</label>
+                <label htmlFor="edit-customer-message" className="text-sm font-medium text-foreground">{t('form.inbox.customerMessageLabel')}</label>
                 <textarea
+                  id="edit-customer-message"
                   required
                   value={newCustomerMessage}
                   onChange={(e) => setNewCustomerMessage(e.target.value)}
@@ -625,8 +671,9 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
               </div>
 
               <div className="grid gap-2">
-                <label className="text-sm font-medium text-foreground">{t('form.inbox.aiSavedReply')}</label>
+                <label htmlFor="edit-ai-reply" className="text-sm font-medium text-foreground">{t('form.inbox.aiSavedReply')}</label>
                 <textarea
+                  id="edit-ai-reply"
                   value={newAiReply}
                   onChange={(e) => setNewAiReply(e.target.value)}
                   className="min-h-24 w-full resize-none rounded-xl border border-border bg-background p-3 text-sm outline-none transition-all focus:border-primary focus:ring-3 focus:ring-primary/10"
@@ -634,10 +681,10 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
               </div>
 
               <div className="grid gap-2">
-                <label className="text-sm font-medium text-foreground">Tags (comma-separated)</label>
+                <label htmlFor="edit-tags" className="text-sm font-medium text-foreground">{t('form.inbox.tagsLabel')}</label>
                 <input
+                  id="edit-tags"
                   type="text"
-                  placeholder="order, sales, follow-up"
                   value={newTags}
                   onChange={(e) => setNewTags(e.target.value)}
                   className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none transition-all focus:border-primary focus:ring-3 focus:ring-primary/10"

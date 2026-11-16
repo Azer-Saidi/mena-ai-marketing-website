@@ -23,12 +23,13 @@ This tracker breaks the dashboard brief into reviewable steps. Work is limited t
 
 ## Step 3 - Connected workflow and shared form patterns (in progress)
 
-- [ ] Connect profile, catalog, reply drafting, conversation saving, and follow-up steps where persistence exists.
+- [x] Connect profile, catalog, reply drafting, and conversation saving across existing routes and persisted records.
+- [ ] Add a follow-up step only when a follow-up persistence model exists; no such model is present yet.
 - [x] Preserve generated and edited reply text when generation fails; require confirmation before replacing edited replies.
 - [x] Show accurate copy/save feedback and preserve conversation text when saving fails.
 - [x] Add visible input labels for reply customer name and quick-add product fields; remove assumed stock and currency values.
-- [ ] Add reusable accessible form and feedback primitives.
-- [ ] Preserve user-entered content on failed requests and accurately describe copy, save, and manual scheduling.
+- [x] Add a reusable accessible form feedback primitive and use it in inbox, catalog, post, and reply workflows.
+- [x] Preserve conversation editor contents on failed saves, surface failed saves and clipboard writes, and label manual scheduling as a reminder.
 
 ## Step 4 - Catalog and settings coverage
 
@@ -39,9 +40,10 @@ This tracker breaks the dashboard brief into reviewable steps. Work is limited t
 
 ## Step 5 - Localization and responsive review
 
-- [ ] Review English, Arabic RTL, and French strings and layouts.
-- [ ] Check mobile, tablet, and desktop behavior plus keyboard and screen-reader semantics.
-- [ ] Run the project's lint, type check, and production build.
+- [x] Confirm translation key parity across English, Arabic, and French; audit RTL logical positioning in dashboard surfaces.
+- [x] Review shell and catalog responsive breakpoints in source; improve inbox dialog semantics, focus handling, and small-screen scrolling.
+- [ ] Verify rendered layouts and keyboard behavior in a signed-in browser at mobile, tablet, and desktop sizes.
+- [x] Run the project's lint, type check, translation validation, and production build.
 
 ## Implementation notes
 
@@ -49,6 +51,11 @@ This tracker breaks the dashboard brief into reviewable steps. Work is limited t
 - Step 2 now derives a four-item checklist from saved profile, product, reply, and post records; loads real recent conversations, no-saved-reply count, catalog freshness and missing-fact count, and upcoming scheduled posts; and includes localized quick actions plus next-action, empty, error, and loading states.
 - Step 3 started with reply generation preservation, a replacement confirmation, copy/save error states, a customer-name field, and honest quick-add product values.
 - Step 4 adds `/dashboard/products` with localized desktop and mobile layouts, honest sample-data states, validation, filtering, and product actions. The API validates catalog writes and scopes updates to the signed-in user's rows.
+- Step 3 now gives inbox create/edit requests visible localized success/error feedback while preserving form content on failures. Clipboard failures are surfaced in inbox, post generation, and sheet token controls. The customer name is optional and unknown names are stored/displayed as unknown rather than a fabricated named customer.
+- Source review confirms the shell uses a desktop sidebar at `lg`, bottom tabs and a focus-managed More drawer below `lg`, and catalog cards below desktop with an overflow-safe table at desktop. Inbox rows, close buttons, and the visual preview action use logical RTL positioning.
+- Inbox add/edit dialogs now expose dialog labels, associate inputs and labels, trap keyboard focus, close on Escape, restore focus, and scroll within short/mobile viewports.
+- The signed-in dashboard routes redirect to `/login` in the available local browser session, so rendered screenshots and hands-on screen-reader review remain pending. Translation key parity passes in all three locales.
+- Full lint, TypeScript, translation validation, and production build pass. Full lint reports 24 existing warnings across the project and no errors.
 - The home page's no-saved-reply count now opens a filtered inbox view, and that filter can be cleared without losing its URL state.
 - No policy fields, follow-up/task persistence, or settings persistence exists. The home page does not claim policy setup or follow-up status. The existing product schema has no image, variants, or per-channel inventory, so those catalog capabilities are not offered.
 - Existing stack: Next.js 16 App Router, React 19, Tailwind CSS 4, local shadcn-style primitives.

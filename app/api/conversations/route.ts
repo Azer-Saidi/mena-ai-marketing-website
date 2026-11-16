@@ -147,7 +147,7 @@ export async function POST(request: Request) {
       .from('conversations')
       .insert({
         user_id: user.id,
-        customer_name: customerName || 'Valued Customer',
+        customer_name: customerName || 'Unknown customer',
         customer_message: customerMessage,
         ai_reply: aiReply || '',
         channel: channel || 'manual',
@@ -166,7 +166,7 @@ export async function POST(request: Request) {
           conversation: {
             id: `mock-${Math.random().toString(36).substr(2, 9)}`,
             user_id: user.id,
-            customer_name: customerName || 'Valued Customer',
+            customer_name: customerName || 'Unknown customer',
             customer_message: customerMessage,
             ai_reply: aiReply || '',
             channel: channel || 'manual',

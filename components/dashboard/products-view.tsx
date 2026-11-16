@@ -4,6 +4,7 @@ import * as React from 'react'
 import Link from 'next/link'
 import { CircleAlert, Edit2, Package, Plus, RefreshCw, Search } from 'lucide-react'
 import { toast } from 'sonner'
+import { FormFeedback } from '@/components/dashboard/form-feedback'
 import { useApp } from '@/components/providers'
 import { resolveApiError } from '@/lib/resolve-api-message'
 import type { ProductRow } from '@/lib/products/types'
@@ -226,7 +227,7 @@ export function ProductsView({ initialNeedsReview = false }: { initialNeedsRevie
           <label className="grid gap-1.5 text-sm font-medium">{t('dash.products.form.stock')} <span className="text-xs font-normal text-muted-foreground">{t('form.common.optional')}</span><input type="number" min="0" step="1" inputMode="numeric" dir="ltr" value={form.stock_count} onChange={(event) => setForm({ ...form, stock_count: event.target.value })} aria-describedby="product-stock-hint" className="h-11 rounded-lg border border-border bg-background px-3 font-normal outline-none focus:border-primary focus:ring-2 focus:ring-primary/10" /><span id="product-stock-hint" className="text-xs font-normal text-muted-foreground">{t('dash.products.form.stockHint')}</span></label>
           <label className="grid gap-1.5 text-sm font-medium">{t('dash.products.form.category')} <span className="text-xs font-normal text-muted-foreground">{t('form.common.optional')}</span><input maxLength={80} value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })} className="h-11 rounded-lg border border-border bg-background px-3 font-normal outline-none focus:border-primary focus:ring-2 focus:ring-primary/10" /></label>
           <label className="grid gap-1.5 text-sm font-medium">{t('dash.products.form.sku')} <span className="text-xs font-normal text-muted-foreground">{t('form.common.optional')}</span><input dir="auto" maxLength={80} value={form.sku} onChange={(event) => setForm({ ...form, sku: event.target.value })} className="h-11 rounded-lg border border-border bg-background px-3 font-normal outline-none focus:border-primary focus:ring-2 focus:ring-primary/10" /></label>
-          {formError && <p role="alert" className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive sm:col-span-2">{formError}</p>}
+          {formError && <FormFeedback className="sm:col-span-2">{formError}</FormFeedback>}
           <div className="flex flex-wrap justify-end gap-2 sm:col-span-2">
             <button type="button" onClick={() => { setForm(null); setEditingId(null) }} className="min-h-11 rounded-lg border border-border px-4 text-sm font-medium hover:bg-muted">{t('dash.products.form.cancel')}</button>
             <button type="submit" disabled={isSaving} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60">

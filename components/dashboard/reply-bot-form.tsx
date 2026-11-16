@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react'
 import { useApp } from '@/components/providers'
+import { FormFeedback } from '@/components/dashboard/form-feedback'
 import { CONTENT_LANGUAGES, REPLY_TONES } from '@/lib/form-options'
 import type { TranslationKey } from '@/lib/i18n'
 import { resolveApiError } from '@/lib/resolve-api-message'
@@ -424,12 +425,8 @@ export function ReplyBotForm({ initialProductId }: { initialProductId?: string }
       </div>
 
       {/* Error Banner */}
-      {error && (
-        <div role="alert" className="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive">
-          {error}
-        </div>
-      )}
-      {actionError && <div role="alert" className="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive">{actionError}</div>}
+      {error && <FormFeedback className="p-4">{error}</FormFeedback>}
+      {actionError && <FormFeedback className="p-4">{actionError}</FormFeedback>}
 
       {/* Verified Facts Banner */}
       {usedProducts.length > 0 && (
