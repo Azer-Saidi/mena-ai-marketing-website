@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { useSearchParams } from 'next/navigation'
-import { CalendarDays, Check, Copy, Loader2, RefreshCw, Save, Sparkles, Wand2 } from 'lucide-react'
+import { ArrowRight, CalendarDays, Check, Copy, Loader2, RefreshCw, Save, Sparkles, Wand2 } from 'lucide-react'
 import { useApp } from '@/components/providers'
 import { FormFeedback } from '@/components/dashboard/form-feedback'
 import {
@@ -126,242 +126,159 @@ export function PostGeneratorForm() {
 
   return (
     <section id="post-generator" className="scroll-mt-20">
-      <div className="mb-6">
-        <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-linear-to-br from-primary/20 to-primary/5">
-            <Wand2 className="size-5 text-primary" />
+      <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div className="flex items-start gap-4">
+          <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/20">
+            <Wand2 className="size-5" />
           </div>
           <div>
-            <h2 className="font-heading text-xl font-bold text-foreground">{t('form.post.title')}</h2>
-            <p className="text-sm text-muted-foreground">{t('form.post.subtitle')}</p>
+            <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">
+              MENA AI · STUDIO
+            </p>
+            <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              {t('form.post.title')}
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">{t('form.post.subtitle')}</p>
           </div>
+        </div>
+        <div className="flex items-center gap-2 self-start rounded-full border border-border/70 bg-card px-3 py-2 text-xs font-medium text-muted-foreground sm:self-auto">
+          <span className="relative flex size-2">
+            <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500/50" />
+            <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
+          </span>
+          {t('form.post.connected')}
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(340px,0.8fr)]">
-        <div className="rounded-2xl border border-border/50 bg-card shadow-sm">
-          <div className="border-b border-border/50 p-5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary ring-1 ring-inset ring-primary/20">
-                <Sparkles className="size-3" />
-                {t('form.post.aiPowered')}
-              </span>
-              <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-500/20 dark:text-emerald-400">
-                {t('form.post.connected')}
-              </span>
+      <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1.08fr)_minmax(290px,0.92fr)]">
+        <div className="overflow-hidden rounded-[1.75rem] border border-border/70 border-t-4 border-t-primary bg-card shadow-sm">
+          <div className="flex items-center justify-between border-b border-border/60 bg-muted/20 px-5 py-4 sm:px-7">
+            <div className="flex items-center gap-3">
+              <span className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-xs font-bold text-primary">01</span>
+              <p className="text-sm font-semibold text-foreground">{t('form.post.topic')}</p>
             </div>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/15 bg-primary/5 px-3 py-1.5 text-xs font-semibold text-primary">
+              <Sparkles className="size-3.5" />
+              {t('form.post.aiPowered')}
+            </span>
           </div>
 
-          <div className="p-5">
-            <div className="grid gap-5" suppressHydrationWarning>
-              <div className="grid gap-2">
-                <label htmlFor="topic" className="text-sm font-medium text-foreground">
-                  {t('form.post.topic')} <span className="text-destructive">*</span>
-                </label>
-                <input
-                  id="topic"
-                  value={topic}
-                  suppressHydrationWarning
-                  onChange={(e) => setTopic(e.target.value)}
-                  placeholder={t('form.post.topicPlaceholder')}
-                  className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm outline-none transition-all placeholder:text-muted-foreground/60 focus:border-primary focus:ring-4 focus:ring-primary/10"
-                />
+          <div className="grid gap-5 p-5 sm:gap-6 sm:p-7" suppressHydrationWarning>
+            <div className="grid gap-2">
+              <label htmlFor="topic" className="text-sm font-semibold text-foreground">
+                {t('form.post.topic')} <span className="text-destructive">*</span>
+              </label>
+              <input
+                id="topic"
+                required
+                value={topic}
+                suppressHydrationWarning
+                onChange={(e) => setTopic(e.target.value)}
+                placeholder={t('form.post.topicPlaceholder')}
+                className="h-12 w-full rounded-xl border border-border/80 bg-muted/20 px-4 text-sm text-foreground outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-4 focus:ring-primary/10"
+              />
+            </div>
+
+            <div className="grid gap-2">
+              <label htmlFor="audience" className="text-sm font-semibold text-foreground">
+                {t('form.post.audience')}
+              </label>
+              <input
+                id="audience"
+                value={audience}
+                suppressHydrationWarning
+                onChange={(e) => setAudience(e.target.value)}
+                placeholder={t('form.post.audiencePlaceholder')}
+                className="h-12 w-full rounded-xl border border-border/80 bg-muted/20 px-4 text-sm text-foreground outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-4 focus:ring-primary/10"
+              />
+            </div>
+
+            <div className="rounded-2xl border border-border/70 bg-muted/20 p-4 sm:p-5">
+              <p className="mb-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                {t('form.post.platform')} & {t('form.post.tone')}
+              </p>
+              <div className="grid gap-5 sm:grid-cols-2">
+                <ChipSelect label={t('form.post.platform')} value={platform} options={POST_PLATFORMS} onChange={setPlatform} t={t} />
+                <ChipSelect label={t('form.post.tone')} value={tone} options={POST_TONES} onChange={setTone} t={t} />
               </div>
+            </div>
 
-              <div className="grid gap-2">
-                <label htmlFor="audience" className="text-sm font-medium text-foreground">
-                  {t('form.post.audience')}
-                </label>
-                <input
-                  id="audience"
-                  value={audience}
-                  suppressHydrationWarning
-                  onChange={(e) => setAudience(e.target.value)}
-                  placeholder={t('form.post.audiencePlaceholder')}
-                  className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm outline-none transition-all placeholder:text-muted-foreground/60 focus:border-primary focus:ring-4 focus:ring-primary/10"
-                />
-              </div>
+            <div className="grid gap-5 sm:grid-cols-3">
+              <ChipSelect label={t('form.post.length')} value={length} options={POST_LENGTHS} onChange={setLength} t={t} />
+              <ChipSelect label={t('form.post.language')} value={language} options={CONTENT_LANGUAGES} onChange={setLanguage} t={t} />
+              {isArabic && <ChipSelect label={t('form.post.dialect')} value={dialect} options={ARABIC_DIALECTS} onChange={setDialect} t={t} />}
+            </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
-                <ChipSelect
-                  label={t('form.post.platform')}
-                  value={platform}
-                  options={POST_PLATFORMS}
-                  onChange={setPlatform}
-                  t={t}
-                />
-                <ChipSelect
-                  label={t('form.post.tone')}
-                  value={tone}
-                  options={POST_TONES}
-                  onChange={setTone}
-                  t={t}
-                />
-              </div>
+            {error && <FormFeedback className="flex items-start gap-2"><span aria-hidden="true" className="mt-0.5 shrink-0">!</span>{error}</FormFeedback>}
+            {status && !error && <FormFeedback variant="success" className="flex items-start gap-2"><Check className="mt-0.5 size-4 shrink-0" />{status}</FormFeedback>}
 
-              <div className="grid gap-4 sm:grid-cols-3">
-                <ChipSelect
-                  label={t('form.post.length')}
-                  value={length}
-                  options={POST_LENGTHS}
-                  onChange={setLength}
-                  t={t}
-                />
-                <ChipSelect
-                  label={t('form.post.language')}
-                  value={language}
-                  options={CONTENT_LANGUAGES}
-                  onChange={setLanguage}
-                  t={t}
-                />
-                {isArabic && (
-                  <ChipSelect
-                    label={t('form.post.dialect')}
-                    value={dialect}
-                    options={ARABIC_DIALECTS}
-                    onChange={setDialect}
-                    t={t}
-                  />
-                )}
-              </div>
-
-              {error && (
-                <FormFeedback className="flex items-start gap-2">
-                  <span className="mt-0.5 shrink-0">⚠️</span>
-                  {error}
-                </FormFeedback>
-              )}
-
-              {status && !error && (
-                <FormFeedback variant="success" className="flex items-start gap-2">
-                  <Check className="mt-0.5 size-4 shrink-0" />
-                  {status}
-                </FormFeedback>
-              )}
-
+            <div className="border-t border-border/60 pt-5">
               <button
                 type="button"
                 onClick={generatePost}
                 disabled={isGenerating || !topic.trim()}
                 suppressHydrationWarning
                 className={cn(
-                  'inline-flex h-11 w-fit items-center gap-2 rounded-xl px-6 text-sm font-medium shadow-md transition-all',
-                  'bg-linear-to-r from-primary to-primary/90 text-primary-foreground shadow-primary/20',
-                  'hover:shadow-lg hover:shadow-primary/30 hover:-translate-y-0.5 active:translate-y-0',
-                  'disabled:opacity-50 disabled:pointer-events-none disabled:shadow-none',
+                  'inline-flex h-14 w-full items-center gap-3 rounded-2xl px-5 text-sm font-semibold transition-all duration-200',
+                  'bg-primary text-primary-foreground shadow-lg shadow-primary/20 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-primary/25 active:translate-y-0',
+                  'focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/25 disabled:pointer-events-none disabled:opacity-70 disabled:shadow-none',
                 )}
               >
-                {isGenerating ? (
-                  <Loader2 className="size-4 animate-spin" />
-                ) : (
-                  <Sparkles className="size-4" />
-                )}
-                {isGenerating ? t('form.post.generating') : t('form.post.generate')}
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary-foreground/15">
+                  {isGenerating ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
+                </span>
+                <span>{isGenerating ? t('form.post.generating') : t('form.post.generate')}</span>
+                {!isGenerating && <ArrowRight className="ml-auto size-4" aria-hidden="true" />}
               </button>
             </div>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-border/50 bg-card shadow-sm">
-          <div className="border-b border-border/50 p-5">
-            <h3 className="font-medium text-foreground">{t('form.post.draftTitle')}</h3>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {postId
-                ? t('form.post.draftSaved', { id: postId })
-                : t('form.post.draftEmpty')}
-            </p>
+        <div className="overflow-hidden rounded-3xl border border-border/70 bg-card shadow-sm xl:sticky xl:top-6">
+          <div className="flex items-center justify-between border-b border-border/60 px-5 py-4 sm:px-6">
+            <div>
+              <h3 className="font-semibold text-foreground">{t('form.post.draftTitle')}</h3>
+              <p className="mt-1 text-xs text-muted-foreground">{postId ? t('form.post.draftSaved', { id: postId }) : t('form.post.draftEmpty')}</p>
+            </div>
+            <span className="rounded-lg border border-border/70 px-2.5 py-1 text-[11px] font-medium text-muted-foreground">{t('form.post.platform')}</span>
           </div>
 
-          <div className="p-5">
-            <div className="grid gap-4">
-              <div className="relative">
-                <textarea
-                  value={draft}
-                  suppressHydrationWarning
-                  onChange={(e) => setDraft(e.target.value)}
-                  placeholder={t('form.post.draftPlaceholder')}
-                  className={cn(
-                    'min-h-[280px] w-full resize-none rounded-xl border border-border bg-muted/30 p-4 text-sm leading-relaxed outline-none transition-all',
-                    'placeholder:text-muted-foreground/50 focus:border-primary focus:ring-4 focus:ring-primary/10',
-                    isArabic && draft && 'text-right font-arabic',
-                  )}
-                  dir={isArabic && draft ? 'rtl' : 'ltr'}
-                />
-                {isGenerating && (
-                  <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-card/80 backdrop-blur-sm">
-                    <div className="flex flex-col items-center gap-3">
-                      <div className="relative">
-                        <div className="size-12 rounded-full border-2 border-primary/20" />
-                        <div className="absolute inset-0 size-12 animate-spin rounded-full border-2 border-transparent border-t-primary" />
-                      </div>
-                      <p className="text-sm font-medium text-muted-foreground">
-                        {t('form.post.crafting')}
-                      </p>
-                    </div>
-                  </div>
+          <div className="grid gap-4 p-5 sm:p-6">
+            <div className="relative">
+              <textarea
+                aria-label={t('form.post.draftTitle')}
+                value={draft}
+                suppressHydrationWarning
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder={t('form.post.draftPlaceholder')}
+                className={cn(
+                  'min-h-[300px] w-full resize-y rounded-2xl border border-border/70 bg-muted/20 p-5 text-sm leading-7 outline-none transition placeholder:text-muted-foreground/60 focus:border-primary focus:ring-4 focus:ring-primary/10 sm:min-h-[390px]',
+                  isArabic && draft && 'text-right font-arabic',
                 )}
-              </div>
+                dir={isArabic && draft ? 'rtl' : 'ltr'}
+              />
+              {isGenerating && <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-card/80 backdrop-blur-sm"><div className="flex flex-col items-center gap-3"><Loader2 className="size-8 animate-spin text-primary" /><p className="text-sm font-medium text-muted-foreground">{t('form.post.crafting')}</p></div></div>}
+            </div>
 
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  disabled={!draft}
-                  onClick={copyDraft}
-                  suppressHydrationWarning
-                  className={cn(
-                    'inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3.5 text-sm font-medium transition-all',
-                    'text-muted-foreground hover:bg-muted hover:text-foreground',
-                    'disabled:opacity-40 disabled:pointer-events-none',
-                    copied && 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
-                  )}
-                >
-                  {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-                  {copied ? t('form.common.copied') : t('form.common.copy')}
-                </button>
-                <button
-                  type="button"
-                  disabled={!draft || !postId}
-                  onClick={() => updatePostSchedule('draft')}
-                  suppressHydrationWarning
-                  className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3.5 text-sm font-medium text-muted-foreground transition-all hover:bg-muted hover:text-foreground disabled:opacity-40 disabled:pointer-events-none"
-                >
-                  <Save className="size-3.5" />
-                  {postId ? t('form.common.saveDraft') : t('form.common.save')}
-                </button>
-                <button
-                  type="button"
-                  disabled={!draft || !postId || !scheduledFor}
-                  onClick={() => updatePostSchedule('scheduled')}
-                  suppressHydrationWarning
-                  className="inline-flex h-9 items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3.5 text-sm font-medium text-primary transition-all hover:bg-primary/10 hover:text-primary disabled:opacity-40 disabled:pointer-events-none"
-                >
-                  <CalendarDays className="size-3.5" />
-                  {t('form.post.schedule')}
-                </button>
-                <button
-                  type="button"
-                  disabled={!draft || isGenerating}
-                  onClick={generatePost}
-                  suppressHydrationWarning
-                  className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3.5 text-sm font-medium text-muted-foreground transition-all hover:bg-muted hover:text-foreground disabled:opacity-40 disabled:pointer-events-none"
-                >
-                  <RefreshCw className={cn('size-3.5', isGenerating && 'animate-spin')} />
-                  {t('form.common.regenerate')}
-                </button>
-              </div>
-              <div className="grid gap-2 rounded-xl border border-border/60 bg-muted/20 p-3">
-                <label htmlFor="scheduled-for" className="text-xs font-medium text-foreground">
-                  {t('form.post.scheduleDate')}
-                </label>
-                <input
-                  id="scheduled-for"
-                  type="datetime-local"
-                  value={scheduledFor}
-                  onChange={(e) => setScheduledFor(e.target.value)}
-                  className="h-9 rounded-lg border border-border bg-background px-3 text-sm outline-none transition-all focus:border-primary focus:ring-3 focus:ring-primary/10"
-                />
-                <p className="text-xs text-muted-foreground">{t('form.post.scheduleHint')}</p>
-              </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={!draft} onClick={copyDraft} suppressHydrationWarning className={cn('inline-flex h-10 items-center gap-2 rounded-xl border border-border/70 px-3.5 text-sm font-medium transition hover:bg-muted disabled:pointer-events-none disabled:opacity-40', copied && 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400')}>
+                {copied ? <Check className="size-4" /> : <Copy className="size-4" />}{copied ? t('form.common.copied') : t('form.common.copy')}
+              </button>
+              <button type="button" disabled={!draft || !postId} onClick={() => updatePostSchedule('draft')} suppressHydrationWarning className="inline-flex h-10 items-center gap-2 rounded-xl border border-border/70 px-3.5 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40">
+                <Save className="size-4" />{postId ? t('form.common.saveDraft') : t('form.common.save')}
+              </button>
+              <button type="button" disabled={!draft || !postId || !scheduledFor} onClick={() => updatePostSchedule('scheduled')} suppressHydrationWarning className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary/10 px-3.5 text-sm font-medium text-primary transition hover:bg-primary/15 disabled:pointer-events-none disabled:opacity-40">
+                <CalendarDays className="size-4" />{t('form.post.schedule')}
+              </button>
+              <button type="button" disabled={!draft || isGenerating} onClick={generatePost} suppressHydrationWarning className="inline-flex h-10 items-center gap-2 rounded-xl border border-border/70 px-3.5 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40">
+                <RefreshCw className={cn('size-4', isGenerating && 'animate-spin')} />{t('form.common.regenerate')}
+              </button>
+            </div>
+
+            <div className="grid gap-2 rounded-2xl border border-border/70 bg-muted/20 p-4">
+              <label htmlFor="scheduled-for" className="text-sm font-semibold text-foreground">{t('form.post.scheduleDate')}</label>
+              <input id="scheduled-for" type="datetime-local" value={scheduledFor} onChange={(e) => setScheduledFor(e.target.value)} className="h-11 rounded-xl border border-border/80 bg-background px-3 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10" />
+              <p className="text-xs leading-relaxed text-muted-foreground">{t('form.post.scheduleHint')}</p>
             </div>
           </div>
         </div>
@@ -391,13 +308,14 @@ function ChipSelect({
           <button
             key={option.value}
             type="button"
+            aria-pressed={value === option.value}
             onClick={() => onChange(option.value)}
             suppressHydrationWarning
             className={cn(
-              'inline-flex h-8 items-center rounded-lg px-3 text-xs font-medium transition-all duration-200',
+              'inline-flex min-h-9 items-center rounded-lg px-3 text-xs font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background',
               value === option.value
                 ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/20'
-                : 'bg-muted/80 text-muted-foreground hover:bg-muted hover:text-foreground ring-1 ring-inset ring-border/50',
+                : 'border border-primary/30 bg-primary/5 text-primary hover:border-primary/60 hover:bg-primary/10',
             )}
           >
             {t(option.key)}
