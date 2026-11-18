@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { useSearchParams } from 'next/navigation'
-import { CalendarDays, Check, Copy, Loader2, RefreshCw, Save, Sparkles, Wand2 } from 'lucide-react'
+import { ArrowRight, CalendarDays, Check, Copy, Loader2, RefreshCw, Save, Sparkles, Wand2 } from 'lucide-react'
 import { useApp } from '@/components/providers'
 import { FormFeedback } from '@/components/dashboard/form-feedback'
 import {
@@ -212,21 +212,23 @@ export function PostGeneratorForm() {
             {error && <FormFeedback className="flex items-start gap-2"><span aria-hidden="true" className="mt-0.5 shrink-0">!</span>{error}</FormFeedback>}
             {status && !error && <FormFeedback variant="success" className="flex items-start gap-2"><Check className="mt-0.5 size-4 shrink-0" />{status}</FormFeedback>}
 
-            <div className="flex flex-col gap-3 border-t border-border/60 pt-5 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-xs text-muted-foreground">{t('form.post.aiPowered')}</p>
+            <div className="border-t border-border/60 pt-5">
               <button
                 type="button"
                 onClick={generatePost}
                 disabled={isGenerating || !topic.trim()}
                 suppressHydrationWarning
                 className={cn(
-                  'inline-flex h-12 items-center justify-center gap-2 rounded-xl px-6 text-sm font-semibold transition-all',
-                  'bg-primary text-primary-foreground shadow-lg shadow-primary/20 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-primary/25',
+                  'inline-flex h-14 w-full items-center gap-3 rounded-2xl px-5 text-sm font-semibold transition-all duration-200',
+                  'bg-foreground text-background shadow-lg shadow-foreground/15 hover:-translate-y-0.5 hover:bg-foreground/90 hover:shadow-xl active:translate-y-0',
                   'focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/25 disabled:pointer-events-none disabled:opacity-50 disabled:shadow-none',
                 )}
               >
-                {isGenerating ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
-                {isGenerating ? t('form.post.generating') : t('form.post.generate')}
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-background/15">
+                  {isGenerating ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
+                </span>
+                <span>{isGenerating ? t('form.post.generating') : t('form.post.generate')}</span>
+                {!isGenerating && <ArrowRight className="ml-auto size-4" aria-hidden="true" />}
               </button>
             </div>
           </div>
