@@ -10,6 +10,17 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.next({ request })
   }
 
+  const pathname = request.nextUrl.pathname
+  const isProtectedRoute = protectedRoutes.some((route) => pathname.startsWith(route))
+  const isAuthRoute = authRoutes.some((route) => pathname.startsWith(route))
+
+  // Public pages do not need an auth lookup. Server actions authenticate before
+  // reading or writing user data, so avoid a redundant getUser call before them.
+  if (!isProtectedRoute && !isAuthRoute) return NextResponse.next({ request })
+  if (request.method === 'POST' && request.headers.has('next-action')) {
+    return NextResponse.next({ request })
+  }
+
   let response = NextResponse.next({ request })
 
   const supabase = createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -30,10 +41,6 @@ export async function updateSession(request: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser()
-
-  const pathname = request.nextUrl.pathname
-  const isProtectedRoute = protectedRoutes.some((route) => pathname.startsWith(route))
-  const isAuthRoute = authRoutes.some((route) => pathname.startsWith(route))
 
   if (isProtectedRoute && !user) {
     const url = request.nextUrl.clone()

@@ -1,9 +1,10 @@
 'use client'
 
 import * as React from 'react'
+import { useFormStatus } from 'react-dom'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Bot, CalendarDays, FileText, Inbox, LayoutDashboard, LogOut, Menu, MessageSquareText, Moon, Package, Palette, PanelLeftClose, PanelLeftOpen, Settings, Sparkles, Sun, X } from 'lucide-react'
+import { Bot, CalendarDays, FileText, Inbox, LayoutDashboard, Loader2, LogOut, Menu, MessageSquareText, Moon, Package, Palette, PanelLeftClose, PanelLeftOpen, Settings, Sparkles, Sun, X } from 'lucide-react'
 import { signOut } from '@/app/auth/actions'
 import { useDashboardUserEmail } from '@/components/dashboard/dashboard-user-provider'
 import { LanguageSwitcher } from '@/components/language-switcher'
@@ -22,6 +23,15 @@ const navItems: { href: string; labelKey: TranslationKey; icon: React.ComponentT
   { href: '/dashboard/inbox', labelKey: 'dash.nav.inbox', icon: Inbox },
   { href: '/dashboard/profile', labelKey: 'dash.nav.profile', icon: Settings },
 ]
+
+function SignOutButton({ label, pendingLabel }: { label: string; pendingLabel: string }) {
+  const { pending } = useFormStatus()
+  return (
+    <button type="submit" disabled={pending} aria-label={pending ? pendingLabel : label} title={pending ? pendingLabel : label} className="rounded-lg p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60">
+      {pending ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <LogOut className="size-4" aria-hidden="true" />}
+    </button>
+  )
+}
 
 export function DashboardShell({ children, userEmail, activePath }: { children: React.ReactNode; userEmail?: string | null; activePath?: string }) {
   const [sidebarOpen, setSidebarOpen] = React.useState(true)
@@ -95,7 +105,7 @@ export function DashboardShell({ children, userEmail, activePath }: { children: 
         <div className={cn('flex items-center gap-3 rounded-lg bg-muted/60 p-2', !mobile && !sidebarOpen && 'justify-center bg-transparent')}>
           <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">{resolvedEmail?.charAt(0).toUpperCase() ?? 'U'}</div>
           {(mobile || sidebarOpen) && <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{resolvedEmail ?? t('common.guest')}</p><p className="text-xs text-muted-foreground">{t('common.freePlan')}</p></div>}
-          {(mobile || sidebarOpen) && resolvedEmail && <form action={signOut}><button type="submit" aria-label={t('common.signOut')} className="rounded-lg p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:outline-2 focus-visible:outline-ring"><LogOut className="size-4" /></button></form>}
+          {(mobile || sidebarOpen) && resolvedEmail && <form action={signOut}><SignOutButton label={t('common.signOut')} pendingLabel={t('common.signingOut')} /></form>}
         </div>
       </div>
     </aside>

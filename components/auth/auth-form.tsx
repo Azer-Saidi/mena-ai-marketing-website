@@ -1,19 +1,30 @@
 'use client'
 
 import Link from 'next/link'
-import { ArrowRight, LockKeyhole, Mail, Sparkles, UserRound } from 'lucide-react'
+import { useFormStatus } from 'react-dom'
+import { ArrowRight, Loader2, LockKeyhole, Mail, Sparkles, UserRound } from 'lucide-react'
 import { signIn, signUp } from '@/app/auth/actions'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Logo } from '@/components/logo'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { useApp } from '@/components/providers'
-import { isSupabaseConfigured } from '@/lib/supabase/config'
 import type { TranslationKey } from '@/lib/i18n'
 
 type AuthMode = 'login' | 'register'
+
+function AuthSubmitButton({ label, pendingLabel }: { label: string; pendingLabel: string }) {
+  const { pending } = useFormStatus()
+
+  return (
+    <Button className="mt-1 h-12 rounded-xl gap-2 text-base shadow-lg shadow-primary/15" type="submit" disabled={pending}>
+      {pending ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+      {pending ? pendingLabel : label}
+      {!pending && <ArrowRight data-icon="inline-end" />}
+    </Button>
+  )
+}
 
 const messageKeyMap: Record<string, TranslationKey> = {
   'supabase-not-configured': 'auth.error.supabaseNotConfigured',
@@ -65,9 +76,6 @@ export function AuthForm({
             </p>
             <p className="mt-6 max-w-md text-lg leading-8 text-muted-foreground">{description}</p>
             <div className="mt-10 flex items-center gap-3 text-sm text-muted-foreground">
-              <span className="size-2 rounded-full bg-primary" />
-              <span>{isSupabaseConfigured ? t('auth.supabaseReady') : t('auth.setupNeeded')}</span>
-              <span className="h-4 border-s border-border" />
               <span>{isLogin ? t('auth.login.badge') : t('auth.register.badge')}</span>
             </div>
             <div aria-hidden="true" className="mt-12 h-px w-36 bg-gradient-to-r from-primary/70 to-transparent" />
@@ -76,9 +84,6 @@ export function AuthForm({
           <section className="mx-auto w-full max-w-md rounded-3xl border border-border/70 bg-card/90 p-6 shadow-2xl shadow-primary/5 backdrop-blur-xl sm:p-9">
             <div className="mb-8 flex items-center justify-between gap-3">
               <div>
-                <Badge variant={isSupabaseConfigured ? 'secondary' : 'destructive'} className="mb-5">
-                  {isSupabaseConfigured ? t('auth.supabaseReady') : t('auth.setupNeeded')}
-                </Badge>
                 <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>
               </div>
@@ -123,10 +128,10 @@ export function AuthForm({
                 <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">{resolvedMessage}</p>
               )}
 
-              <Button className="mt-1 h-12 rounded-xl gap-2 text-base shadow-lg shadow-primary/15" type="submit">
-                {isLogin ? t('auth.signIn') : t('auth.createAccount')}
-                <ArrowRight data-icon="inline-end" />
-              </Button>
+              <AuthSubmitButton
+                label={isLogin ? t('auth.signIn') : t('auth.createAccount')}
+                pendingLabel={isLogin ? t('auth.signingIn') : t('auth.creatingAccount')}
+              />
             </form>
 
             <p className="mt-7 text-center text-sm text-muted-foreground">
