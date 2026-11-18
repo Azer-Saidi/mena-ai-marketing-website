@@ -220,11 +220,11 @@ export function PostGeneratorForm() {
                 suppressHydrationWarning
                 className={cn(
                   'inline-flex h-14 w-full items-center gap-3 rounded-2xl px-5 text-sm font-semibold transition-all duration-200',
-                  'bg-foreground text-background shadow-lg shadow-foreground/15 hover:-translate-y-0.5 hover:bg-foreground/90 hover:shadow-xl active:translate-y-0',
-                  'focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/25 disabled:pointer-events-none disabled:opacity-50 disabled:shadow-none',
+                  'bg-primary text-primary-foreground shadow-lg shadow-primary/20 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-primary/25 active:translate-y-0',
+                  'focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/25 disabled:pointer-events-none disabled:opacity-70 disabled:shadow-none',
                 )}
               >
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-background/15">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary-foreground/15">
                   {isGenerating ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
                 </span>
                 <span>{isGenerating ? t('form.post.generating') : t('form.post.generate')}</span>
@@ -315,7 +315,7 @@ function ChipSelect({
               'inline-flex min-h-9 items-center rounded-lg px-3 text-xs font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background',
               value === option.value
                 ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/20'
-                : 'border border-border/70 bg-muted/20 text-muted-foreground hover:bg-muted/50 hover:text-foreground',
+                : 'border border-primary/30 bg-primary/5 text-primary hover:border-primary/60 hover:bg-primary/10',
             )}
           >
             {t(option.key)}
