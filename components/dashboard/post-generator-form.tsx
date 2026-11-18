@@ -150,14 +150,14 @@ export function PostGeneratorForm() {
         </div>
       </div>
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(360px,0.85fr)]">
-        <div className="overflow-hidden rounded-3xl border border-border/70 bg-card shadow-sm">
-          <div className="flex items-center justify-between border-b border-border/60 px-5 py-4 sm:px-7">
+      <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1.08fr)_minmax(290px,0.92fr)]">
+        <div className="overflow-hidden rounded-[2rem] border border-emerald-900/70 bg-linear-to-br from-emerald-950 via-teal-950 to-slate-950 text-white shadow-2xl shadow-emerald-950/20">
+          <div className="flex items-center justify-between border-b border-white/10 px-5 py-5 sm:px-7">
             <div>
-              <p className="text-sm font-semibold text-foreground">01 <span className="ml-2">{t('form.post.topic')}</span></p>
-              <p className="mt-1 text-xs text-muted-foreground">{t('form.post.aiPowered')}</p>
+              <p className="text-sm font-semibold text-white">01 <span className="ml-2">{t('form.post.topic')}</span></p>
+              <p className="mt-1 text-xs text-white/55">{t('form.post.aiPowered')}</p>
             </div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/10 px-3 py-1.5 text-xs font-semibold text-emerald-100">
               <Sparkles className="size-3.5" />
               {t('form.post.aiPowered')}
             </span>
@@ -165,7 +165,7 @@ export function PostGeneratorForm() {
 
           <div className="grid gap-6 p-5 sm:p-7" suppressHydrationWarning>
             <div className="grid gap-2">
-              <label htmlFor="topic" className="text-sm font-semibold text-foreground">
+              <label htmlFor="topic" className="text-sm font-semibold text-white">
                 {t('form.post.topic')} <span className="text-destructive">*</span>
               </label>
               <input
@@ -175,13 +175,13 @@ export function PostGeneratorForm() {
                 suppressHydrationWarning
                 onChange={(e) => setTopic(e.target.value)}
                 placeholder={t('form.post.topicPlaceholder')}
-                className="h-12 w-full rounded-xl border border-border/80 bg-background px-4 text-sm outline-none transition placeholder:text-muted-foreground/60 focus:border-primary focus:ring-4 focus:ring-primary/10"
+                className="h-12 w-full rounded-xl border border-white/15 bg-white/5 px-4 text-sm text-white outline-none transition placeholder:text-white/40 focus:border-emerald-300 focus:ring-4 focus:ring-emerald-300/15"
               />
             </div>
 
             <div className="grid gap-2">
-              <label htmlFor="audience" className="text-sm font-semibold text-foreground">
-                {t('form.post.audience')} <span className="font-normal text-muted-foreground">· {t('form.post.audiencePlaceholder')}</span>
+              <label htmlFor="audience" className="text-sm font-semibold text-white">
+                {t('form.post.audience')} <span className="font-normal text-white/50">· {t('form.post.audiencePlaceholder')}</span>
               </label>
               <input
                 id="audience"
@@ -189,31 +189,31 @@ export function PostGeneratorForm() {
                 suppressHydrationWarning
                 onChange={(e) => setAudience(e.target.value)}
                 placeholder={t('form.post.audiencePlaceholder')}
-                className="h-12 w-full rounded-xl border border-border/80 bg-background px-4 text-sm outline-none transition placeholder:text-muted-foreground/60 focus:border-primary focus:ring-4 focus:ring-primary/10"
+                className="h-12 w-full rounded-xl border border-white/15 bg-white/5 px-4 text-sm text-white outline-none transition placeholder:text-white/40 focus:border-emerald-300 focus:ring-4 focus:ring-emerald-300/15"
               />
             </div>
 
-            <div className="rounded-2xl bg-muted/40 p-4 sm:p-5">
-              <p className="mb-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <div className="rounded-2xl border border-white/10 bg-white/5 p-4 sm:p-5">
+              <p className="mb-4 text-xs font-semibold uppercase tracking-wider text-white/55">
                 {t('form.post.platform')} & {t('form.post.tone')}
               </p>
               <div className="grid gap-5 sm:grid-cols-2">
-                <ChipSelect label={t('form.post.platform')} value={platform} options={POST_PLATFORMS} onChange={setPlatform} t={t} />
-                <ChipSelect label={t('form.post.tone')} value={tone} options={POST_TONES} onChange={setTone} t={t} />
+                <ChipSelect label={t('form.post.platform')} value={platform} options={POST_PLATFORMS} onChange={setPlatform} t={t} darkSurface />
+                <ChipSelect label={t('form.post.tone')} value={tone} options={POST_TONES} onChange={setTone} t={t} darkSurface />
               </div>
             </div>
 
             <div className="grid gap-5 sm:grid-cols-3">
-              <ChipSelect label={t('form.post.length')} value={length} options={POST_LENGTHS} onChange={setLength} t={t} />
-              <ChipSelect label={t('form.post.language')} value={language} options={CONTENT_LANGUAGES} onChange={setLanguage} t={t} />
-              {isArabic && <ChipSelect label={t('form.post.dialect')} value={dialect} options={ARABIC_DIALECTS} onChange={setDialect} t={t} />}
+              <ChipSelect label={t('form.post.length')} value={length} options={POST_LENGTHS} onChange={setLength} t={t} darkSurface />
+              <ChipSelect label={t('form.post.language')} value={language} options={CONTENT_LANGUAGES} onChange={setLanguage} t={t} darkSurface />
+              {isArabic && <ChipSelect label={t('form.post.dialect')} value={dialect} options={ARABIC_DIALECTS} onChange={setDialect} t={t} darkSurface />}
             </div>
 
             {error && <FormFeedback className="flex items-start gap-2"><span aria-hidden="true" className="mt-0.5 shrink-0">!</span>{error}</FormFeedback>}
             {status && !error && <FormFeedback variant="success" className="flex items-start gap-2"><Check className="mt-0.5 size-4 shrink-0" />{status}</FormFeedback>}
 
-            <div className="flex flex-col gap-3 border-t border-border/60 pt-5 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-xs text-muted-foreground">{t('form.post.aiPowered')}</p>
+            <div className="flex flex-col gap-3 border-t border-white/10 pt-5 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-xs text-white/55">{t('form.post.aiPowered')}</p>
               <button
                 type="button"
                 onClick={generatePost}
@@ -221,7 +221,7 @@ export function PostGeneratorForm() {
                 suppressHydrationWarning
                 className={cn(
                   'inline-flex h-12 items-center justify-center gap-2 rounded-xl px-6 text-sm font-semibold transition-all',
-                  'bg-primary text-primary-foreground shadow-lg shadow-primary/20 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-primary/25',
+                  'bg-white text-emerald-950 shadow-lg shadow-black/20 hover:-translate-y-0.5 hover:bg-emerald-50 hover:shadow-xl',
                   'focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/25 disabled:pointer-events-none disabled:opacity-50 disabled:shadow-none',
                 )}
               >
@@ -291,16 +291,18 @@ function ChipSelect({
   options,
   onChange,
   t,
+  darkSurface = false,
 }: {
   label: string
   value: string
   options: readonly { value: string; key: TranslationKey }[]
   onChange: (value: string) => void
   t: (key: TranslationKey, params?: Record<string, string>) => string
+  darkSurface?: boolean
 }) {
   return (
     <div className="grid gap-2">
-      <span className="text-sm font-medium text-foreground">{label}</span>
+      <span className={cn('text-sm font-medium', darkSurface ? 'text-white/90' : 'text-foreground')}>{label}</span>
       <div className="flex flex-wrap gap-1.5">
         {options.map((option) => (
           <button
@@ -313,7 +315,9 @@ function ChipSelect({
               'inline-flex min-h-9 items-center rounded-lg px-3 text-xs font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background',
               value === option.value
                 ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/20'
-                : 'bg-background text-muted-foreground ring-1 ring-inset ring-border/70 hover:bg-muted hover:text-foreground',
+                : darkSurface
+                  ? 'bg-white/5 text-white/75 ring-1 ring-inset ring-white/15 hover:bg-white/10 hover:text-white'
+                  : 'bg-background text-muted-foreground ring-1 ring-inset ring-border/70 hover:bg-muted hover:text-foreground',
             )}
           >
             {t(option.key)}
