@@ -13,6 +13,7 @@ type GenerateReplyRequest = {
   language?: string
   businessContext?: string
   count?: number
+  productId?: string
 }
 
 const FREE_REPLY_LIMIT = 20
@@ -23,6 +24,7 @@ export async function POST(request: Request) {
   const tone = body.tone?.trim() || 'Friendly'
   const language = normalizeReplyLanguage(body.language)
   const businessContext = body.businessContext?.trim() || ''
+  const productId = body.productId?.trim()
   const count = Math.min(Math.max(body.count ?? 3, 1), 4)
 
   if (!customerMessage) {
@@ -36,11 +38,16 @@ export async function POST(request: Request) {
     if (!isDemoFallbackAllowed()) {
       return apiError(ApiErrorCode.SUPABASE_NOT_CONFIGURED, 503)
     }
+    const demoUsedProducts = [
+      { id: 'demo-1', name: 'Pistachio Cheesecake', price: 320, currency: 'EGP', inStock: true },
+      { id: 'demo-2', name: 'Chocolate Fudge Cake', price: 250, currency: 'EGP', inStock: true },
+    ]
     return NextResponse.json({
       replies: generateDemoReplies({ customerMessage, tone, language }).slice(0, count),
       mode: 'demo',
       model: 'demo:supabase-not-configured',
       remaining: null,
+      usedProducts: demoUsedProducts,
       ...apiWarningFields(ApiWarningCode.DEMO_SUPABASE_REPLY),
     })
   }
@@ -71,6 +78,7 @@ export async function POST(request: Request) {
   }
 
   const businessProfile = await getBusinessProfile(supabase, user.id)
+  const products = await getUserProductsForReply(supabase, user.id, productId)
 
   const prompt = buildReplyPrompt({
     customerMessage,
@@ -79,6 +87,7 @@ export async function POST(request: Request) {
     businessContext,
     count,
     businessProfile,
+    products,
   })
 
   const provider = process.env.AI_PROVIDER || 'openrouter'
@@ -133,6 +142,13 @@ export async function POST(request: Request) {
     mode,
     model,
     remaining: plan === 'free' ? FREE_REPLY_LIMIT - usageCount - 1 : null,
+    usedProducts: products.map((p) => ({
+      id: p.id,
+      name: p.name,
+      price: p.price,
+      currency: p.currency,
+      inStock: p.stock_count == null || p.stock_count > 0,
+    })),
   })
 }
 
@@ -185,6 +201,25 @@ async function getBusinessProfile(
   return data
 }
 
+async function getUserProductsForReply(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  selectedProductId?: string,
+) {
+  let query = supabase
+    .from('products')
+    .select('id, name, price, currency, stock_count, category, sku, is_active')
+    .eq('user_id', userId)
+    .eq('is_active', true)
+
+  if (selectedProductId && selectedProductId !== 'all') {
+    query = query.eq('id', selectedProductId)
+  }
+
+  const { data } = await query.order('created_at', { ascending: false }).limit(15)
+  return data ?? []
+}
+
 function buildReplyPrompt({
   customerMessage,
   tone,
@@ -192,6 +227,7 @@ function buildReplyPrompt({
   businessContext,
   count,
   businessProfile,
+  products = [],
 }: {
   customerMessage: string
   tone: string
@@ -199,7 +235,33 @@ function buildReplyPrompt({
   businessContext: string
   count: number
   businessProfile: Record<string, string | null> | null
+  products?: Array<{
+    id: string
+    name: string
+    price: number | null
+    currency: string | null
+    stock_count: number | null
+    category: string | null
+  }>
 }) {
+  const productCatalogLines =
+    products.length > 0
+      ? [
+          'Verified Product Catalog (verified facts):',
+          ...products.map((p) => {
+            const price =
+              p.price != null ? `${p.price} ${p.currency || ''}`.trim() : 'Price upon request'
+            const stock =
+              p.stock_count != null
+                ? p.stock_count > 0
+                  ? `In stock (${p.stock_count} units)`
+                  : 'Out of stock'
+                : 'Available'
+            return `- ${p.name}: ${price} | ${stock}${p.category ? ` [Category: ${p.category}]` : ''}`
+          }),
+        ]
+      : ['No catalog products linked.']
+
   return [
     'Business context:',
     `Business name: ${businessProfile?.business_name ?? 'Not provided'}`,
@@ -207,21 +269,24 @@ function buildReplyPrompt({
     `Location: ${[businessProfile?.city, businessProfile?.country].filter(Boolean).join(', ') || 'Not provided'}`,
     `Brand tone: ${businessProfile?.brand_tone ?? tone}`,
     `Preferred dialect: ${businessProfile?.arabic_dialect ?? 'Not provided'}`,
-    businessContext ? `Additional context: ${businessContext}` : '',
+    businessContext ? `Additional business policies: ${businessContext}` : '',
     '',
-    'Customer message:',
+    ...productCatalogLines,
+    '',
+    'Customer inquiry message:',
     `"${customerMessage}"`,
     '',
     `Generate exactly ${count} distinct reply suggestions.`,
     `Tone: ${tone}`,
     `Language: ${language === 'ar' ? 'Arabic' : language === 'fr' ? 'French' : 'English'}`,
     '',
-    'Rules:',
-    '- Each reply should be a complete, ready-to-send message.',
-    '- Keep replies concise and practical for a busy business owner.',
-    '- Make replies sound natural and culturally appropriate for MENA businesses.',
-    '- If Arabic, use clear Arabic text and avoid broken RTL.',
-    '- Vary the style: one direct, one warm, one with a question, etc.',
+    'CRITICAL ACCURACY & GROUNDING RULES:',
+    '- Base your answers on the verified product catalog and policies provided above.',
+    '- ONLY quote prices, discounts, and availability that are explicitly verified in the catalog.',
+    '- If the customer asks for a product or price that is NOT in the catalog, DO NOT guess or invent numbers. State politely that you will verify with the team or ask them for details.',
+    '- Keep replies concise, respectful, and ready to send.',
+    '- If Arabic, ensure natural phrasing matching the chosen dialect (Egyptian, Khaleeji, Maghrebi, or Modern Standard).',
+    '- Vary style across options: direct, warm, detailed.',
     '',
     'Format: Return each reply on its own line, separated by "---" on a line by itself.',
     'Do NOT number them. Do NOT add labels. Just the reply text separated by ---.',

@@ -469,7 +469,7 @@ export default function VisualsClient() {
                   style={{ display: 'block' }}
                 />
                 {/* Download button */}
-                <div className="absolute right-3 top-3 flex gap-2">
+                <div className="absolute end-3 top-3 flex gap-2">
                   <button
                     onClick={handleDownload}
                     className="flex items-center gap-2 rounded-xl bg-black/60 px-4 py-2 text-sm font-medium text-white backdrop-blur-md transition-all hover:bg-black/80"

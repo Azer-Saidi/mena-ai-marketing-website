@@ -44,14 +44,18 @@ export async function signUp(formData: FormData) {
   const fullName = getString(formData, 'full_name')
   const businessName = getString(formData, 'business_name')
   const supabase = await createClient()
-  const origin = (await headers()).get('origin') ?? process.env.NEXT_PUBLIC_SITE_URL ?? ''
+  const requestOrigin = (await headers()).get('origin')
+  const productionDomain = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  const siteOrigin = productionDomain
+    ? `https://${productionDomain}`
+    : process.env.NEXT_PUBLIC_SITE_URL ?? requestOrigin ?? ''
 
   const { error } = await supabase.auth.signUp({
     email,
     password,
     options: {
-      emailRedirectTo: origin
-        ? `${origin}/auth/callback?next=${encodeURIComponent('/dashboard')}`
+      emailRedirectTo: siteOrigin
+        ? `${siteOrigin.replace(/\/$/, '')}/auth/callback?next=${encodeURIComponent('/dashboard')}`
         : undefined,
       data: {
         full_name: fullName,

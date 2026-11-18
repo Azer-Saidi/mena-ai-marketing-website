@@ -1,6 +1,6 @@
 /**
  * Burst-test AI route rate limits against a running dev server.
- * Loads UPSTASH_* from .env.local for status display only (server uses its own env).
+ * Loads Supabase server configuration from .env.local for status display only.
  *
  * Usage: node scripts/test-rate-limit.mjs [post|reply] [count]
  */
@@ -31,8 +31,8 @@ const body =
     ? { customerMessage: 'Rate limit test message', tone: 'Friendly', language: 'English', count: 1 }
     : { topic: 'Rate limit test', platform: 'Instagram', tone: 'Friendly', language: 'English' }
 
-const hasUpstash = Boolean(
-  process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN,
+const hasSupabaseRateLimit = Boolean(
+  process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY,
 )
 
 async function hitOnce(i) {
@@ -52,7 +52,7 @@ async function hitOnce(i) {
 
 async function main() {
   console.log(`Testing ${endpoint}`)
-  console.log(`Upstash configured: ${hasUpstash ? 'yes' : 'no'}`)
+  console.log(`Supabase rate limiter configured: ${hasSupabaseRateLimit ? 'yes' : 'no'}`)
   console.log(`Sending ${count} rapid requests...\n`)
 
   const results = []
@@ -83,8 +83,8 @@ async function main() {
     process.exit(0)
   }
 
-  if (!hasUpstash) {
-    console.log('\nNo 429s — Upstash env vars missing or server not restarted.')
+  if (!hasSupabaseRateLimit) {
+    console.log('\nNo 429s — Supabase service role configuration is missing or server was not restarted.')
     process.exit(1)
   }
 

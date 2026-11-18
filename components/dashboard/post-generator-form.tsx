@@ -4,6 +4,7 @@ import * as React from 'react'
 import { useSearchParams } from 'next/navigation'
 import { CalendarDays, Check, Copy, Loader2, RefreshCw, Save, Sparkles, Wand2 } from 'lucide-react'
 import { useApp } from '@/components/providers'
+import { FormFeedback } from '@/components/dashboard/form-feedback'
 import {
   ARABIC_DIALECTS,
   CONTENT_LANGUAGES,
@@ -31,14 +32,7 @@ export function PostGeneratorForm() {
   const [isGenerating, setIsGenerating] = React.useState(false)
   const [error, setError] = React.useState('')
   const [copied, setCopied] = React.useState(false)
-  const [scheduledFor, setScheduledFor] = React.useState('')
-
-  React.useEffect(() => {
-    const prefill = searchParams.get('scheduledFor')
-    if (prefill && !scheduledFor) {
-      setScheduledFor(prefill)
-    }
-  }, [scheduledFor, searchParams])
+  const [scheduledFor, setScheduledFor] = React.useState(() => searchParams.get('scheduledFor') ?? '')
 
   const generatePost = React.useCallback(async () => {
     setError('')
@@ -85,10 +79,14 @@ export function PostGeneratorForm() {
 
   const copyDraft = React.useCallback(async () => {
     if (!draft) return
-    await navigator.clipboard.writeText(draft)
-    setCopied(true)
-    setStatus(t('form.post.status.copied'))
-    setTimeout(() => setCopied(false), 2000)
+    try {
+      await navigator.clipboard.writeText(draft)
+      setCopied(true)
+      setStatus(t('form.post.status.copied'))
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      setError(t('form.common.copyFailed'))
+    }
   }, [draft, t])
 
   const updatePostSchedule = React.useCallback(
@@ -228,17 +226,17 @@ export function PostGeneratorForm() {
               </div>
 
               {error && (
-                <div className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+                <FormFeedback className="flex items-start gap-2">
                   <span className="mt-0.5 shrink-0">⚠️</span>
                   {error}
-                </div>
+                </FormFeedback>
               )}
 
               {status && !error && (
-                <div className="flex items-start gap-2 rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm text-primary">
+                <FormFeedback variant="success" className="flex items-start gap-2">
                   <Check className="mt-0.5 size-4 shrink-0" />
                   {status}
-                </div>
+                </FormFeedback>
               )}
 
               <button

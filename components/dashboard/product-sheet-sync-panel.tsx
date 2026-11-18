@@ -6,6 +6,7 @@ import { regenerateProductsSyncToken } from '@/app/dashboard/profile/sync-token-
 import { useApp } from '@/components/providers'
 import { Button } from '@/components/ui/button'
 import { formatDateTime } from '@/lib/format'
+import { toast } from 'sonner'
 
 type ProductSheetSyncPanelProps = {
   syncToken: string | null
@@ -28,9 +29,13 @@ export function ProductSheetSyncPanel({
 
   async function handleCopy() {
     if (!token) return
-    await navigator.clipboard.writeText(token)
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), 2000)
+    try {
+      await navigator.clipboard.writeText(token)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 2000)
+    } catch {
+      toast.error(t('form.common.copyFailed'))
+    }
   }
 
   function handleRegenerate() {

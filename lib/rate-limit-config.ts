@@ -1,5 +1,5 @@
 /**
- * Per-route rate limits (sliding window). Tune here when adding plan tiers.
+ * Per-route fixed-window rate limits. Tune here when adding plan tiers.
  * Monthly quotas remain in usage_logs; these are short-window burst guards.
  */
 export const RATE_LIMITS = {
@@ -18,6 +18,8 @@ export const RATE_LIMITS = {
     token: { limit: 12, window: '1 m' as const },
     /** IP — catches brute-force token guessing */
     ip: { limit: 60, window: '1 m' as const },
+    /** Authenticated user — prevents manual API abuse */
+    user: { limit: 30, window: '1 m' as const },
   },
 } as const
 
