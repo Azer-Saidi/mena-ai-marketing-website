@@ -1,6 +1,6 @@
 /**
- * Production AI behavior: demo/fake output is never allowed when NODE_ENV=production,
- * regardless of AI_ALLOW_DEMO_FALLBACK. Dev may opt out with AI_ALLOW_DEMO_FALLBACK=false.
+ * Demo/fake AI output is disabled by default in every environment. It may be enabled
+ * explicitly for local demos with AI_ALLOW_DEMO_FALLBACK=true, but never in production.
  */
 export function isProduction(): boolean {
   return process.env.NODE_ENV === 'production'
@@ -9,7 +9,7 @@ export function isProduction(): boolean {
 /** Whether AI routes may return synthetic demo content instead of real provider output. */
 export function isDemoFallbackAllowed(): boolean {
   if (isProduction()) return false
-  return process.env.AI_ALLOW_DEMO_FALLBACK !== 'false'
+  return process.env.AI_ALLOW_DEMO_FALLBACK === 'true'
 }
 
 /** Whether non-AI routes (inbox, calendar) may return in-memory mock data. */

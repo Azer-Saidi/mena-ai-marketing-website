@@ -574,7 +574,7 @@ async function generateWithOpenAI(prompt: string) {
 
 async function generateWithGroq(prompt: string) {
   const apiKey = process.env.GROQ_API_KEY
-  const model = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile'
+  const model = process.env.GROQ_MODEL || 'openai/gpt-oss-120b'
 
   if (!apiKey) {
     return demoProviderFallback('groq:demo-fallback')
