@@ -29,6 +29,7 @@ import {
 } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import {
   getInitialWizardStep,
@@ -226,7 +227,7 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
           </div>
         </CardHeader>
 
-        <CardContent className="p-5 pt-6 sm:p-8 [&_input:not([type=file])]:h-11 [&_input:not([type=file])]:rounded-xl [&_input:not([type=file])]:border-border/80 [&_input:not([type=file])]:bg-background/70 [&_input:not([type=file])]:px-3.5 [&_select]:h-11 [&_select]:rounded-xl [&_select]:border-border/80 [&_select]:px-3.5 [&_textarea]:rounded-xl [&_textarea]:border-border/80 [&_textarea]:bg-background/70 [&_textarea]:px-3.5 [&_textarea]:py-3">
+        <CardContent className="p-5 pt-6 sm:p-8 [&_input:not([type=file])]:h-11 [&_input:not([type=file])]:rounded-xl [&_input:not([type=file])]:border-border/80 [&_input:not([type=file])]:bg-background/70 [&_input:not([type=file])]:px-3.5 [&_textarea]:rounded-xl [&_textarea]:border-border/80 [&_textarea]:bg-background/70 [&_textarea]:px-3.5 [&_textarea]:py-3">
           <AnimatePresence mode="wait">
             <motion.div
               key={currentStep}
@@ -348,7 +349,7 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
                     onChange={(nextValue) => patchField('whatsapp_number', nextValue)}
                     registerFieldNames={false}
                   />
-                  <div className="grid gap-4 rounded-2xl border border-border/60 bg-muted/15 p-4 sm:grid-cols-2 sm:p-5">
+                  <div className="grid gap-4 rounded-2xl border border-border/60 bg-muted/15 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-3">
                     <FormField
                       label={t('form.wizard.social.instagram')}
                       htmlFor="instagram_handle"
@@ -379,7 +380,7 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
                       label={t('form.wizard.social.tiktok')}
                       htmlFor="tiktok_handle"
                       hint={optionalHint}
-                      className="sm:col-span-2"
+                      className="sm:col-span-2 lg:col-span-1"
                     >
                       <Input
                         id="tiktok_handle"
@@ -395,7 +396,7 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
 
               {currentStep === 2 && (
                 <div className="grid gap-5">
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     <SelectField
                       label={`${t('form.wizard.field.primaryLanguage')} *`}
                       id="primary_language"
@@ -709,19 +710,26 @@ function SelectField({
 
   return (
     <FormField label={label} htmlFor={id} hint={hint}>
-      <select
-        id={id}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-sm outline-none transition-colors hover:border-border focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+      <Select
+        value={value || null}
+        onValueChange={(nextValue) => onChange(nextValue === '__clear' ? '' : nextValue ?? '')}
       >
-        {allowEmpty && <option value="">{placeholder ?? t('form.common.select')}</option>}
-        {options.map(([optionValue, optionLabel]) => (
-          <option key={optionValue} value={optionValue}>
-            {optionLabel}
-          </option>
-        ))}
-      </select>
+        <SelectTrigger id={id} className="h-11 w-full rounded-xl border-border/80 bg-background/70 px-3.5">
+          <SelectValue placeholder={placeholder ?? t('form.common.select')} />
+        </SelectTrigger>
+        <SelectContent className="rounded-xl border border-border/80 p-1.5 shadow-xl">
+          {allowEmpty && (
+            <SelectItem value="__clear" className="rounded-lg">
+              {placeholder ?? t('form.common.select')}
+            </SelectItem>
+          )}
+          {options.map(([optionValue, optionLabel]) => (
+            <SelectItem key={optionValue} value={optionValue} className="rounded-lg">
+              {optionLabel}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </FormField>
   )
 }
