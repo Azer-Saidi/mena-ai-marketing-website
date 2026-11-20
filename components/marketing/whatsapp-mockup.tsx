@@ -3,8 +3,12 @@
 import { motion } from 'motion/react'
 import { Sparkles, Send, Wand2 } from 'lucide-react'
 import { Logo } from '@/components/logo'
+import { useApp } from '@/components/providers'
 
 export function WhatsAppMockup() {
+  const { t, lang } = useApp()
+  const isArabic = lang === 'ar'
+
   return (
     <div className="relative mx-auto w-full max-w-lg">
       {/* browser chrome */}
@@ -13,7 +17,7 @@ export function WhatsAppMockup() {
           <span className="size-3 rounded-full bg-destructive/60" />
           <span className="size-3 rounded-full bg-accent" />
           <span className="size-3 rounded-full bg-primary/60" />
-          <div className="mx-auto flex items-center gap-2 rounded-md bg-background px-3 py-1 text-xs text-muted-foreground">
+          <div className="mx-auto flex items-center gap-2 rounded-md bg-background px-3 py-1 text-xs text-muted-foreground" dir="ltr">
             web.whatsapp.com
           </div>
         </div>
@@ -22,17 +26,24 @@ export function WhatsAppMockup() {
         <div className="flex flex-col gap-3 bg-muted/20 px-4 py-5">
           <div className="flex items-center gap-2 pb-1">
             <span className="flex size-8 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold text-primary">
-              ن
+              {isArabic ? 'ن' : 'N'}
             </span>
             <div>
-              <p className="text-sm font-semibold text-foreground">نادية — عميلة</p>
-              <p className="text-xs text-muted-foreground">online</p>
+              <p className="text-sm font-semibold text-foreground">{t('mockup.contact')}</p>
+              <p className="text-xs text-muted-foreground">{t('mockup.status')}</p>
             </div>
           </div>
 
+          <span className="self-start rounded-full bg-muted px-2.5 py-1 text-[10px] font-medium text-muted-foreground">
+            {t('mockup.sampleLabel')}
+          </span>
+
           {/* incoming message */}
-          <div className="max-w-[80%] self-start rounded-2xl rounded-bl-sm bg-card px-3.5 py-2.5 text-sm text-card-foreground shadow-sm" dir="rtl">
-            السلام عليكم، عندكم الكيكة دي متوفرة النهاردة؟ وكام سعرها؟
+          <div
+            className="max-w-[80%] self-start rounded-2xl rounded-bl-sm bg-card px-3.5 py-2.5 text-sm text-card-foreground shadow-sm"
+            dir={isArabic ? 'rtl' : 'ltr'}
+          >
+            {t('mockup.incoming')}
           </div>
 
           {/* AI reply popover */}
@@ -45,24 +56,32 @@ export function WhatsAppMockup() {
             <div className="flex items-center justify-between gap-2 pb-2">
               <span className="flex items-center gap-1.5 text-xs font-semibold text-primary">
                 <Sparkles className="size-3.5" />
-                AI Reply · Egyptian
+                {t('mockup.badge')}
               </span>
               <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
-                Suggested
+                {t('mockup.suggested')}
               </span>
             </div>
-            <p className="rounded-xl bg-card px-3 py-2 text-sm text-card-foreground" dir="rtl">
-              وعليكم السلام يا فندم! أيوه الكيكة متوفرة النهاردة، سعرها 250 جنيه والتوصيل مجاني لو
-              الطلب فوق 500. تحبي أحجزلك واحدة؟ 🎂
+            <p
+              className="rounded-xl bg-card px-3 py-2 text-sm leading-relaxed text-card-foreground"
+              dir={isArabic ? 'rtl' : 'ltr'}
+            >
+              {t('mockup.reply')}
             </p>
             <div className="mt-2.5 flex items-center gap-2">
-              <button className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground">
+              <button
+                type="button"
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-95"
+              >
                 <Send className="size-3.5" />
-                Insert reply
+                {t('mockup.insertReply')}
               </button>
-              <button className="flex items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-foreground">
+              <button
+                type="button"
+                className="flex items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-foreground hover:bg-muted/50"
+              >
                 <Wand2 className="size-3.5" />
-                Rephrase
+                {t('mockup.rephrase')}
               </button>
             </div>
           </motion.div>
@@ -72,7 +91,7 @@ export function WhatsAppMockup() {
             <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
               <Sparkles className="size-3.5" />
             </span>
-            <span className="text-sm text-muted-foreground">Type a message…</span>
+            <span className="text-sm text-muted-foreground">{t('mockup.placeholder')}</span>
           </div>
         </div>
       </div>
@@ -85,7 +104,7 @@ export function WhatsAppMockup() {
         className="absolute -bottom-5 start-6 flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 shadow-xl"
       >
         <Logo showText={false} />
-        <span className="text-xs font-medium text-foreground">Extension active</span>
+        <span className="text-xs font-medium text-foreground">{t('mockup.extensionActive')}</span>
         <span className="flex size-2 rounded-full bg-primary" />
       </motion.div>
     </div>

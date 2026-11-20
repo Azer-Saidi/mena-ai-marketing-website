@@ -14,9 +14,9 @@ const geistMono = Geist_Mono({
 })
 
 export const metadata: Metadata = {
-  title: 'MENA AI — Your AI-powered digital workforce for MENA businesses',
+  title: 'MENA AI — Localized content and customer replies for MENA businesses',
   description:
-    'Dialect-aware AI content, WhatsApp & Instagram automation, and zero-friction setup for small and medium businesses across the Middle East and North Africa.',
+    'Create Arabic, French, and English marketing drafts, complete a guided business profile, and prepare customer replies using saved product details. WhatsApp Web drafting uses a manual copy-and-paste workflow.',
   generator: 'v0.app',
 }
 

@@ -16,22 +16,23 @@ export function PricingSection() {
       name: t('pricing.free.name'),
       desc: t('pricing.free.desc'),
       price: '$0',
+      available: true,
       cta: t('pricing.cta.free'),
       highlight: false,
       features: [
         t('pricing.feature.free.posts'),
+        t('pricing.free.replies'),
         t('pricing.feature.free.extension'),
         t('pricing.feature.free.languages'),
         t('pricing.feature.free.channel'),
-        t('pricing.feature.free.support'),
       ],
     },
     {
       name: t('pricing.growth.name'),
       desc: t('pricing.growth.desc'),
-      price: '$19',
-      badge: t('pricing.growth.badge'),
-      cta: t('pricing.cta.growth'),
+      price: null,
+      available: false,
+      badge: t('pricing.comingSoon'),
       highlight: true,
       features: [
         t('pricing.feature.growth.posts'),
@@ -45,8 +46,9 @@ export function PricingSection() {
     {
       name: t('pricing.ent.name'),
       desc: t('pricing.ent.desc'),
-      price: '$99',
-      cta: t('pricing.cta.ent'),
+      price: null,
+      available: false,
+      badge: t('pricing.comingSoon'),
       highlight: false,
       features: [
         t('pricing.feature.ent.all'),
@@ -87,19 +89,21 @@ export function PricingSection() {
                 <p className="mt-1 text-sm text-muted-foreground">{tier.desc}</p>
                 <div className="mt-5 flex items-end gap-1">
                   <span className="font-heading text-4xl font-bold text-foreground">
-                    {tier.price}
+                    {tier.price ?? t('pricing.comingSoon')}
                   </span>
-                  {tier.price !== '$0' && (
+                  {tier.price && tier.price !== '$0' && (
                     <span className="pb-1 text-sm text-muted-foreground">{t('pricing.month')}</span>
                   )}
                 </div>
-                <Button
-                  className="mt-6 w-full"
-                  variant={tier.highlight ? 'default' : 'outline'}
-                  render={<Link href="/register" />}
-                >
-                  {tier.cta}
-                </Button>
+                {tier.available && tier.cta && (
+                  <Button
+                    className="mt-6 w-full"
+                    variant={tier.highlight ? 'default' : 'outline'}
+                    render={<Link href="/register" />}
+                  >
+                    {tier.cta}
+                  </Button>
+                )}
                 <ul className="mt-7 flex flex-col gap-3">
                   {tier.features.map((feature) => (
                     <li key={feature} className="flex items-start gap-2.5 text-sm text-foreground">

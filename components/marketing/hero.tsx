@@ -1,14 +1,17 @@
 'use client'
 
+import * as React from 'react'
 import Link from 'next/link'
 import { motion } from 'motion/react'
 import { ArrowRight, Play, Sparkles, Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useApp } from '@/components/providers'
 import { WhatsAppMockup } from '@/components/marketing/whatsapp-mockup'
+import { InteractiveDemoModal } from '@/components/marketing/interactive-demo-modal'
 
 export function Hero() {
   const { t, dir } = useApp()
+  const [isDemoOpen, setIsDemoOpen] = React.useState(false)
 
   return (
     <section className="relative overflow-hidden">
@@ -73,7 +76,13 @@ export function Hero() {
               {t('hero.ctaPrimary')}
               <ArrowRight className={dir === 'rtl' ? 'rotate-180' : ''} data-icon="inline-end" />
             </Button>
-            <Button size="lg" variant="outline" className="gap-2">
+            <Button
+              size="lg"
+              variant="outline"
+              className="gap-2"
+              type="button"
+              onClick={() => setIsDemoOpen(true)}
+            >
               <Play data-icon="inline-start" />
               {t('hero.ctaSecondary')}
             </Button>
@@ -99,6 +108,8 @@ export function Hero() {
           <WhatsAppMockup />
         </motion.div>
       </div>
+
+      <InteractiveDemoModal isOpen={isDemoOpen} onClose={() => setIsDemoOpen(false)} />
     </section>
   )
 }

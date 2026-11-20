@@ -1,6 +1,7 @@
 import { appDictionaries } from '@/lib/i18n-app'
 import { errorDictionaries } from '@/lib/i18n-errors'
 import { formDictionaries } from '@/lib/i18n-forms'
+import { marketingReviewDictionaries } from '@/lib/i18n-marketing-review'
 
 export type Lang = 'en' | 'ar' | 'fr'
 
@@ -14,7 +15,7 @@ export const LANGUAGES: { code: Lang; label: string; native: string; dir: 'ltr' 
 ]
 
 export const dictionaries = {
-  en: {
+  en: Object.assign({
     'nav.features': 'Features',
     'nav.pricing': 'Pricing',
     'nav.customers': 'Customers',
@@ -153,8 +154,8 @@ export const dictionaries = {
     ...appDictionaries.en,
     ...errorDictionaries.en,
     ...formDictionaries.en,
-  },
-  ar: {
+  }, marketingReviewDictionaries.en),
+  ar: Object.assign({
     'nav.features': 'المميزات',
     'nav.pricing': 'الأسعار',
     'nav.customers': 'العملاء',
@@ -293,8 +294,8 @@ export const dictionaries = {
     ...appDictionaries.ar,
     ...errorDictionaries.ar,
     ...formDictionaries.ar,
-  },
-  fr: {
+  }, marketingReviewDictionaries.ar),
+  fr: Object.assign({
     'nav.features': 'Fonctionnalités',
     'nav.pricing': 'Tarifs',
     'nav.customers': 'Clients',
@@ -433,7 +434,7 @@ export const dictionaries = {
     ...appDictionaries.fr,
     ...errorDictionaries.fr,
     ...formDictionaries.fr,
-  },
+  }, marketingReviewDictionaries.fr),
 } as const
 
 export type TranslationKey = keyof (typeof dictionaries)['en']
