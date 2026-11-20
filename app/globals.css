@@ -120,6 +120,17 @@
   --sidebar-ring: oklch(0.68 0.1 180);
 }
 
+/* Keep native select option menus readable when a browser still uses them. */
+select option {
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+}
+
+select option:checked {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
