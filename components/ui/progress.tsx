@@ -8,11 +8,15 @@ function Progress({
   className,
   children,
   value,
+  'aria-valuetext': ariaValueTextProp,
   ...props
 }: ProgressPrimitive.Root.Props) {
+  const ariaValueText = ariaValueTextProp ?? (value == null ? undefined : `${value}%`)
+
   return (
     <ProgressPrimitive.Root
       value={value}
+      aria-valuetext={ariaValueText}
       data-slot="progress"
       className={cn("flex flex-wrap gap-3", className)}
       {...props}
