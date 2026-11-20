@@ -177,17 +177,16 @@ export function DashboardHomeContent({
     },
   ] : []
 
-  const nextAction = !onboarding
-    ? { title: t('dash.home.next.reply'), href: '/dashboard/reply-bot' }
-    : !onboarding.businessProfileComplete
-      ? { title: t('dash.home.next.profile'), href: '/dashboard/profile' }
-        : !onboarding.firstProductAdded
-        ? { title: t('dash.home.next.product'), href: '/dashboard/products' }
-        : (recentConversations?.unansweredCount ?? 0) > 0
-          ? { title: t('dash.home.next.inbox'), href: '/dashboard/inbox?filter=no-reply' }
-          : upcoming?.count === 0
-            ? { title: t('dash.home.next.post'), href: '/dashboard/post-generator' }
-            : { title: t('dash.home.next.reply'), href: '/dashboard/reply-bot' }
+  const nextOnboardingStep = onboardingSteps.find((step) => !step.completed)
+  const nextAction = nextOnboardingStep
+    ? { title: nextOnboardingStep.label, href: nextOnboardingStep.href }
+    : !onboarding
+      ? { title: t('dash.home.next.reply'), href: '/dashboard/reply-bot' }
+      : (recentConversations?.unansweredCount ?? 0) > 0
+        ? { title: t('dash.home.next.inbox'), href: '/dashboard/inbox?filter=no-reply' }
+        : upcoming?.count === 0
+          ? { title: t('dash.home.next.post'), href: '/dashboard/post-generator' }
+          : { title: t('dash.home.next.reply'), href: '/dashboard/reply-bot' }
 
   const stats = [
     {
@@ -249,19 +248,21 @@ export function DashboardHomeContent({
           <p className="mt-2 max-w-xl text-muted-foreground">{t('dash.home.subtitle')}</p>
           <div className="mt-5 flex flex-wrap gap-3">
             <a
-              href="/dashboard/post-generator"
+              href={nextAction.href}
               className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <Sparkles className="size-4" />
-              {t('dash.home.newPost')}
+              {nextAction.title}
             </a>
-            <a
-              href="/dashboard/profile"
-              className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              <Settings className="size-4" />
-              {t('dash.home.setupProfile')}
-            </a>
+            {nextAction.href !== '/dashboard/profile' && (
+              <a
+                href="/dashboard/profile"
+                className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <Settings className="size-4" />
+                {t('dash.home.setupProfile')}
+              </a>
+            )}
           </div>
         </div>
       </section>

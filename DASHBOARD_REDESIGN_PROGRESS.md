@@ -19,6 +19,7 @@ This tracker breaks the dashboard brief into reviewable steps. Work is limited t
 - [x] Derive setup progress from saved profile, catalog, conversations, and posts. The checklist only dismisses once its tracked items are complete.
 - [x] Hide usage cards when usage data is unavailable; preserve actual usage counts when Supabase returns them.
 - [x] Add real next actions, attention items, recent conversations, and upcoming content with loading, error, and empty states.
+- [x] Make the dashboard's primary action and next-step card follow the first incomplete onboarding task, including drafting a reply before creating a first post.
 - [x] Count catalog review needs from saved product fields; label the review screen Coming soon because no product list screen exists yet.
 
 ## Step 3 - Connected workflow and shared form patterns (in progress)
@@ -49,6 +50,7 @@ This tracker breaks the dashboard brief into reviewable steps. Work is limited t
 
 - Step 1 implemented in the shared shell. The mobile drawer traps Tab, closes on Escape and route change, and restores focus. The dashboard top-bar title is no longer a second h1.
 - Step 2 now derives a four-item checklist from saved profile, product, reply, and post records; loads real recent conversations, no-saved-reply count, catalog freshness and missing-fact count, and upcoming scheduled posts; and includes localized quick actions plus next-action, empty, error, and loading states.
+- The dashboard's primary CTA and next-step card now use the same earliest-incomplete onboarding item, so new users are guided through profile, product, first reply, and first post in checklist order.
 - Step 3 started with reply generation preservation, a replacement confirmation, copy/save error states, a customer-name field, and honest quick-add product values.
 - Step 4 adds `/dashboard/products` with localized desktop and mobile layouts, honest sample-data states, validation, filtering, and product actions. The API validates catalog writes and scopes updates to the signed-in user's rows.
 - Step 3 now gives inbox create/edit requests visible localized success/error feedback while preserving form content on failures. Clipboard failures are surfaced in inbox, post generation, and sheet token controls. The customer name is optional and unknown names are stored/displayed as unknown rather than a fabricated named customer.
