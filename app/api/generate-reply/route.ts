@@ -309,23 +309,37 @@ function parseReplies(
     return generateDemoReplies(fallback).slice(0, expectedCount)
   }
 
-  // Try splitting by ---
-  let replies = text
-    .split(/\n-{3,}\n/)
+  // Models may emit Markdown separators with surrounding spaces or escape
+  // characters, so split on a separator line instead of requiring an exact `\n---\n`.
+  const normalizedText = text
+    .replace(/\r\n?/g, '\n')
+    .replace(/[ \t]*\\[ \t]*(?=\n)/g, '')
+    .trim()
+
+  let replies = normalizedText
+    .split(/^\\*\s*-{3,}\s*\\*\s*$/gm)
     .map((r) => r.trim())
     .filter(Boolean)
 
+  // Accept inline separators too, in case the provider ignores the line format.
+  if (replies.length < 2) {
+    replies = normalizedText
+      .split(/\s+\\*-{3,}\\*\s+/)
+      .map((r) => r.trim())
+      .filter(Boolean)
+  }
+
   // If that didn't work, try splitting by numbered list
   if (replies.length < 2) {
-    replies = text
-      .split(/\n?\d+[\.\)]\s+/)
+    replies = normalizedText
+      .split(/(?:^|\n)\s*\d+[\.\)]\s+/)
       .map((r) => r.trim())
       .filter(Boolean)
   }
 
   // If still only one, split by double newline
   if (replies.length < 2) {
-    replies = text
+    replies = normalizedText
       .split(/\n\n+/)
       .map((r) => r.trim())
       .filter(Boolean)
@@ -333,7 +347,7 @@ function parseReplies(
 
   // Filter out any empty lines or lines consisting of only dashes
   replies = replies
-    .map((r) => r.replace(/^-\s+/, '').trim())
+    .map((r) => r.replace(/^(?:(?:option\s*)?#?\d+[.:)]\s*|[-*]\s+)/i, '').trim())
     .filter((r) => r.length > 0 && r !== '---')
 
   // Pad with demo replies only in local dev when demo fallback is allowed
@@ -347,7 +361,7 @@ function parseReplies(
     }
   }
 
-  if (replies.length === 0 && !allowDemo) {
+  if (replies.length < expectedCount && !allowDemo) {
     throw new AiProviderError(ApiErrorCode.AI_MALFORMED_RESPONSE)
   }
 
