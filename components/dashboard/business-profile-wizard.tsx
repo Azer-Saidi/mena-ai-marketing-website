@@ -193,38 +193,40 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
   const optionalHint = t('form.common.optional')
 
   return (
-    <div className="relative grid gap-6">
-      <Card className="rounded-2xl border-primary/20 bg-linear-to-br from-primary/10 via-primary/5 to-transparent shadow-sm">
-        <CardHeader className="pb-2">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Sparkles className="size-4 text-primary" />
+    <div className="relative mx-auto grid w-full max-w-5xl gap-5 sm:gap-6">
+      <Card className="overflow-hidden rounded-[1.75rem] border-primary/15 bg-linear-to-br from-primary/10 via-primary/5 to-card shadow-sm">
+        <CardHeader className="px-5 pb-3 pt-5 sm:px-7 sm:pt-7">
+          <CardTitle className="flex items-center gap-3 text-base sm:text-lg">
+            <span className="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-md shadow-primary/20">
+              <Sparkles className="size-4" />
+            </span>
             {t('form.wizard.title')}
           </CardTitle>
-          <CardDescription>{t('form.wizard.subtitle')}</CardDescription>
+          <CardDescription className="max-w-2xl leading-6 sm:ps-[3.25rem]">{t('form.wizard.subtitle')}</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="px-5 pb-5 sm:px-7 sm:pb-7">
           <ProfileWizardStepper currentStep={currentStep} completedSteps={completedSteps} />
         </CardContent>
       </Card>
 
-      <Card className="overflow-hidden rounded-2xl border-border/50 shadow-sm">
-        <CardHeader className="border-b border-border/40 bg-muted/20">
+      <Card className="overflow-hidden rounded-[1.75rem] border-border/70 bg-card shadow-sm">
+        <CardHeader className="border-b border-border/60 bg-muted/15 px-5 py-5 sm:px-8 sm:py-6">
           <div className="flex items-start gap-3">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary/20 to-primary/5 text-primary">
+            <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-inset ring-primary/10">
               <StepIcon className="size-5" />
             </div>
-            <div>
-              <CardTitle className="text-lg">
+            <div className="min-w-0 pt-0.5">
+              <CardTitle className="text-lg sm:text-xl">
                 {stepMeta ? t(stepMeta.labelKey) : ''}
               </CardTitle>
-              <CardDescription className="mt-1">
+              <CardDescription className="mt-1 max-w-2xl leading-6">
                 {stepMeta ? t(stepMeta.descKey) : ''}
               </CardDescription>
             </div>
           </div>
         </CardHeader>
 
-        <CardContent className="pt-6">
+        <CardContent className="p-5 pt-6 sm:p-8 [&_input:not([type=file])]:h-11 [&_input:not([type=file])]:rounded-xl [&_input:not([type=file])]:border-border/80 [&_input:not([type=file])]:bg-background/70 [&_input:not([type=file])]:px-3.5 [&_select]:h-11 [&_select]:rounded-xl [&_select]:border-border/80 [&_select]:px-3.5 [&_textarea]:rounded-xl [&_textarea]:border-border/80 [&_textarea]:bg-background/70 [&_textarea]:px-3.5 [&_textarea]:py-3">
           <AnimatePresence mode="wait">
             <motion.div
               key={currentStep}
@@ -258,9 +260,9 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
                     </FormField>
                   </div>
 
-                  <div className="rounded-xl border border-dashed border-primary/25 bg-primary/5 p-4">
-                    <div className="flex flex-wrap items-center gap-4">
-                      <div className="flex size-20 items-center justify-center overflow-hidden rounded-2xl border border-border bg-background">
+                  <div className="rounded-2xl border border-dashed border-primary/30 bg-primary/[0.035] p-4 sm:p-5">
+                    <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+                      <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-border/70 bg-background shadow-sm">
                         {logoPreview ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
@@ -313,7 +315,7 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
                     </div>
                   </div>
 
-                  <div className="grid gap-4 rounded-xl border border-border/50 bg-muted/10 p-4 sm:grid-cols-2">
+                  <div className="grid gap-4 rounded-2xl border border-border/60 bg-muted/15 p-4 sm:grid-cols-2 sm:p-5">
                     <FormField label={`${t('form.wizard.field.country')} *`} htmlFor="country">
                       <Input
                         id="country"
@@ -346,7 +348,7 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
                     onChange={(nextValue) => patchField('whatsapp_number', nextValue)}
                     registerFieldNames={false}
                   />
-                  <div className="grid gap-4 rounded-xl border border-border/50 bg-muted/10 p-4 sm:grid-cols-2">
+                  <div className="grid gap-4 rounded-2xl border border-border/60 bg-muted/15 p-4 sm:grid-cols-2 sm:p-5">
                     <FormField
                       label={t('form.wizard.social.instagram')}
                       htmlFor="instagram_handle"
@@ -539,7 +541,7 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
         </CardContent>
       </Card>
 
-      <div className="sticky bottom-4 z-10 rounded-2xl border border-border/60 bg-card/95 p-4 shadow-lg backdrop-blur-md">
+      <div className="sticky bottom-4 z-10 rounded-2xl border border-border/70 bg-background/95 p-4 shadow-xl shadow-foreground/5 backdrop-blur-xl sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-h-5 text-sm">
             {!stepValidation.canProceed && validationMessage && (
@@ -559,6 +561,7 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
               variant="outline"
               disabled={currentStep === 0 || isPending}
               onClick={handleBack}
+              className="h-11 rounded-xl px-5"
             >
               {t('form.common.back')}
             </Button>
@@ -568,7 +571,7 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
                 type="button"
                 disabled={!stepValidation.canProceed || isPending}
                 onClick={handleNext}
-                className="gap-2 shadow-md shadow-primary/20 transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/30"
+                className="h-11 gap-2 rounded-xl px-5 shadow-md shadow-primary/20 transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/30"
               >
                 {isPending ? (
                   <>
@@ -584,7 +587,7 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
                 type="button"
                 disabled={!profileComplete || isPending}
                 onClick={handleComplete}
-                className="gap-2 shadow-md shadow-primary/20 transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/30"
+                className="h-11 gap-2 rounded-xl px-5 shadow-md shadow-primary/20 transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/30"
               >
                 {isPending ? (
                   <>
@@ -674,7 +677,7 @@ function FormField({
 }) {
   return (
     <div className={cn('grid gap-2', className)}>
-      <Label htmlFor={htmlFor} className="text-sm font-medium text-foreground">
+      <Label htmlFor={htmlFor} className="text-sm font-semibold text-foreground">
         {label}
       </Label>
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
@@ -710,7 +713,7 @@ function SelectField({
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm outline-none transition-all focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 hover:border-border/80 dark:bg-input/30"
+        className="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-sm outline-none transition-colors hover:border-border focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
       >
         {allowEmpty && <option value="">{placeholder ?? t('form.common.select')}</option>}
         {options.map(([optionValue, optionLabel]) => (
