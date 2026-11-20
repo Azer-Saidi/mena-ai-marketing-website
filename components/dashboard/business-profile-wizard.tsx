@@ -1,6 +1,6 @@
 'use client'
 
-import { useActionState, useEffect, useMemo, useRef, useState } from 'react'
+import { startTransition, useActionState, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   Building2,
@@ -171,7 +171,9 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
   function handleNext() {
     if (!stepValidation.canProceed) return
     setPendingIntent('next')
-    formAction(buildFormData('next'))
+    startTransition(() => {
+      formAction(buildFormData('next'))
+    })
   }
 
   function handleBack() {
@@ -181,7 +183,9 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
   function handleComplete() {
     if (!profileComplete) return
     setPendingIntent('complete')
-    formAction(buildFormData('complete'))
+    startTransition(() => {
+      formAction(buildFormData('complete'))
+    })
   }
 
   const stepIcons = [Building2, Share2, Megaphone, Package] as const
