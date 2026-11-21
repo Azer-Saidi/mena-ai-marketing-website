@@ -14,8 +14,10 @@ import {
   Sparkles,
   Zap,
 } from 'lucide-react'
+import Link from 'next/link'
 import { dismissOnboardingChecklist } from '@/app/dashboard/actions'
 import { OnboardingProgressCard, type OnboardingStep } from '@/components/dashboard/onboarding-progress-card'
+import { Button } from '@/components/ui/button'
 import { useApp } from '@/components/providers'
 import { formatDate, formatDateTime } from '@/lib/format'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
@@ -247,29 +249,30 @@ export function DashboardHomeContent({
           <p className="mt-1 text-sm text-muted-foreground">{new Intl.DateTimeFormat(lang, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(new Date())}</p>
           <p className="mt-2 max-w-xl text-muted-foreground">{t('dash.home.subtitle')}</p>
           <div className="mt-5 flex flex-wrap gap-3">
-            <a
-              href={nextAction.href}
-              className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            <Button
+              size="lg"
+              className="h-10 gap-2 px-5"
+              render={<Link href={nextAction.href} />}
             >
               <Sparkles className="size-4" />
               {nextAction.title}
-            </a>
-            {(!onboarding || !onboarding.businessProfileComplete) && (
-              <a
-                href="/dashboard/profile"
-                className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
+            </Button>
+            <Button
+              size="lg"
+              variant="outline"
+              className="h-10 gap-2 px-5"
+              render={<Link href="/dashboard/profile" />}
+            >
                 <Settings className="size-4" />
-                {t('dash.home.setupProfile')}
-              </a>
-            )}
+                {t('dash.home.action.profile.title')}
+            </Button>
           </div>
         </div>
       </section>
 
       <section className="flex flex-col gap-3 rounded-2xl border border-primary/20 bg-primary/5 p-5 sm:flex-row sm:items-center sm:justify-between" aria-labelledby="next-step-title">
         <div><p className="text-xs font-semibold uppercase tracking-wide text-primary">{t('dash.home.nextStep')}</p><h2 id="next-step-title" className="mt-1 font-heading text-lg font-semibold">{nextAction.title}</h2></div>
-        <a href={nextAction.href} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><span>{t('dash.home.nextAction')}</span><ArrowRight className="size-4 rtl:rotate-180" /></a>
+        <Button size="lg" className="min-h-11" render={<Link href={nextAction.href} />}><span>{t('dash.home.nextAction')}</span><ArrowRight className="size-4 rtl:rotate-180" /></Button>
       </section>
 
       {onboarding && !onboarding.dismissed && (

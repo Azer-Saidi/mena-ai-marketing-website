@@ -26,11 +26,13 @@ const AppContext = React.createContext<AppContextValue | null>(null)
 export function Providers({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = React.useState<Lang>('en')
   const [theme, setTheme] = React.useState<Theme>('light')
+  const [themeReady, setThemeReady] = React.useState(false)
 
   // Read saved preferences after mount (avoids SSR hydration mismatch)
   React.useEffect(() => {
     const savedTheme = localStorage.getItem('mena-ai-theme') as Theme | null
     if (savedTheme === 'dark' || savedTheme === 'light') setTheme(savedTheme)
+    setThemeReady(true)
 
     const savedLang = localStorage.getItem(LANG_STORAGE_KEY) as Lang | null
     if (savedLang === 'en' || savedLang === 'ar' || savedLang === 'fr') {
@@ -50,10 +52,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }, [lang, dir])
 
   React.useEffect(() => {
+    if (!themeReady) return
     const root = document.documentElement
     root.classList.toggle('dark', theme === 'dark')
     localStorage.setItem('mena-ai-theme', theme)
-  }, [theme])
+  }, [theme, themeReady])
 
   const setLang = React.useCallback((next: Lang) => {
     setLangState(next)
