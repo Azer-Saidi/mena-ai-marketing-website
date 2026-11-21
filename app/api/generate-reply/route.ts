@@ -157,7 +157,7 @@ export async function POST(request: Request) {
       name: p.name,
       price: p.price,
       currency: p.currency,
-      inStock: p.stock_count == null || p.stock_count > 0,
+      inStock: p.stock_count == null ? undefined : p.stock_count > 0,
     })),
   })
 }
@@ -266,7 +266,7 @@ function buildReplyPrompt({
                 ? p.stock_count > 0
                   ? `In stock (${p.stock_count} units)`
                   : 'Out of stock'
-                : 'Available'
+                : 'Stock status not recorded; do not claim availability'
             return `- ${p.name}: ${price} | ${stock}${p.category ? ` [Category: ${p.category}]` : ''}`
           }),
         ]
@@ -293,6 +293,7 @@ function buildReplyPrompt({
     'CRITICAL ACCURACY & GROUNDING RULES:',
     '- Base your answers on the verified product catalog and policies provided above.',
     '- ONLY quote prices, discounts, and availability that are explicitly verified in the catalog.',
+    '- If stock status is not recorded, do not say the product is available or in stock; offer to check with the team.',
     '- If the customer asks for a product or price that is NOT in the catalog, DO NOT guess or invent numbers. State politely that you will verify with the team or ask them for details.',
     '- Keep replies concise, respectful, and ready to send.',
     '- If Arabic, ensure natural phrasing matching the chosen dialect (Egyptian, Khaleeji, Maghrebi, or Modern Standard).',
