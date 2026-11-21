@@ -92,12 +92,19 @@ export async function GET(request: Request) {
       .order('scheduled_for', { ascending: true })
 
     if (year && month) {
-      const startDate = `${year}-${month.padStart(2, '0')}-01`
+      const yearNum = Number(year)
       const monthNum = Number(month)
-      const endMonth = monthNum === 12 ? '01' : String(monthNum + 1).padStart(2, '0')
-      const endYear = monthNum === 12 ? String(Number(year) + 1) : year
-      const endDate = `${endYear}-${endMonth}-01`
-      query = query.gte('scheduled_for', `${startDate}T00:00:00.000Z`).lt('scheduled_for', `${endDate}T00:00:00.000Z`)
+      const offsetParam = Number(searchParams.get('timezoneOffset'))
+      const timezoneOffset = Number.isInteger(offsetParam) && Math.abs(offsetParam) <= 840 ? offsetParam : 0
+
+      if (!Number.isInteger(yearNum) || yearNum < 1 || !Number.isInteger(monthNum) || monthNum < 1 || monthNum > 12) {
+        return apiError(ApiErrorCode.FETCH_CALENDAR_FAILED, 400)
+      }
+
+      // Convert the viewer's local month boundaries to UTC for the timestamptz query.
+      const startDate = new Date(Date.UTC(yearNum, monthNum - 1, 1) + timezoneOffset * 60_000).toISOString()
+      const endDate = new Date(Date.UTC(yearNum, monthNum, 1) + timezoneOffset * 60_000).toISOString()
+      query = query.gte('scheduled_for', startDate).lt('scheduled_for', endDate)
     }
 
     const { data: items, error } = await query

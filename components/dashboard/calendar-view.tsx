@@ -83,14 +83,27 @@ function getFirstDayOfMonth(year: number, month: number) {
 
 function formatDateKey(dateStr: string | null) {
   if (!dateStr) return null
-  return new Date(dateStr).toISOString().split('T')[0]
+  const date = new Date(dateStr)
+  if (Number.isNaN(date.getTime())) return null
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+function toLocalDateTimeValue(dateStr: string | null, fallback: string) {
+  if (!dateStr) return fallback
+  const date = new Date(dateStr)
+  if (Number.isNaN(date.getTime())) return fallback
+  const localDate = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+  const localTime = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+  return `${localDate}T${localTime}`
 }
 
 export function CalendarView() {
   const { t, lang } = useApp()
   const today = new Date()
-  const [currentYear, setCurrentYear] = React.useState(today.getFullYear())
-  const [currentMonth, setCurrentMonth] = React.useState(today.getMonth())
+  const [currentYear, setCurrentYear] = React.useState(today.getUTCFullYear())
+  const [currentMonth, setCurrentMonth] = React.useState(today.getUTCMonth())
+  const [todayKey, setTodayKey] = React.useState('')
+  const [calendarReady, setCalendarReady] = React.useState(false)
   const [items, setItems] = React.useState<CalendarItem[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
   const [selectedDateKey, setSelectedDateKey] = React.useState<string | null>(null)
@@ -103,7 +116,8 @@ export function CalendarView() {
     setFetchError('')
     try {
       const monthStr = String(currentMonth + 1).padStart(2, '0')
-      const response = await fetch(`/api/calendar?year=${currentYear}&month=${monthStr}`)
+      const timezoneOffset = new Date().getTimezoneOffset()
+      const response = await fetch(`/api/calendar?year=${currentYear}&month=${monthStr}&timezoneOffset=${timezoneOffset}`)
       const data = await response.json()
       if (response.status === 401) {
         window.location.href = '/login?next=/dashboard/calendar'
@@ -127,8 +141,17 @@ export function CalendarView() {
   }, [currentYear, currentMonth, t])
 
   React.useEffect(() => {
+    const localToday = new Date()
+    setCurrentYear(localToday.getFullYear())
+    setCurrentMonth(localToday.getMonth())
+    setTodayKey(`${localToday.getFullYear()}-${String(localToday.getMonth() + 1).padStart(2, '0')}-${String(localToday.getDate()).padStart(2, '0')}`)
+    setCalendarReady(true)
+  }, [])
+
+  React.useEffect(() => {
+    if (!calendarReady) return
     fetchItems()
-  }, [fetchItems])
+  }, [calendarReady, fetchItems])
 
   const handlePrevMonth = () => {
     if (currentMonth === 0) {
@@ -230,7 +253,6 @@ export function CalendarView() {
     calendarDays.push({ day: 0, dateKey: null, items: [] })
   }
 
-  const todayKey = new Date().toISOString().split('T')[0]
   const selectedItems = selectedDateKey ? itemMap[selectedDateKey] || [] : []
   const now = Date.now()
 
@@ -463,7 +485,7 @@ export function CalendarView() {
                           type="datetime-local"
                           defaultValue={
                             item.scheduled_for
-                              ? new Date(item.scheduled_for).toISOString().slice(0, 16)
+                              ? toLocalDateTimeValue(item.scheduled_for, `${selectedDateKey}T10:00`)
                               : `${selectedDateKey}T10:00`
                           }
                           className="h-8 rounded-md border border-border bg-background px-2 text-xs"
