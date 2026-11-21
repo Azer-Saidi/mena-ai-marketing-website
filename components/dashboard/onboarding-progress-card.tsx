@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { CheckCircle2, Circle, Sparkles, X } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -28,11 +28,8 @@ type OnboardingProgressCardProps = {
   dismissAction: () => Promise<void>
 }
 
-const AUTO_COLLAPSE_DELAY_MS = 3500
-
 export function OnboardingProgressCard({ steps, dismissAction }: OnboardingProgressCardProps) {
   const { t } = useApp()
-  const [collapsedSignature, setCollapsedSignature] = useState<string | null>(null)
 
   const completedCount = useMemo(
     () => steps.filter((step) => step.completed).length,
@@ -41,38 +38,9 @@ export function OnboardingProgressCard({ steps, dismissAction }: OnboardingProgr
   const totalSteps = steps.length
   const progressPercent = totalSteps > 0 ? Math.round((completedCount / totalSteps) * 100) : 0
   const isComplete = completedCount === totalSteps
-  const completionSignature = steps.map((step) => step.completed ? '1' : '0').join('')
   const remainingSteps = steps.filter((step) => !step.completed)
 
-  useEffect(() => {
-    if (!isComplete) return
-
-    const timer = window.setTimeout(() => {
-      setCollapsedSignature(completionSignature)
-    }, AUTO_COLLAPSE_DELAY_MS)
-
-    return () => {
-      window.clearTimeout(timer)
-    }
-  }, [completionSignature, isComplete])
-
-  if (isComplete && collapsedSignature === completionSignature) {
-    return (
-      <Card className="rounded-2xl border-emerald-500/30 bg-emerald-500/5 shadow-sm">
-        <CardContent className="flex items-center justify-between gap-3 py-4">
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-sm font-medium text-emerald-700 dark:text-emerald-300">
-            <CheckCircle2 className="size-4" />
-            {t('form.onboarding.complete')}
-          </div>
-          <form action={dismissAction}>
-            <Button variant="ghost" size="sm" nativeButton>
-              {t('form.common.dismiss')}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-    )
-  }
+  if (isComplete) return null
 
   return (
     <Card className="rounded-2xl border-primary/20 bg-linear-to-br from-primary/10 via-primary/5 to-transparent shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md">
@@ -85,14 +53,11 @@ export function OnboardingProgressCard({ steps, dismissAction }: OnboardingProgr
           {t('form.onboarding.desc')}
         </CardDescription>
         <CardAction className="flex items-center gap-2">
-          {isComplete && (
-            <Badge className="bg-emerald-500/90 text-white dark:bg-emerald-500">{t('form.onboarding.allDone')}</Badge>
-          )}
-          {isComplete && <form action={dismissAction}>
+          <form action={dismissAction}>
             <Button variant="ghost" size="icon-sm" nativeButton aria-label={t('form.onboarding.dismissAria')}>
               <X className="size-4" />
             </Button>
-          </form>}
+          </form>
         </CardAction>
       </CardHeader>
       <CardContent className="space-y-4">

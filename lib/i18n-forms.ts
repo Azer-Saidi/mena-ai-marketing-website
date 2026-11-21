@@ -180,7 +180,7 @@ export const formDictionaries = {
 
     'form.onboarding.title': 'First-run setup checklist',
     'form.onboarding.desc':
-      'Complete these 3 quick steps to unlock better AI output quality and faster wins.',
+      'Complete these 4 quick steps to unlock better AI output quality and faster wins.',
     'form.onboarding.complete': 'Setup complete',
     'form.onboarding.allDone': 'All done',
     'form.onboarding.progress': '{done} of {total} completed',
@@ -536,7 +536,7 @@ export const formDictionaries = {
     'form.calendar.saving': 'جاري الحفظ...',
 
     'form.onboarding.title': 'قائمة الإعداد الأولي',
-    'form.onboarding.desc': 'أكمل هذه الخطوات الثلاث لتحسين جودة مخرجات الذكاء الاصطناعي.',
+    'form.onboarding.desc': 'أكمل هذه الخطوات الأربع لتحسين جودة مخرجات الذكاء الاصطناعي.',
     'form.onboarding.complete': 'اكتمل الإعداد',
     'form.onboarding.allDone': 'تم الكل',
     'form.onboarding.progress': '{done} من {total} مكتمل',
@@ -891,7 +891,7 @@ export const formDictionaries = {
 
     'form.onboarding.title': 'Checklist de première utilisation',
     'form.onboarding.desc':
-      'Complétez ces 3 étapes pour de meilleurs résultats IA plus rapidement.',
+      'Complétez ces 4 étapes pour de meilleurs résultats IA plus rapidement.',
     'form.onboarding.complete': 'Configuration terminée',
     'form.onboarding.allDone': 'Tout est fait',
     'form.onboarding.progress': '{done} sur {total} terminé',
