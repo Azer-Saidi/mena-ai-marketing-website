@@ -188,17 +188,18 @@ function removeUnknownStockFollowUpPromises(reply: string, language: string): st
       : language === 'fr'
         ? 'Le stock actuel n’est pas encore confirmé.'
         : 'The current stock level is not confirmed.'
-  const actionClausePattern = /(?:\b(?:let me|allow me|i(?:['’]ll| will)|we(?:['’]ll| will)|can i)\b|\b(?:je vais|nous allons|je vous (?:tiendrai|tiens|confirmerai))\b|(?:سأ(?:قوم|تحقق|تأكد|تواصل|عود|خبر)|سوف أ(?:قوم|تحقق|تأكد|تواصل|عود|خبر)))[^.!?؟]*/giu
+  const actionPromisePattern = /\b(?:let me|allow me|i(?:['’]ll| will)|we(?:['’]ll| will)|can i)\b|\b(?:je vais|nous allons|je vous (?:tiendrai|tiens|confirmerai))\b|(?:سأ(?:قوم|تحقق|تأكد|تواصل|عود|خبر)|سوف أ(?:قوم|تحقق|تأكد|تواصل|عود|خبر))/iu
+  let replacedPromise = false
 
-  return reply.replace(actionClausePattern, (_actionClause, offset: number, text: string) => {
-    const leadIn = text
-      .slice(0, offset)
-      .replace(/(?:,?\s+)?(?:so|and|but)\s*$/i, '')
-      .trim()
-      .replace(/[\s,;:—–-]+$/u, '')
-
-    return leadIn ? `${leadIn}; ${neutralStockMessage}` : neutralStockMessage
-  })
+  return (reply.match(/[^.!?؟]+[.!?؟]?(?:\s+|$)/gu) ?? [reply])
+    .map((sentence) => {
+      if (!actionPromisePattern.test(sentence)) return sentence
+      if (replacedPromise) return ''
+      replacedPromise = true
+      return `${neutralStockMessage} `
+    })
+    .join('')
+    .trim()
 }
 
 async function getUserPlan(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
