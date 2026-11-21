@@ -127,5 +127,7 @@ Start only after Step 4. Follow the staged direction in [FEATURE_GAP_AND_CONVERS
 - Playwright/Puppeteer are not installed in the repo, so visual/browser interaction testing has not yet been run.
 - Audited the extension response path and found it returned hard-coded demo replies when the API responded 401. Removed that fallback; unauthenticated extension requests now show a sign-in error and never present canned text as AI output.
 - Chrome production extension build: **PASS**. Checked the generated background bundle: the old demo-reply function is absent and the sign-in error is present.
+- API audit found `POST /api/calendar` returned a demo “saved” item whenever Supabase was unconfigured, without checking production mode. Added the same development-only mock guard used by calendar reads; production now returns the Supabase configuration error instead of pretending to save.
+- Calendar API targeted ESLint: **0 errors** (2 existing unused-catch-variable warnings). Next.js production build and TypeScript: **PASS** after enabling Google Fonts network access.
 - **Step 2 remains in progress:** persistent CRUD, authenticated dashboard flows, provider generation, profile/catalog/calendar/inbox saves, and extension behavior need a real test session and reachable external services. No credentials were printed or used for a live paid generation.
 - Next: enable a safe authenticated test setup and continue the route-by-route workflow sequence; record and fix defects before the LLM/RAG phase.

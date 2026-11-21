@@ -139,6 +139,10 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   if (!isSupabaseConfigured) {
+    if (!isDevMockDataAllowed()) {
+      return apiError(ApiErrorCode.SUPABASE_NOT_CONFIGURED, 503)
+    }
+
     const body = await request.json().catch(() => ({}))
     return NextResponse.json({
       item: {
