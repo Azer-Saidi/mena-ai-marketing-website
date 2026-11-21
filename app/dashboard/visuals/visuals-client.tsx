@@ -17,11 +17,9 @@ import { Textarea } from '@/components/ui/textarea'
 import {
   Check,
   Download,
-  Image as ImageIcon,
   Loader2,
   Palette,
   Sparkles,
-  Type,
   RotateCcw,
 } from 'lucide-react'
 import { useApp } from '@/components/providers'
@@ -77,12 +75,6 @@ const PROMPT_STARTERS = [
   },
 ] as const
 
-const WORKFLOW_STEPS = [
-  { number: 1, key: 'form.visuals.workflow.1' },
-  { number: 2, key: 'form.visuals.workflow.2' },
-  { number: 3, key: 'form.visuals.workflow.3' },
-] as const
-
 const FONTS = [
   { id: 'Cairo', label: 'Cairo', sample: '\u0645\u0631\u062d\u0628\u0627' },
   { id: 'Amiri', label: 'Amiri', sample: '\u0645\u0631\u062d\u0628\u0627' },
@@ -109,6 +101,8 @@ export default function VisualsClient({ accountKey }: { accountKey: string }) {
   const [warning, setWarning] = React.useState<string | null>(null)
   const [mode, setMode] = React.useState<string | null>(null)
   const [ratio, setRatio] = React.useState<VisualRatio>('square')
+  const [previewZoom, setPreviewZoom] = React.useState(100)
+  const [activeStep, setActiveStep] = React.useState(1)
   const [imageSource, setImageSource] = React.useState<'scene' | 'photo'>('scene')
   const [uploadedPhoto, setUploadedPhoto] = React.useState<string | null>(null)
   const [variations, setVariations] = React.useState<string[]>([])
@@ -404,6 +398,37 @@ export default function VisualsClient({ accountKey }: { accountKey: string }) {
 
   const chooseTemplate = (selected: typeof TEMPLATES[number]) => { setTemplate(selected.id); saveHistory(); setOverlayPosition(selected.positions[ratio]) }
 
+  const renderTemplateCards = () => TEMPLATES.map((item) => (
+    <button
+      key={item.id}
+      type="button"
+      title={item.title}
+      aria-label={item.title}
+      aria-pressed={template === item.id}
+      onClick={() => chooseTemplate(item)}
+      className={`group relative min-w-0 rounded-xl border p-2 text-start transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${template === item.id ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-background/50 hover:bg-muted'}`}
+    >
+      <span className="relative mb-2 flex aspect-[4/3] items-center justify-center overflow-hidden rounded-lg border border-border/70 bg-gradient-to-br from-primary/20 via-card to-muted">
+        <span className="absolute inset-x-[18%] top-[18%] h-1/4 rounded bg-background/70" />
+        <span className={`absolute inset-x-[28%] h-1 rounded-full bg-primary/80 ${item.id === 'promo' ? 'top-[25%]' : item.id === 'new-product' ? 'bottom-[26%]' : item.id === 'testimonial' ? 'bottom-[22%]' : 'top-1/2'}`} />
+        <span className="absolute inset-x-[35%] bottom-[12%] h-1 rounded-full bg-foreground/25" />
+        {template === item.id && <Check className="absolute end-1.5 top-1.5 size-4 rounded-full bg-primary p-0.5 text-primary-foreground" />}
+      </span>
+      <span className="block truncate whitespace-nowrap text-xs font-medium">{item.title}</span>
+    </button>
+  ))
+
+  const stepSummary = (number: number, title: string, hint: string) => (
+    <button type="button" aria-expanded={activeStep === number} aria-controls={`visual-step-${number}`} onClick={() => setActiveStep(activeStep === number ? 0 : number)} className="flex min-h-11 w-full min-w-0 items-center gap-3 rounded-xl text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <span className={`flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${activeStep === number ? 'bg-primary text-primary-foreground' : 'border border-border bg-background text-muted-foreground'}`}>{number}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-semibold text-foreground">{title}</span>
+        <span className="block truncate text-xs text-muted-foreground">{hint}</span>
+      </span>
+      <span className="text-xs text-muted-foreground" aria-hidden="true">{activeStep === number ? '−' : '+'}</span>
+    </button>
+  )
+
   return (
     <>
       {/* Header */}
@@ -432,339 +457,152 @@ export default function VisualsClient({ accountKey }: { accountKey: string }) {
         </section>
       )}
 
-      <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(320px,390px)_minmax(0,1fr)]">
-        {/* Controls Panel */}
-        <div className="grid min-w-0 content-start gap-4">
-          {/* Prompt Input */}
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <ImageIcon className="size-4 text-primary" />
-                {t('form.visuals.imagePrompt')}
-              </CardTitle>
-              <CardDescription>{t('form.visuals.imagePromptDesc')}</CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-4">
-              <div className="grid gap-2">
+      <div className="grid min-w-0 grid-cols-1 items-start gap-4 pb-24 md:grid-cols-2 md:pb-0 xl:grid-cols-[340px_minmax(0,1fr)_280px]">
+        {/* Workflow controls: one step open at a time. */}
+        <div className="order-2 grid min-w-0 content-start gap-4 md:col-span-2 md:grid-cols-2 xl:order-1 xl:col-span-1 xl:grid-cols-1" aria-label="Visual creation steps">
+          <section className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm">
+            {stepSummary(1, local('Scene', 'Scene', 'Scene'), local('Describe the scene, format, and product source.', 'Describe the scene, format, and product source.', 'Describe the scene, format, and product source.'))}
+            {activeStep === 1 && <div id="visual-step-1" className="mt-4 grid min-w-0 gap-3">
+              <div className="grid min-w-0 gap-2">
                 <Label htmlFor="prompt">{t('form.visuals.promptLabel')}</Label>
-                <Textarea
-                  id="prompt"
-                  rows={4}
-                  maxLength={1600}
-                  value={prompt}
-                  onChange={(e) => setPrompt(e.target.value)}
-                  placeholder={t('form.visuals.promptPlaceholder')}
-                  className="resize-y"
-                />
-                <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
-                  <span>{prompt.trim().length > 0 && prompt.trim().length < 18 ? 'Try adding the product, setting, lighting, and mood for a clearer result.' : t('form.visuals.promptHelper')}</span>
+                <Textarea id="prompt" rows={3} maxLength={1600} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder={t('form.visuals.promptPlaceholder')} className="min-w-0 resize-y" />
+                <div className="flex min-w-0 items-start justify-between gap-2 text-xs text-muted-foreground">
+                  <span className="min-w-0">{prompt.trim().length > 0 && prompt.trim().length < 18 ? 'Try adding the product, setting, lighting, and mood for a clearer result.' : t('form.visuals.promptHelper')}</span>
                   <span className="shrink-0 tabular-nums">{prompt.length}/1600</span>
                 </div>
               </div>
-
-              <div className="grid gap-2">
-                <Label htmlFor="visual-ratio">{local('Aspect ratio', 'نسبة الأبعاد', 'Format')}</Label>
-                <select id="visual-ratio" value={ratio} onChange={(e) => setRatio(e.target.value as VisualRatio)} className="h-11 rounded-lg border border-border bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <div className="grid min-w-0 gap-2">
+                <Label htmlFor="visual-ratio">{local('Aspect ratio', 'Aspect ratio', 'Aspect ratio')}</Label>
+                <select id="visual-ratio" value={ratio} onChange={(e) => setRatio(e.target.value as VisualRatio)} className="h-10 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   {RATIOS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
                 </select>
-                <p className="text-xs text-muted-foreground">{getExportSize(ratio).width} × {getExportSize(ratio).height} px · Recommended: {getExportSize(ratio).platform}</p>
+                <p className="text-xs leading-5 text-muted-foreground">{getExportSize(ratio).width} × {getExportSize(ratio).height} px · {getExportSize(ratio).platform}</p>
               </div>
-
-              <fieldset className="grid gap-2">
-                <legend className="text-sm font-medium">{local('Product image source', 'مصدر صورة المنتج', 'Source de l’image produit')}</legend>
+              <fieldset className="grid min-w-0 gap-2">
+                <legend className="text-sm font-medium">{local('Product image source', 'Product image source', 'Product image source')}</legend>
                 <div className="grid grid-cols-2 gap-2">
-                  {([{ value: 'photo', label: local('Use my product photo', 'استخدم صورة منتجي', 'Utiliser ma photo produit') }, { value: 'scene', label: local('Generate a scene', 'أنشئ مشهداً', 'Générer une scène') }] as const).map((source) => <button key={source.value} type="button" aria-pressed={imageSource === source.value} onClick={() => setImageSource(source.value)} className={`min-h-10 rounded-lg border px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${imageSource === source.value ? 'border-primary bg-primary/10 text-primary' : 'border-border hover:bg-muted'}`}>{source.label}</button>)}
+                  {([{ value: 'photo', label: local('Use my product photo', 'Use my product photo', 'Use my product photo') }, { value: 'scene', label: local('Generate a scene', 'Generate a scene', 'Generate a scene') }] as const).map((source) => <button key={source.value} type="button" aria-pressed={imageSource === source.value} onClick={() => setImageSource(source.value)} className={`min-h-10 min-w-0 rounded-lg border px-2 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${imageSource === source.value ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-background hover:bg-muted'}`}><span className="block truncate">{source.label}</span>{imageSource === source.value && <Check className="mx-auto mt-1 size-3.5" />}</button>)}
                 </div>
-                {imageSource === 'photo' ? <div className="grid gap-2">
-                  <label className="grid gap-1 text-xs text-muted-foreground">Upload a product photo <input type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = () => setUploadedPhoto(String(reader.result)); reader.readAsDataURL(file) }} className="text-sm text-foreground file:me-3 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-2" /></label>
-                  <label className="grid gap-1 text-xs text-muted-foreground">Catalog product (catalog entries currently have no photo field)<select value={selectedProduct} onChange={(e) => setSelectedProduct(e.target.value)} className="h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground"><option value="">Choose a product for alt text</option>{catalogProducts.map((product) => <option key={product.id} value={product.name}>{product.name}</option>)}</select></label>
-                </div> : <p className="rounded-lg border border-primary/20 bg-primary/5 p-2 text-xs">No text, logos, brand names, or labels will be requested in the generated scene.</p>}
-                <p className="text-xs text-muted-foreground">{local('Use your real product photo for accurate packaging.', 'استخدم صورة منتجك الحقيقية للحفاظ على دقة العبوة.', 'Utilisez une vraie photo pour respecter l’emballage du produit.')}</p>
+                {imageSource === 'photo' ? <div className="grid min-w-0 gap-2">
+                  <label className="grid min-w-0 gap-1 text-xs text-muted-foreground">Upload a product photo<input type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = () => setUploadedPhoto(String(reader.result)); reader.readAsDataURL(file) }} className="min-w-0 text-xs text-foreground file:me-2 file:rounded-md file:border-0 file:bg-muted file:px-2 file:py-2" /></label>
+                  <label className="grid min-w-0 gap-1 text-xs text-muted-foreground">Catalog product (names only)<select value={selectedProduct} onChange={(e) => setSelectedProduct(e.target.value)} className="h-10 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm text-foreground"><option value="">Choose for alt text</option>{catalogProducts.map((product) => <option key={product.id} value={product.name}>{product.name}</option>)}</select></label>
+                </div> : <p className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs leading-5">No text, logos, brand names, or labels will be requested in the generated scene.</p>}
+                <p className="text-xs leading-5 text-muted-foreground">{local('Use your real product photo for accurate packaging.', 'Use your real product photo for accurate packaging.', 'Use your real product photo for accurate packaging.')}</p>
               </fieldset>
+              <details className="rounded-xl border border-border/70 bg-background/30 p-3">
+                <summary className="min-h-10 cursor-pointer text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t('form.visuals.promptIdeas')}</summary>
+                <div className="mt-2 flex flex-wrap gap-2">{PROMPT_STARTERS.map((starter) => <button key={starter.labelKey} type="button" onClick={() => setPrompt(starter.prompt)} className="min-h-10 rounded-full border border-border bg-card px-3 text-xs hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t(starter.labelKey)}</button>)}</div>
+              </details>
+            </div>}
+          </section>
 
-              <div className="grid gap-2">
-                <Label>{local('Template', 'قالب', 'Modèle')}</Label>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{TEMPLATES.map((item) => <button key={item.id} type="button" aria-pressed={template === item.id} onClick={() => chooseTemplate(item)} className={`min-h-10 rounded-lg border px-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${template === item.id ? 'border-primary bg-primary/10 text-primary' : 'border-border hover:bg-muted'}`}>{item.title}</button>)}</div>
-                <p className="text-xs text-muted-foreground">{local('Template safe area: keep key text within the center 80% of the canvas.', 'منطقة القالب الآمنة: أبقِ النص المهم ضمن ٨٠٪ من وسط الصورة.', 'Zone sûre : gardez le texte essentiel dans les 80 % centraux de l’image.')}</p>
-              </div>
-
-              <div className="grid gap-2">
-                <Label>{t('form.visuals.promptIdeas')}</Label>
-                <div className="flex flex-wrap gap-2">
-                  {PROMPT_STARTERS.map((starter) => (
-                    <button
-                      key={starter.labelKey}
-                      type="button"
-                      onClick={() => setPrompt(starter.prompt)}
-                      className="rounded-full border border-border bg-background/60 px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-foreground"
-                    >
-                      {t(starter.labelKey)}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Style Toggles */}
-              <div className="grid gap-2">
-                <Label>{t('form.visuals.style')}</Label>
-                <div className="grid grid-cols-2 gap-2">
-                  {STYLES.map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      aria-pressed={style === s.id}
-                      onClick={() => setStyle(s.id)}
-                      className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-sm font-medium transition-all ${
-                        style === s.id
-                          ? 'border-primary/70 bg-primary/10 text-primary shadow-sm'
-                          : 'border-border bg-card text-muted-foreground hover:border-border hover:bg-muted'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2">
-                        <span>{s.emoji}</span>
-                        <span>{t(s.labelKey)}</span>
-                      </span>
-                      {style === s.id && <Check className="size-4" />}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={makeFour} onChange={(e) => setMakeFour(e.target.checked)} className="size-4 accent-primary" />{local('Generate 4 variations', 'أنشئ ٤ تنويعات', 'Générer 4 variantes')} <span className="text-xs text-muted-foreground">{local('(uses 4 generations)', '(تستهلك ٤ عمليات إنشاء)', '(consomme 4 générations)')}</span></label>
-              <p className="text-xs text-muted-foreground">Negative instruction: no text, no logos, no brand names, no labels.</p>
-
-              <Button
-                onClick={handleGenerate}
-                disabled={isGenerating || (imageSource === 'scene' && !prompt.trim()) || (imageSource === 'photo' && !uploadedPhoto) || (imageSource === 'scene' && remaining !== null && remaining < (makeFour ? 4 : 1))}
-                className="w-full gap-2"
-              >
-                {isGenerating ? (
-                  <>
-                    <Loader2 className="size-4 animate-spin" />
-                    {t('form.visuals.generating')}
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="size-4" />
-                    {t('form.visuals.generate')}{remaining !== null && <span className="ms-auto text-xs">{remaining}{quotaLimit ? ` / ${quotaLimit}` : ''} left</span>}
-                  </>
-                )}
+          <section className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm">
+            {stepSummary(2, local('Template and style', 'Template and style', 'Template and style'), local('Choose a campaign layout and visual direction.', 'Choose a campaign layout and visual direction.', 'Choose a campaign layout and visual direction.'))}
+            {activeStep === 2 && <div id="visual-step-2" className="mt-4 grid min-w-0 gap-3">
+              <div className="grid grid-cols-2 gap-2">{renderTemplateCards()}</div>
+              <fieldset className="grid min-w-0 gap-2">
+                <legend className="text-sm font-medium">{t('form.visuals.style')}</legend>
+                <div className="grid grid-cols-2 gap-2">{STYLES.map((item) => <button key={item.id} type="button" aria-pressed={style === item.id} onClick={() => setStyle(item.id)} className={`flex min-h-10 min-w-0 items-center justify-between gap-2 rounded-lg border px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${style === item.id ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-background hover:bg-muted'}`}><span className="min-w-0 truncate">{item.emoji} {t(item.labelKey)}</span>{style === item.id && <Check className="size-4 shrink-0" />}</button>)}</div>
+              </fieldset>
+              <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={makeFour} onChange={(e) => setMakeFour(e.target.checked)} className="size-4 shrink-0 accent-primary" />{local('Generate 4 variations', 'Generate 4 variations', 'Generate 4 variations')} <span className="text-xs text-muted-foreground">(x4)</span></label>
+              <p className="text-xs leading-5 text-muted-foreground">Negative instruction: no text, no logos, no brand names, no labels.</p>
+              <Button onClick={handleGenerate} disabled={isGenerating || (imageSource === 'scene' && !prompt.trim()) || (imageSource === 'photo' && !uploadedPhoto) || (imageSource === 'scene' && remaining !== null && remaining < (makeFour ? 4 : 1))} className="hidden min-h-11 w-full gap-2 md:flex">
+                {isGenerating ? <><Loader2 className="size-4 animate-spin" />{t('form.visuals.generating')}</> : <><Sparkles className="size-4" />{t('form.visuals.generate')}<span className="ms-auto text-xs">{remaining ?? '?'}{quotaLimit ? ` / ${quotaLimit}` : ''} left</span></>}
               </Button>
-              {remaining === 0 && <p role="status" className="text-sm text-amber-600">Monthly image quota used. Generation will be available after your plan resets.</p>}
-              {remaining !== null && remaining > 0 && remaining < (makeFour ? 4 : 1) && <p role="status" className="text-sm text-amber-600">Not enough generations remaining for four variations. Turn off variations or wait for renewal.</p>}
-              <button type="button" disabled className="min-h-10 rounded-lg border border-border px-3 text-sm text-muted-foreground opacity-70" aria-label="Background removal coming soon">Remove background · Coming soon</button>
-            </CardContent>
-          </Card>
+              {remaining === 0 && <p role="status" className="text-xs text-amber-600">Monthly image quota used. Generation will be available after your plan resets.</p>}
+              {remaining !== null && remaining > 0 && remaining < (makeFour ? 4 : 1) && <p role="status" className="text-xs text-amber-600">Not enough generations remaining for four variations.</p>}
+              <button type="button" disabled className="min-h-10 rounded-lg border border-border px-3 text-xs text-muted-foreground opacity-70" aria-label="Background removal coming soon">Remove background — coming soon</button>
+            </div>}
+          </section>
 
-          {/* Exact promo text stays editable before and after generation. */}
-          <Card className="min-w-0 overflow-hidden">
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Type className="size-4 text-primary" />
-                {t('form.visuals.typography')}
-              </CardTitle>
-              <CardDescription>{t('form.visuals.overlayDesc')}</CardDescription>
-            </CardHeader>
-            <CardContent className="grid min-w-0 gap-4">
-                {/* Overlay text input */}
-                <div className="grid min-w-0 gap-3 rounded-xl border border-border/70 bg-background/30 p-3">
-                  <Label htmlFor="overlay-text">{t('form.visuals.overlay')}</Label>
-                <label htmlFor="offer-select" className="text-xs text-muted-foreground">{local('Approved offer', 'عرض معتمد', 'Offre approuvée')}</label>
-                <select id="offer-select" disabled className="h-10 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm opacity-70"><option>{local('No approved offers configured yet', 'لا توجد عروض معتمدة بعد', 'Aucune offre approuvée pour le moment')}</option></select>
-                <p className="min-w-0 break-words text-xs leading-5 text-amber-600">{local('Offers are not stored in the current account database. Manual text below is not linked to an approved offer.', 'لا يدعم الحساب حالياً حفظ العروض المعتمدة. النص اليدوي أدناه غير مرتبط بعرض معتمد.', 'Les offres ne sont pas encore enregistrées dans la base du compte. Le texte manuel ci-dessous n’est pas lié à une offre approuvée.')}</p>
-                  <Input
-                    id="overlay-text"
-                    value={overlayText}
-                    className="min-w-0"
-                    onChange={(e) => { saveHistory(); setOfferText(e.target.value); setOverlayText(e.target.value) }}
-                    placeholder={t('form.visuals.overlayPlaceholder')}
-                    maxLength={120}
-                    dir="auto"
-                    style={{ fontFamily: `"${overlayFont}", "Cairo", sans-serif` }}
-                  />
-                  <p className="text-xs text-muted-foreground">{t('form.visuals.exactTextHelper')}</p>
+          <section className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm">
+            {stepSummary(3, local('Text overlay', 'Text overlay', 'Text overlay'), local('Set your offer copy and typography.', 'Set your offer copy and typography.', 'Set your offer copy and typography.'))}
+            {activeStep === 3 && <div id="visual-step-3" className="mt-4 grid min-w-0 gap-3">
+              <div className="grid min-w-0 gap-2 rounded-xl border border-border/70 bg-background/30 p-3">
+                <Label htmlFor="offer-select">{local('Approved offer', 'Approved offer', 'Approved offer')}</Label>
+                <select id="offer-select" disabled className="h-10 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm opacity-70"><option>{local('No approved offers configured yet', 'No approved offers configured yet', 'No approved offers configured yet')}</option></select>
+                <p className="break-words text-xs leading-5 text-amber-600">{local('Manual text is not linked to an approved offer.', 'Manual text is not linked to an approved offer.', 'Manual text is not linked to an approved offer.')}</p>
+                <Label htmlFor="overlay-text">{t('form.visuals.overlay')}</Label>
+                <Input id="overlay-text" value={overlayText} onChange={(e) => { saveHistory(); setOfferText(e.target.value); setOverlayText(e.target.value) }} placeholder={t('form.visuals.overlayPlaceholder')} maxLength={120} dir="auto" className="min-w-0" style={{ fontFamily: `"${overlayFont}", "Cairo", sans-serif` }} />
+                <p className="text-xs text-muted-foreground">{t('form.visuals.exactTextHelper')}</p>
                 {overlayText && <label className="grid gap-1 text-xs text-muted-foreground">Manual offer expires on (optional)<input type="date" value={offerEndDate} onChange={(e) => setOfferEndDate(e.target.value)} className="h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground" /></label>}
-                {offerEndDate && getOfferExpiryStatus(`${offerEndDate}T23:59:59`) !== 'active' && <p role="alert" className="text-xs text-amber-600">{getOfferExpiryStatus(`${offerEndDate}T23:59:59`) === 'expired' ? 'This offer has expired.' : 'This offer expires within 48 hours.'}</p>}
+                {offerEndDate && getOfferExpiryStatus(`${offerEndDate}T23:59:59`) !== 'active' && <p role="alert" className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-2 text-xs text-amber-600">{getOfferExpiryStatus(`${offerEndDate}T23:59:59`) === 'expired' ? 'This offer has expired.' : 'This offer expires within 48 hours.'}</p>}
+              </div>
+              <div className="grid grid-cols-3 gap-2">{([{ label: local('Top', 'Top', 'Top'), y: 15 }, { label: local('Center', 'Center', 'Center'), y: 50 }, { label: local('Bottom', 'Bottom', 'Bottom'), y: 82 }] as const).map((item) => <button key={item.y} type="button" aria-pressed={overlayPosition.y === item.y} onClick={() => { saveHistory(); setOverlayPosition({ x: 50, y: item.y }) }} className={`min-h-10 rounded-lg border px-2 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${overlayPosition.y === item.y ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-background hover:bg-muted'}`}>{item.label}{overlayPosition.y === item.y && <Check className="mx-auto mt-0.5 size-3.5" />}</button>)}</div>
+              <p className="text-xs leading-5 text-muted-foreground">Drag the outlined text on the preview. Keep it inside the safe area.</p>
+              <div className="grid grid-cols-3 gap-2">{(['none', 'pill', 'shadow'] as const).map((item) => <button key={item} type="button" aria-pressed={backgroundStyle === item} onClick={() => { saveHistory(); setBackgroundStyle(item) }} className={`min-h-10 rounded-lg border px-2 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${backgroundStyle === item ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-background hover:bg-muted'}`}>{item === 'none' ? 'None' : item === 'pill' ? 'Pill' : 'Shadow'}{backgroundStyle === item && <Check className="mx-auto mt-0.5 size-3.5" />}</button>)}</div>
+              {(overlayContrast === null || overlayContrast < 4.5) && <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-2 text-xs text-amber-600">{overlayContrast === null ? 'Contrast depends on your image. Add a pill or shadow.' : `Estimated contrast ${overlayContrast.toFixed(1)}:1 is below WCAG AA.`}</p>}
+              <div className="grid min-w-0 grid-cols-3 gap-2">{FONTS.filter((font) => approvedFonts.includes(font.id)).map((font) => <button key={font.id} type="button" aria-pressed={overlayFont === font.id} onClick={() => { saveHistory(); setOverlayFont(font.id) }} className={`min-h-14 min-w-0 rounded-lg border px-1 py-2 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${overlayFont === font.id ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-background hover:bg-muted'}`} style={{ fontFamily: `"${font.id}", sans-serif` }}><span className="block truncate text-base">{font.sample}</span><span className="block truncate text-[10px] text-muted-foreground">{font.label}</span></button>)}</div>
+              <div className="grid gap-2 rounded-xl border border-border/70 bg-background/30 p-3"><div className="flex items-center justify-between gap-2"><Label htmlFor="overlay-size">{t('form.visuals.size')}</Label><span className="text-sm font-semibold tabular-nums text-primary">{overlayFontSize} px</span></div><input id="overlay-size" type="range" min={0} max={FONT_SIZES.length - 1} step={1} value={Math.max(0, FONT_SIZES.indexOf(overlayFontSize))} onChange={(e) => { saveHistory(); setOverlayFontSize(FONT_SIZES[Number(e.target.value)]) }} className="h-10 w-full accent-primary" /></div>
+              <div className="flex flex-wrap items-center gap-3">{TEXT_COLORS.map((color) => <button key={color.id} type="button" title={color.label} aria-label={color.label} aria-pressed={overlayColor === color.id} onClick={() => { saveHistory(); setOverlayColor(color.id) }} className={`size-7 rounded-full border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${overlayColor === color.id ? 'ring-2 ring-primary ring-offset-2 ring-offset-card' : ''}`} style={{ backgroundColor: color.id }} />)}</div>
+              {overlayFontSize < 32 && <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-2 text-xs text-amber-600">Small text may be difficult to read on a phone.</p>}
+              {overlayText && (overlayPosition.x < 10 || overlayPosition.x > 90 || overlayPosition.y < 10 || overlayPosition.y > 90) && <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-2 text-xs text-amber-600">Text may be outside the recommended safe area.</p>}
+              {overlayText && <Button variant="outline" size="sm" className="min-h-10 gap-2" onClick={() => { saveHistory(); setOverlayText(''); setOfferText(''); setOverlayPosition({ x: 50, y: 18 }) }}><RotateCcw className="size-3" />{t('form.visuals.resetOverlay')}</Button>}
+            </div>}
+          </section>
+
+          <section className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm">
+            {stepSummary(4, local('Brand kit and alt text', 'Brand kit and alt text', 'Brand kit and alt text'), local('Add your logo and accessibility description.', 'Add your logo and accessibility description.', 'Add your logo and accessibility description.'))}
+            {activeStep === 4 && <div id="visual-step-4" className="mt-4 grid min-w-0 gap-3">
+              <details className="rounded-xl border border-border/70 bg-background/30 p-3">
+                <summary className="flex min-h-10 cursor-pointer items-center justify-between gap-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><span>Brand kit</span><span className="text-xs text-muted-foreground">Browser saved</span></summary>
+                <div className="mt-3 grid min-w-0 gap-3">
+                  <div className="flex min-w-0 items-center gap-3"><input id="brand-color" type="color" value={brandColor} aria-label="Primary brand color" onChange={(e) => { setBrandColor(e.target.value); localStorage.setItem(brandKitStorageKey, JSON.stringify({ logo, color: e.target.value, fonts: approvedFonts, logoPosition, logoLocked })) }} className="size-10 shrink-0 rounded border border-border bg-transparent" /><label className="min-w-0 flex-1 text-xs text-muted-foreground">Logo<input type="file" accept="image/*" className="mt-1 block w-full min-w-0 text-xs text-foreground file:me-2 file:rounded-md file:border-0 file:bg-muted file:px-2 file:py-2" onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = () => { const nextLogo = String(reader.result); setLogo(nextLogo); localStorage.setItem(brandKitStorageKey, JSON.stringify({ logo: nextLogo, color: brandColor, fonts: approvedFonts, logoPosition, logoLocked })) }; reader.readAsDataURL(file) }} /></label></div>
+                  <div className="grid min-w-0 grid-cols-2 gap-2"><select aria-label="Logo position" disabled={logoLocked} value={logoPosition} onChange={(e) => { setLogoPosition(e.target.value); localStorage.setItem(brandKitStorageKey, JSON.stringify({ logo, color: brandColor, fonts: approvedFonts, logoPosition: e.target.value, logoLocked })) }} className="h-10 min-w-0 rounded-lg border border-border bg-background px-2 text-xs disabled:opacity-60"><option value="top-left">Top left</option><option value="top-right">Top right</option><option value="bottom-left">Bottom left</option><option value="bottom-right">Bottom right</option></select><label className="flex min-h-10 min-w-0 items-center gap-2 text-xs"><input type="checkbox" checked={logoLocked} onChange={(e) => { setLogoLocked(e.target.checked); localStorage.setItem(brandKitStorageKey, JSON.stringify({ logo, color: brandColor, fonts: approvedFonts, logoPosition, logoLocked: e.target.checked })) }} className="size-4 shrink-0 accent-primary" />Lock position</label></div>
+                  <fieldset className="grid gap-2"><legend className="text-xs font-medium">Approved fonts</legend>{FONTS.map((font) => <label key={font.id} className="flex min-h-8 items-center gap-2 text-xs"><input type="checkbox" checked={approvedFonts.includes(font.id)} disabled={approvedFonts.includes(font.id) && approvedFonts.length === 1} onChange={(e) => { const fonts = e.target.checked ? [...approvedFonts, font.id] : approvedFonts.filter((id) => id !== font.id); setApprovedFonts(fonts); localStorage.setItem(brandKitStorageKey, JSON.stringify({ logo, color: brandColor, fonts, logoPosition, logoLocked })) }} className="size-4 accent-primary" />{font.label}</label>)}</fieldset>
                 </div>
-
-                <div className="grid min-w-0 gap-2 rounded-xl border border-border/70 bg-background/30 p-3"><Label>{local('Position', 'الموضع', 'Position')}</Label><div className="grid grid-cols-3 gap-2">{([{ name: local('Top', 'أعلى', 'Haut'), y: 15 }, { name: local('Center', 'وسط', 'Centre'), y: 50 }, { name: local('Bottom', 'أسفل', 'Bas'), y: 82 }] as const).map((item) => <button key={item.name} type="button" onClick={() => { saveHistory(); setOverlayPosition({ x: 50, y: item.y }) }} className="min-h-9 rounded-lg border border-border text-sm hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{item.name}</button>)}</div><p className="text-xs text-muted-foreground">{local('Or drag the outlined text box on the preview. Keep text inside the center 80% safe area.', 'أو اسحب إطار النص في المعاينة، وأبقِ النص ضمن المنطقة الآمنة الوسطى.', 'Faites glisser le cadre dans l’aperçu et gardez le texte dans la zone centrale sûre.')}</p></div>
-
-              <div className="grid min-w-0 gap-2 rounded-xl border border-border/70 bg-background/30 p-3"><Label>{local('Text background', 'خلفية النص', 'Fond du texte')}</Label><div className="grid grid-cols-3 gap-2">{(['none', 'pill', 'shadow'] as const).map((item) => <button key={item} type="button" aria-pressed={backgroundStyle === item} onClick={() => { saveHistory(); setBackgroundStyle(item) }} className={`min-h-9 rounded-lg border text-sm capitalize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${backgroundStyle === item ? 'border-primary text-primary' : 'border-border'}`}>{item === 'none' ? local('None', 'بدون', 'Aucun') : item === 'pill' ? local('Solid pill', 'خلفية ثابتة', 'Pastille opaque') : local('Shadow', 'ظل', 'Ombre')}</button>)}</div><p className="text-xs text-muted-foreground">{local('Contrast preview: verify the text remains readable on your image.', 'تحقق من وضوح النص فوق صورتك؛ التباين يعتمد على الصورة.', 'Vérifiez la lisibilité sur l’image : le contraste dépend de la photo.')}</p></div>
-              {overlayFontSize < 32 && <p role="status" className="text-xs text-amber-600">{local('Small text may be difficult to read on a phone. Try 32 px or larger.', 'قد يصعب قراءة النص الصغير على الهاتف. جرّب ٣٢ بكسل أو أكثر.', 'Un petit texte peut être difficile à lire sur mobile. Essayez 32 px ou plus.')}</p>}
-              {overlayText && (overlayPosition.x < 10 || overlayPosition.x > 90 || overlayPosition.y < 10 || overlayPosition.y > 90) && <p role="status" className="text-xs text-amber-600">{local('Text may be outside the recommended safe area.', 'قد يكون النص خارج المنطقة الآمنة الموصى بها.', 'Le texte peut dépasser la zone sûre recommandée.')}</p>}
-              {(overlayContrast === null || overlayContrast < 4.5) && <p role="status" className="text-xs text-amber-600">{overlayContrast === null ? local('Image contrast cannot be checked reliably without a background. Add a pill or shadow.', 'لا يمكن فحص التباين بدقة دون خلفية. أضف خلفية أو ظلاً.', 'Le contraste ne peut pas être vérifié sans fond. Ajoutez une pastille ou une ombre.') : local(`Estimated contrast ${overlayContrast.toFixed(1)}:1 is below WCAG AA (4.5:1). Choose another text color.`, `التباين التقديري ${overlayContrast.toFixed(1)}:1 أقل من معيار WCAG AA ‏(4.5:1). اختر لوناً آخر.`, `Contraste estimé ${overlayContrast.toFixed(1)}:1 inférieur au seuil WCAG AA (4,5:1). Choisissez une autre couleur.`)}</p>}
-
-                {/* Font selection */}
-                <div className="grid min-w-0 gap-2 rounded-xl border border-border/70 bg-background/30 p-3">
-                  <Label>{t('form.visuals.font')}</Label>
-                  <div className="grid min-w-0 grid-cols-3 gap-2">
-                    {FONTS.filter((font) => approvedFonts.includes(font.id)).map((f) => (
-                      <button
-                        key={f.id}
-                        type="button"
-                      onClick={() => { saveHistory(); setOverlayFont(f.id) }}
-                        aria-pressed={overlayFont === f.id}
-                        className={`min-w-0 rounded-lg border px-1 py-2 text-center text-sm transition-all ${
-                          overlayFont === f.id
-                            ? 'border-primary bg-primary/10 text-primary'
-                            : 'border-border bg-card text-muted-foreground hover:bg-muted'
-                        }`}
-                        style={{ fontFamily: `"${f.id}", sans-serif` }}
-                      >
-                        <span className="block break-words text-lg leading-tight">{f.sample}</span>
-                        <span className="text-[10px] opacity-70">{f.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Font size */}
-                <div className="grid min-w-0 gap-2 rounded-xl border border-border/70 bg-background/30 p-3">
-                  <Label>{t('form.visuals.size')}</Label>
-                  <div className="flex gap-1.5">
-                    {FONT_SIZES.map((fs) => (
-                      <button
-                        key={fs}
-                        type="button"
-                        onClick={() => { saveHistory(); setOverlayFontSize(fs) }}
-                        aria-pressed={overlayFontSize === fs}
-                        className={`flex-1 rounded-lg border py-1.5 text-xs font-medium transition-all ${
-                          overlayFontSize === fs
-                            ? 'border-primary bg-primary/10 text-primary'
-                            : 'border-border bg-card text-muted-foreground hover:bg-muted'
-                        }`}
-                      >
-                        {fs} px
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Text color */}
-                <div className="grid min-w-0 gap-2 rounded-xl border border-border/70 bg-background/30 p-3">
-                  <Label>{t('form.visuals.color')}</Label>
-                  <div className="flex gap-2">
-                    {TEXT_COLORS.map((c) => (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() => { saveHistory(); setOverlayColor(c.id) }}
-                        aria-pressed={overlayColor === c.id}
-                        className={`size-8 rounded-full border-2 transition-all hover:scale-110 ${
-                          overlayColor === c.id
-                            ? 'border-primary ring-2 ring-primary/30'
-                            : 'border-border'
-                        }`}
-                        style={{ backgroundColor: c.id }}
-                        aria-label={c.label}
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                <div className="grid gap-2 rounded-xl border border-border p-3"><Label htmlFor="brand-color">Brand kit · saved in this browser</Label><div className="flex gap-2"><input id="brand-color" type="color" value={brandColor} onChange={(e) => { setBrandColor(e.target.value); localStorage.setItem(brandKitStorageKey, JSON.stringify({ logo, color: e.target.value, fonts: approvedFonts, logoPosition, logoLocked })) }} className="size-10 rounded border border-border bg-transparent" /><label className="flex flex-1 items-center text-xs text-muted-foreground">Logo file<input type="file" accept="image/*" className="sr-only" onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = () => { const nextLogo = String(reader.result); setLogo(nextLogo); localStorage.setItem(brandKitStorageKey, JSON.stringify({ logo: nextLogo, color: brandColor, fonts: approvedFonts, logoPosition, logoLocked })) }; reader.readAsDataURL(file) }} /><span className="ms-2 rounded-md border border-border px-3 py-2 text-foreground">Choose</span></label></div><div className="grid grid-cols-2 gap-2"><select aria-label="Logo position" disabled={logoLocked} value={logoPosition} onChange={(e) => { setLogoPosition(e.target.value); localStorage.setItem(brandKitStorageKey, JSON.stringify({ logo, color: brandColor, fonts: approvedFonts, logoPosition: e.target.value, logoLocked })) }} className="h-9 rounded border border-border bg-background px-2 text-xs disabled:opacity-60"><option value="top-left">Top left</option><option value="top-right">Top right</option><option value="bottom-left">Bottom left</option><option value="bottom-right">Bottom right</option></select><label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={logoLocked} onChange={(e) => { setLogoLocked(e.target.checked); localStorage.setItem(brandKitStorageKey, JSON.stringify({ logo, color: brandColor, fonts: approvedFonts, logoPosition, logoLocked: e.target.checked })) }} className="accent-primary" />Lock logo position</label></div><fieldset className="grid gap-1"><legend className="text-xs font-medium">Approved fonts</legend>{FONTS.map((font) => <label key={font.id} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={approvedFonts.includes(font.id)} disabled={approvedFonts.includes(font.id) && approvedFonts.length === 1} onChange={(e) => { const fonts = e.target.checked ? [...approvedFonts, font.id] : approvedFonts.filter((id) => id !== font.id); setApprovedFonts(fonts); localStorage.setItem(brandKitStorageKey, JSON.stringify({ logo, color: brandColor, fonts, logoPosition, logoLocked })) }} className="accent-primary" />{font.label}</label>)}</fieldset><p className="text-xs text-muted-foreground">Brand settings are browser-local, not synced across team devices.</p></div>
-
-                <div className="flex gap-2"><Button type="button" variant="outline" size="sm" onClick={undo} disabled={!history.length}>Undo</Button><Button type="button" variant="outline" size="sm" onClick={redo} disabled={!future.length}>Redo</Button></div>
-
-                <label className="grid gap-1 text-xs text-muted-foreground">Alt text for saved image<input value={altText} onChange={(e) => setAltText(e.target.value)} maxLength={250} placeholder="Describe the product and scene" className="h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground" /></label>
-
-                {/* Reset overlay */}
-                {overlayText && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="gap-2"
-                    onClick={() => {
-                      saveHistory()
-                      setOverlayText('')
-                      setOfferText('')
-                      setOverlayPosition({ x: 50, y: 18 })
-                    }}
-                  >
-                    <RotateCcw className="size-3" />
-                    {t('form.visuals.resetOverlay')}
-                  </Button>
-                )}
-            </CardContent>
-          </Card>
+              </details>
+              <label className="grid gap-2 text-xs font-medium text-muted-foreground">Alt text<input value={altText} onChange={(e) => setAltText(e.target.value)} maxLength={250} placeholder="Describe the product and scene" className="h-10 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm text-foreground" /></label>
+            </div>}
+          </section>
         </div>
 
-        {/* Canvas / Preview Panel */}
-        <Card className="min-w-0 overflow-hidden border-border/80 bg-card/70 xl:sticky xl:top-5">
-          <CardHeader className="flex flex-row items-center justify-between gap-4 border-b border-border/70 py-4">
-            <div className="min-w-0">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Palette className="size-4 text-primary" />
-                {t('form.visuals.previewTitle')}
-              </CardTitle>
-              <CardDescription className="mt-1">{t('form.visuals.previewDesc')}</CardDescription>
-            </div>
-            {imageUrl && !isGenerating && <div className="flex flex-wrap items-center gap-2"><Button onClick={saveToLibrary} size="sm">Save to library</Button><Button onClick={handoffToPostGenerator} variant="outline" size="sm">Send to Post Generator</Button><label className="text-xs text-muted-foreground"><span className="sr-only">Download format</span><select value={exportFormat} onChange={(e) => setExportFormat(e.target.value as 'png' | 'jpeg')} className="h-9 rounded-lg border border-border bg-background px-2 text-xs"><option value="png">PNG</option><option value="jpeg">JPG</option></select></label><Button onClick={handleDownload} size="sm" className="gap-2"><Download className="size-4" />Download {exportFormat === 'png' ? 'PNG' : 'JPG'}</Button></div>}
+        {/* Sticky center preview and export actions. */}
+        <Card className="order-1 min-w-0 overflow-hidden border-border/80 bg-card/70 md:col-span-2 xl:sticky xl:top-4 xl:order-2 xl:col-span-1 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto">
+          <CardHeader className="border-b border-border/70 py-4">
+            <CardTitle className="flex items-center gap-2 text-base"><Palette className="size-4 text-primary" />{t('form.visuals.previewTitle')}</CardTitle>
+            <CardDescription>{t('form.visuals.previewDesc')}</CardDescription>
           </CardHeader>
-          <CardContent className="relative flex min-h-[420px] items-center justify-center bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-primary/5 via-background to-background p-3 sm:min-h-[560px] sm:p-5">
-            {!imageUrl && !isGenerating && (
-              <div className="flex w-full max-w-lg flex-col items-center gap-5 rounded-2xl border border-dashed border-border/80 bg-card/50 px-6 py-12 text-center sm:px-10">
-                <div className="flex size-16 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10">
-                  <Sparkles className="size-7 text-primary" />
-                </div>
-                <div>
-                  <h3 className="font-heading text-lg font-semibold text-foreground">
-                    {t('form.visuals.emptyTitle')}
-                  </h3>
-                  <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
-                    {t('form.visuals.emptyDesc')}
-                  </p>
-                </div>
-                <div className="grid w-full gap-2 text-start sm:grid-cols-3">
-                  {WORKFLOW_STEPS.map((step) => (
-                    <div key={step.number} className="rounded-xl border border-border/70 bg-background/70 p-3">
-                      <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">
-                        {t('form.visuals.workflowStep', { step: String(step.number) })}
-                      </p>
-                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                        {t(step.key)}
-                      </p>
-                    </div>
-                  ))}
-                </div>
+          <CardContent className="grid min-w-0 gap-3 p-4">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 bg-background/50 p-2">
+              <Badge variant="secondary">{ratio === 'square' ? '1:1' : ratio === 'portrait' ? '4:5' : '9:16'} · {getExportSize(ratio).width} × {getExportSize(ratio).height}</Badge>
+              <div className="flex items-center gap-2">
+                <label className="flex items-center gap-1.5 text-xs text-muted-foreground"><span>Zoom</span><select value={previewZoom} onChange={(e) => setPreviewZoom(Number(e.target.value))} className="h-9 rounded-lg border border-border bg-background px-2 text-foreground"><option value={50}>50%</option><option value={75}>75%</option><option value={100}>100%</option></select></label>
+                <Button type="button" variant="outline" size="sm" aria-label="Undo" onClick={undo} disabled={!history.length} className="min-h-9 px-2"><RotateCcw className="size-4" /></Button>
+                <Button type="button" variant="outline" size="sm" aria-label="Redo" onClick={redo} disabled={!future.length} className="min-h-9 px-2"><RotateCcw className="size-4 -scale-x-100" /></Button>
               </div>
-            )}
-
-            {isGenerating && (
-              <div className="flex flex-col items-center gap-5 p-12">
-                <div className="relative">
-                  <div className="size-16 animate-spin rounded-full border-[3px] border-primary/15 border-t-primary" />
-                  <Sparkles className="absolute left-1/2 top-1/2 size-6 -translate-x-1/2 -translate-y-1/2 text-primary" />
-                </div>
-                <div className="text-center">
-                  <p className="font-medium text-foreground">{t('form.visuals.generating')}</p>
-                  <p className="mt-1 text-sm text-muted-foreground">{t('form.visuals.generatingDesc')}</p>
-                </div>
-              </div>
-            )}
-
-            {imageUrl && !isGenerating && (
-              <div className="relative w-full">
-                <div className="mx-auto w-full max-w-[560px] overflow-hidden rounded-xl bg-black" style={{ aspectRatio: getExportSize(ratio).width / getExportSize(ratio).height }}>
-                <canvas
-                  ref={canvasRef}
-                  onPointerDown={handleCanvasPointerDown}
-                  onPointerMove={handleCanvasPointerMove}
-                  onPointerUp={handleCanvasPointerUp}
-                  onPointerCancel={handleCanvasPointerUp}
-                  aria-label={t('form.visuals.previewCanvasLabel')}
-                  className="block h-full w-full touch-none cursor-move object-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                  tabIndex={0}
-                  style={{ aspectRatio: getExportSize(ratio).width / getExportSize(ratio).height }}
-                />
-                </div>
-                {variations.length > 1 && <div className="mt-3 grid grid-cols-4 gap-2">{variations.map((source, index) => <button key={index} type="button" onClick={() => setImageUrl(source)} aria-label={`Select variation ${index + 1}`} className="min-w-0 overflow-hidden rounded-lg border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><NextImage src={source} alt={`Variation ${index + 1}`} width={120} height={120} unoptimized className="aspect-square h-auto w-full object-cover" /></button>)}</div>}
-                {savedVisuals.length > 0 && <section className="mt-4 grid gap-2" aria-label="Saved visual library"><h3 className="text-sm font-semibold">Saved in this browser</h3><div className="grid grid-cols-3 gap-2 sm:grid-cols-5">{savedVisuals.map((saved, index) => <button key={`${saved.savedAt}-${index}`} type="button" onClick={() => { setImageUrl(saved.image); setAltText(saved.alt) }} aria-label={`Open saved visual ${index + 1}: ${saved.alt || 'visual'}`} className="min-w-0 overflow-hidden rounded-lg border border-border text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><NextImage src={saved.image} alt={saved.alt} width={240} height={240} unoptimized className="aspect-square h-auto w-full object-cover" /><span className="block truncate px-2 py-1 text-[10px] text-muted-foreground">{saved.width} × {saved.height}</span></button>)}</div></section>}
-              </div>
-            )}
-            {!imageUrl && !isGenerating && savedVisuals.length > 0 && <section className="w-full max-w-xl rounded-xl border border-border bg-card/70 p-4" aria-label={local('Saved visual library', 'معرض التصاميم المحفوظة', 'Bibliothèque visuelle')}><h3 className="mb-3 text-sm font-semibold">{local('Saved in this browser', 'محفوظة على هذا الجهاز', 'Enregistrées sur cet appareil')}</h3><div className="grid grid-cols-3 gap-2 sm:grid-cols-5">{savedVisuals.map((saved, index) => <button key={`${saved.savedAt}-${index}`} type="button" onClick={() => { setImageUrl(saved.image); setVariations([saved.image]); setAltText(saved.alt) }} aria-label={`${local('Open saved visual', 'افتح التصميم المحفوظ', 'Ouvrir le visuel')} ${index + 1}: ${saved.alt || 'visual'}`} className="min-w-0 overflow-hidden rounded-lg border border-border text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><NextImage src={saved.image} alt={saved.alt} width={240} height={240} unoptimized className="aspect-square h-auto w-full object-cover" /><span className="block truncate px-2 py-1 text-[10px] text-muted-foreground">{saved.width} x {saved.height}</span></button>)}</div></section>}
+            </div>
+            <div className="flex min-h-[360px] items-center justify-center overflow-hidden rounded-xl bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-primary/5 via-background to-background p-3 sm:min-h-[480px]">
+              {!imageUrl && !isGenerating && <div className="grid max-w-md justify-items-center gap-4 rounded-2xl border border-dashed border-border/80 bg-card/50 px-5 py-8 text-center"><Sparkles className="size-8 text-primary" /><div><h3 className="font-heading text-base font-semibold">{t('form.visuals.emptyTitle')}</h3><p className="mt-1 text-sm text-muted-foreground">{t('form.visuals.emptyDesc')}</p></div></div>}
+              {isGenerating && <div className="grid justify-items-center gap-4 p-8"><Loader2 className="size-10 animate-spin text-primary" /><div className="text-center"><p className="font-medium">{t('form.visuals.generating')}</p><p className="text-sm text-muted-foreground">{t('form.visuals.generatingDesc')}</p></div></div>}
+              {imageUrl && !isGenerating && <div className="flex max-h-[65vh] w-full items-center justify-center overflow-auto"><div className="shrink-0 overflow-hidden rounded-xl bg-black" style={{ aspectRatio: `${getExportSize(ratio).width} / ${getExportSize(ratio).height}`, width: `${previewZoom}%`, maxWidth: '100%' }}><canvas ref={canvasRef} onPointerDown={handleCanvasPointerDown} onPointerMove={handleCanvasPointerMove} onPointerUp={handleCanvasPointerUp} onPointerCancel={handleCanvasPointerUp} aria-label={t('form.visuals.previewCanvasLabel')} className="block h-full w-full touch-none cursor-move object-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" tabIndex={0} style={{ aspectRatio: `${getExportSize(ratio).width} / ${getExportSize(ratio).height}` }} /></div></div>}
+            </div>
+            {imageUrl && variations.length > 1 && <div className="grid grid-cols-4 gap-2">{variations.map((source, index) => <button key={index} type="button" onClick={() => setImageUrl(source)} aria-label={`Select variation ${index + 1}`} className="min-w-0 overflow-hidden rounded-lg border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><NextImage src={source} alt={`Variation ${index + 1}`} width={120} height={120} unoptimized className="aspect-square h-auto w-full object-cover" /></button>)}</div>}
+            {savedVisuals.length > 0 && <section className="grid gap-2"><h3 className="text-xs font-semibold text-muted-foreground">Saved in this browser</h3><div className="grid grid-cols-3 gap-2 sm:grid-cols-5">{savedVisuals.map((saved, index) => <button key={`${saved.savedAt}-${index}`} type="button" onClick={() => { setImageUrl(saved.image); setVariations([saved.image]); setAltText(saved.alt) }} aria-label={`Open saved visual ${index + 1}: ${saved.alt || 'visual'}`} className="min-w-0 overflow-hidden rounded-lg border border-border text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><NextImage src={saved.image} alt={saved.alt} width={240} height={240} unoptimized className="aspect-square h-auto w-full object-cover" /></button>)}</div></section>}
+            {imageUrl && !isGenerating && <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
+              <Button onClick={saveToLibrary} size="sm" className="min-h-10">Save to library</Button>
+              <Button onClick={handoffToPostGenerator} variant="outline" size="sm" className="min-h-10">Send to Post Generator</Button>
+              <label className="text-xs text-muted-foreground"><span className="sr-only">Download format</span><select value={exportFormat} onChange={(e) => setExportFormat(e.target.value as 'png' | 'jpeg')} className="h-10 rounded-lg border border-border bg-background px-2"><option value="png">PNG</option><option value="jpeg">JPG</option></select></label>
+              <Button onClick={handleDownload} size="sm" className="min-h-10 gap-2"><Download className="size-4" />Download {exportFormat === 'png' ? 'PNG' : 'JPG'}</Button>
+            </div>}
           </CardContent>
         </Card>
+
+        {/* Optional quick tools stay available without widening tablet/mobile layouts. */}
+        <aside className="hidden min-w-0 xl:order-3 xl:col-span-1 xl:block" aria-label="Quick tools">
+          <details className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+            <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden"><span>Quick ideas and templates</span><span className="text-xs text-muted-foreground">+</span></summary>
+            <div className="mt-4 grid gap-5">
+              <section className="grid gap-2"><h3 className="text-xs font-semibold text-muted-foreground">{t('form.visuals.promptIdeas')}</h3>{PROMPT_STARTERS.map((starter) => <button key={starter.labelKey} type="button" onClick={() => setPrompt(starter.prompt)} className="min-h-10 rounded-lg border border-border px-3 text-start text-xs hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t(starter.labelKey)}</button>)}</section>
+              <section className="grid gap-2"><h3 className="text-xs font-semibold text-muted-foreground">Templates</h3><div className="grid grid-cols-2 gap-2">{renderTemplateCards()}</div></section>
+            </div>
+          </details>
+        </aside>
+      </div>
+
+      <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 border-t border-border/80 bg-background/95 p-3 shadow-lg backdrop-blur md:hidden">
+        <Button onClick={handleGenerate} disabled={isGenerating || (imageSource === 'scene' && !prompt.trim()) || (imageSource === 'photo' && !uploadedPhoto) || (imageSource === 'scene' && remaining !== null && remaining < (makeFour ? 4 : 1))} className="min-h-11 flex-1 gap-2"><Sparkles className="size-4" />{isGenerating ? t('form.visuals.generating') : t('form.visuals.generate')}<span className="ms-auto text-xs">{remaining ?? '?'}</span></Button>
+        {imageUrl && <Button onClick={handleDownload} variant="outline" className="min-h-11 shrink-0 gap-2"><Download className="size-4" />{exportFormat.toUpperCase()}</Button>}
       </div>
     </>
   )
