@@ -42,7 +42,7 @@ export function OnboardingProgressCard({ steps, dismissAction }: OnboardingProgr
   const progressPercent = totalSteps > 0 ? Math.round((completedCount / totalSteps) * 100) : 0
   const isComplete = completedCount === totalSteps
   const completionSignature = steps.map((step) => step.completed ? '1' : '0').join('')
-  const currentStepIndex = steps.findIndex((step) => !step.completed)
+  const remainingSteps = steps.filter((step) => !step.completed)
 
   useEffect(() => {
     if (!isComplete) return
@@ -109,8 +109,8 @@ export function OnboardingProgressCard({ steps, dismissAction }: OnboardingProgr
         </Progress>
 
         <div className="space-y-2">
-          {steps.map((step, index) => {
-            const isCurrent = !step.completed && index === currentStepIndex
+          {remainingSteps.map((step, index) => {
+            const isCurrent = index === 0
             return (
               <a
                 key={step.id}

@@ -254,7 +254,7 @@ export function DashboardHomeContent({
               <Sparkles className="size-4" />
               {nextAction.title}
             </a>
-            {nextAction.href !== '/dashboard/profile' && (
+            {(!onboarding || !onboarding.businessProfileComplete) && (
               <a
                 href="/dashboard/profile"
                 className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
