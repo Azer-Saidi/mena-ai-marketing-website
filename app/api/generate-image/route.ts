@@ -12,14 +12,10 @@ type GenerateImageRequest = {
 }
 
 const STYLE_ENHANCERS: Record<string, string> = {
-  minimalist:
-    'minimalist composition, clean background, soft natural lighting, modern aesthetic, high-quality social media photography',
-  traditional:
-    'traditional Middle Eastern aesthetic, warm golden tones, ornate patterns, cultural motifs, high-quality social media photography',
-  modern:
-    'modern contemporary style, bold colors, sleek design, urban feel, high-quality social media photography',
-  luxury:
-    'luxury premium aesthetic, elegant composition, rich textures, gold accents, marble surfaces, high-quality social media photography',
+  minimalist: 'minimalist studio set, soft daylight, restrained palette, clean surfaces',
+  traditional: 'refined MENA-inspired set, warm light, subtle geometric craft details, culturally respectful styling',
+  modern: 'contemporary campaign set, confident color, crisp studio lighting, editorial composition',
+  luxury: 'premium campaign set, rich tactile materials, controlled highlights, elegant shadows',
 }
 
 const CLOUDFLARE_IMAGE_MODEL =
@@ -71,7 +67,11 @@ export async function POST(request: Request) {
   }
 
   const styleEnhancer = STYLE_ENHANCERS[style] || STYLE_ENHANCERS.modern
-  const enhancedPrompt = `${prompt}. ${styleEnhancer}`
+  const enhancedPrompt = [
+    prompt,
+    styleEnhancer,
+    'Create a polished commercial product photograph for a social media campaign. Keep the product as the clear hero and preserve its real-world shape and proportions. Use a clean, intentional composition with uncluttered negative space near the top for a headline added later. Do not render words, letters, numbers, logos, labels, watermarks, or typography; use blank unbranded packaging wherever a label is visible.',
+  ].join('. ')
 
   try {
     const response = await fetch(

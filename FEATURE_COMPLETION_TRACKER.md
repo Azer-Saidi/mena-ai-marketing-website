@@ -137,8 +137,9 @@ Start only after Step 4. Follow the staged direction in [FEATURE_GAP_AND_CONVERS
 
 - Switched `POST /api/generate-image` to Cloudflare Workers AI's FLUX.1 [schnell] model through the account REST API. Credentials are server-only (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`); no image-generation demo fallback is used.
 - FLUX.1 [schnell] does not expose width/height parameters, so the visuals form now states that dimensions are selected automatically.
-- Real image generation remains unverified until a rotated Cloudflare token and account ID are configured locally.
-- Gemini image generation was not verified before the image provider changed; the Cloudflare route below still needs a rotated token and account ID for a real request.
+- User confirmed real image generation works with Cloudflare Workers AI.
+- Gemini image generation was not verified before the image provider changed.
+- Improved Visual Studio: expanded scene prompt, added prompt starters, exact promo copy before generation, draggable/wrapped headline overlay, a live preview header, clearer empty/loading states, and translated EN/AR/FR guidance. The image prompt explicitly avoids invented package text and logos. TypeScript and i18n checks pass; targeted ESLint reports no errors.
 
 ### 21 November 2026 — Step 1 completed; Step 2 started
 

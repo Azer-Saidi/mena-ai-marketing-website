@@ -12,14 +12,15 @@ import {
 } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 import {
+  Check,
   Download,
   Image as ImageIcon,
   Loader2,
   Palette,
   Sparkles,
   Type,
-  X,
   RotateCcw,
 } from 'lucide-react'
 import { useApp } from '@/components/providers'
@@ -30,6 +31,27 @@ const STYLES = [
   { id: 'traditional', labelKey: 'form.visuals.style.traditional' as const, emoji: '🕌' },
   { id: 'modern', labelKey: 'form.visuals.style.modern' as const, emoji: '🏙️' },
   { id: 'luxury', labelKey: 'form.visuals.style.luxury' as const, emoji: '✨' },
+] as const
+
+const PROMPT_STARTERS = [
+  {
+    labelKey: 'form.visuals.starter.oliveOil' as const,
+    prompt: 'Premium olive oil bottle on a warm stone pedestal with soft side lighting',
+  },
+  {
+    labelKey: 'form.visuals.starter.pastries' as const,
+    prompt: 'Fresh pastries arranged on a bright marble table with natural window light',
+  },
+  {
+    labelKey: 'form.visuals.starter.skincare' as const,
+    prompt: 'Minimal skincare bottle with olive leaves against a soft beige background',
+  },
+] as const
+
+const WORKFLOW_STEPS = [
+  { number: 1, key: 'form.visuals.workflow.1' },
+  { number: 2, key: 'form.visuals.workflow.2' },
+  { number: 3, key: 'form.visuals.workflow.3' },
 ] as const
 
 const FONTS = [
@@ -62,8 +84,7 @@ export default function VisualsClient() {
   const [overlayFont, setOverlayFont] = React.useState('Cairo')
   const [overlayFontSize, setOverlayFontSize] = React.useState(40)
   const [overlayColor, setOverlayColor] = React.useState('#ffffff')
-  const [overlayPosition, setOverlayPosition] = React.useState({ x: 50, y: 80 }) // percentage
-  const [showOverlayControls, setShowOverlayControls] = React.useState(false)
+  const [overlayPosition, setOverlayPosition] = React.useState({ x: 50, y: 18 })
 
   const canvasRef = React.useRef<HTMLCanvasElement>(null)
   const imageRef = React.useRef<HTMLImageElement | null>(null)
@@ -91,7 +112,6 @@ export default function VisualsClient() {
       setMode(data.mode)
       const resolvedWarning = resolveApiWarning(data, t)
       if (resolvedWarning) setWarning(resolvedWarning)
-      setShowOverlayControls(true)
     } catch (err) {
       setWarning(err instanceof Error ? err.message : t('api.error.generic'))
     } finally {
@@ -116,46 +136,61 @@ export default function VisualsClient() {
 
     // Draw text overlay if present
     if (overlayText.trim()) {
-      const x = (overlayPosition.x / 100) * canvas.width
-      const y = (overlayPosition.y / 100) * canvas.height
-
-      // Scale font size relative to canvas
       const scaledFontSize = (overlayFontSize / 100) * (canvas.width / 10)
-
       ctx.save()
       ctx.font = `bold ${scaledFontSize}px "${overlayFont}", "Cairo", sans-serif`
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
+      const maxTextWidth = canvas.width * 0.82
+      const lines: string[] = []
+      let currentLine = ''
 
-      // Text shadow for readability
-      ctx.shadowColor = 'rgba(0,0,0,0.6)'
-      ctx.shadowBlur = scaledFontSize * 0.15
-      ctx.shadowOffsetX = 2
-      ctx.shadowOffsetY = 2
+      for (const word of overlayText.trim().split(/\s+/)) {
+        const candidate = currentLine ? `${currentLine} ${word}` : word
+        if (currentLine && ctx.measureText(candidate).width > maxTextWidth) {
+          lines.push(currentLine)
+          currentLine = word
+        } else {
+          currentLine = candidate
+        }
+      }
+      if (currentLine) lines.push(currentLine)
 
-      // Draw text background pill
-      const metrics = ctx.measureText(overlayText)
-      const textWidth = metrics.width
-      const textHeight = scaledFontSize * 1.2
-      const padding = scaledFontSize * 0.4
-      const pillX = x - textWidth / 2 - padding
-      const pillY = y - textHeight / 2 - padding / 2
-      const pillW = textWidth + padding * 2
-      const pillH = textHeight + padding
-      const radius = scaledFontSize * 0.25
+      const lineHeight = scaledFontSize * 1.18
+      const paddingX = scaledFontSize * 0.48
+      const paddingY = scaledFontSize * 0.32
+      const textWidth = Math.min(
+        maxTextWidth,
+        Math.max(...lines.map((line) => ctx.measureText(line).width)),
+      )
+      const boxWidth = textWidth + paddingX * 2
+      const boxHeight = lines.length * lineHeight + paddingY * 2
+      const centerX = Math.min(
+        canvas.width - boxWidth / 2 - 16,
+        Math.max(boxWidth / 2 + 16, (overlayPosition.x / 100) * canvas.width),
+      )
+      const centerY = Math.min(
+        canvas.height - boxHeight / 2 - 16,
+        Math.max(boxHeight / 2 + 16, (overlayPosition.y / 100) * canvas.height),
+      )
 
-      ctx.shadowColor = 'transparent'
-      ctx.fillStyle = 'rgba(0,0,0,0.35)'
+      ctx.fillStyle = 'rgba(3, 18, 17, 0.78)'
       ctx.beginPath()
-      ctx.roundRect(pillX, pillY, pillW, pillH, radius)
+      ctx.roundRect(
+        centerX - boxWidth / 2,
+        centerY - boxHeight / 2,
+        boxWidth,
+        boxHeight,
+        scaledFontSize * 0.24,
+      )
       ctx.fill()
 
-      // Draw text
-      ctx.shadowColor = 'rgba(0,0,0,0.5)'
-      ctx.shadowBlur = scaledFontSize * 0.1
       ctx.fillStyle = overlayColor
       ctx.direction = /[\u0600-\u06FF]/.test(overlayText) ? 'rtl' : 'ltr'
-      ctx.fillText(overlayText, x, y)
+      lines.forEach((line, index) => {
+        const y = centerY + (index - (lines.length - 1) / 2) * lineHeight
+        ctx.fillText(line, centerX, y, maxTextWidth)
+      })
       ctx.restore()
     }
   }, [overlayText, overlayFont, overlayFontSize, overlayColor, overlayPosition])
@@ -180,15 +215,32 @@ export default function VisualsClient() {
     img.src = imageUrl
   }, [imageUrl, drawCanvas])
 
-  // Handle canvas click for text positioning
-  const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const moveOverlayToPointer = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current
-    if (!canvas || !overlayText.trim()) return
+    if (!canvas) return
 
     const rect = canvas.getBoundingClientRect()
     const x = ((e.clientX - rect.left) / rect.width) * 100
     const y = ((e.clientY - rect.top) / rect.height) * 100
     setOverlayPosition({ x, y })
+  }
+
+  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!overlayText.trim()) return
+    isDragging.current = true
+    e.currentTarget.setPointerCapture(e.pointerId)
+    moveOverlayToPointer(e)
+  }
+
+  const handleCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (isDragging.current) moveOverlayToPointer(e)
+  }
+
+  const handleCanvasPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    isDragging.current = false
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId)
+    }
   }
 
   // Download the final composited image
@@ -214,7 +266,7 @@ export default function VisualsClient() {
           {t('form.page.visuals.title')}
         </h1>
         <p className="max-w-2xl text-pretty text-muted-foreground">
-          {t('form.page.visuals.desc')} {t('form.visuals.clickToReposition')}
+          {t('form.page.visuals.desc')}
         </p>
       </section>
 
@@ -230,9 +282,9 @@ export default function VisualsClient() {
         </section>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[380px_1fr]">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(320px,390px)_minmax(0,1fr)]">
         {/* Controls Panel */}
-        <div className="grid gap-4 content-start">
+        <div className="grid content-start gap-4">
           {/* Prompt Input */}
           <Card>
             <CardHeader className="pb-3">
@@ -245,13 +297,35 @@ export default function VisualsClient() {
             <CardContent className="grid gap-4">
               <div className="grid gap-2">
                 <Label htmlFor="prompt">{t('form.visuals.promptLabel')}</Label>
-                <Input
+                <Textarea
                   id="prompt"
+                  rows={4}
+                  maxLength={1600}
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
                   placeholder={t('form.visuals.promptPlaceholder')}
-                  onKeyDown={(e) => e.key === 'Enter' && handleGenerate()}
+                  className="resize-y"
                 />
+                <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+                  <span>{t('form.visuals.promptHelper')}</span>
+                  <span className="shrink-0 tabular-nums">{prompt.length}/1600</span>
+                </div>
+              </div>
+
+              <div className="grid gap-2">
+                <Label>{t('form.visuals.promptIdeas')}</Label>
+                <div className="flex flex-wrap gap-2">
+                  {PROMPT_STARTERS.map((starter) => (
+                    <button
+                      key={starter.labelKey}
+                      type="button"
+                      onClick={() => setPrompt(starter.prompt)}
+                      className="rounded-full border border-border bg-background/60 px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-foreground"
+                    >
+                      {t(starter.labelKey)}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               {/* Style Toggles */}
@@ -261,21 +335,28 @@ export default function VisualsClient() {
                   {STYLES.map((s) => (
                     <button
                       key={s.id}
+                      type="button"
+                      aria-pressed={style === s.id}
                       onClick={() => setStyle(s.id)}
-                      className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-medium transition-all ${
+                      className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-sm font-medium transition-all ${
                         style === s.id
-                          ? 'border-primary bg-primary/10 text-primary shadow-sm'
+                          ? 'border-primary/70 bg-primary/10 text-primary shadow-sm'
                           : 'border-border bg-card text-muted-foreground hover:border-border hover:bg-muted'
                       }`}
                     >
-                      <span>{s.emoji}</span>
-                      <span>{t(s.labelKey)}</span>
+                      <span className="flex items-center gap-2">
+                        <span>{s.emoji}</span>
+                        <span>{t(s.labelKey)}</span>
+                      </span>
+                      {style === s.id && <Check className="size-4" />}
                     </button>
                   ))}
                 </div>
               </div>
 
-              <p className="text-xs text-muted-foreground">{t('form.visuals.autoSizeNotice')}</p>
+              <p className="rounded-lg border border-border/70 bg-background/50 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+                {t('form.visuals.autoSizeNotice')}
+              </p>
 
               <Button
                 onClick={handleGenerate}
@@ -297,17 +378,16 @@ export default function VisualsClient() {
             </CardContent>
           </Card>
 
-          {/* Typography Controls — visible after image generation */}
-          {showOverlayControls && (
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <Type className="size-4 text-primary" />
-                  {t('form.visuals.typography')}
-                </CardTitle>
-                <CardDescription>{t('form.visuals.clickToReposition')}</CardDescription>
-              </CardHeader>
-              <CardContent className="grid gap-4">
+          {/* Exact promo text stays editable before and after generation. */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Type className="size-4 text-primary" />
+                {t('form.visuals.typography')}
+              </CardTitle>
+              <CardDescription>{t('form.visuals.overlayDesc')}</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-4">
                 {/* Overlay text input */}
                 <div className="grid gap-2">
                   <Label htmlFor="overlay-text">{t('form.visuals.overlay')}</Label>
@@ -316,9 +396,11 @@ export default function VisualsClient() {
                     value={overlayText}
                     onChange={(e) => setOverlayText(e.target.value)}
                     placeholder={t('form.visuals.overlayPlaceholder')}
+                    maxLength={120}
                     dir="auto"
                     style={{ fontFamily: `"${overlayFont}", "Cairo", sans-serif` }}
                   />
+                  <p className="text-xs text-muted-foreground">{t('form.visuals.exactTextHelper')}</p>
                 </div>
 
                 {/* Font selection */}
@@ -328,7 +410,9 @@ export default function VisualsClient() {
                     {FONTS.map((f) => (
                       <button
                         key={f.id}
+                        type="button"
                         onClick={() => setOverlayFont(f.id)}
+                        aria-pressed={overlayFont === f.id}
                         className={`flex-1 rounded-lg border px-2 py-2 text-center text-sm transition-all ${
                           overlayFont === f.id
                             ? 'border-primary bg-primary/10 text-primary'
@@ -350,7 +434,9 @@ export default function VisualsClient() {
                     {FONT_SIZES.map((fs) => (
                       <button
                         key={fs}
+                        type="button"
                         onClick={() => setOverlayFontSize(fs)}
+                        aria-pressed={overlayFontSize === fs}
                         className={`flex-1 rounded-lg border py-1.5 text-xs font-medium transition-all ${
                           overlayFontSize === fs
                             ? 'border-primary bg-primary/10 text-primary'
@@ -370,7 +456,9 @@ export default function VisualsClient() {
                     {TEXT_COLORS.map((c) => (
                       <button
                         key={c.id}
+                        type="button"
                         onClick={() => setOverlayColor(c.id)}
+                        aria-pressed={overlayColor === c.id}
                         className={`size-8 rounded-full border-2 transition-all hover:scale-110 ${
                           overlayColor === c.id
                             ? 'border-primary ring-2 ring-primary/30'
@@ -391,45 +479,72 @@ export default function VisualsClient() {
                     className="gap-2"
                     onClick={() => {
                       setOverlayText('')
-                      setOverlayPosition({ x: 50, y: 80 })
+                      setOverlayPosition({ x: 50, y: 18 })
                     }}
                   >
                     <RotateCcw className="size-3" />
                     {t('form.visuals.resetOverlay')}
                   </Button>
                 )}
-              </CardContent>
-            </Card>
-          )}
+            </CardContent>
+          </Card>
         </div>
 
         {/* Canvas / Preview Panel */}
-        <Card className="overflow-hidden">
-          <CardContent className="relative flex min-h-[500px] items-center justify-center p-0">
+        <Card className="overflow-hidden border-border/80 bg-card/70 xl:sticky xl:top-5">
+          <CardHeader className="flex flex-row items-center justify-between gap-4 border-b border-border/70 py-4">
+            <div className="min-w-0">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Palette className="size-4 text-primary" />
+                {t('form.visuals.previewTitle')}
+              </CardTitle>
+              <CardDescription className="mt-1">{t('form.visuals.previewDesc')}</CardDescription>
+            </div>
+            {imageUrl && !isGenerating && (
+              <Button onClick={handleDownload} size="sm" className="shrink-0 gap-2">
+                <Download className="size-4" />
+                {t('form.visuals.download')}
+              </Button>
+            )}
+          </CardHeader>
+          <CardContent className="relative flex min-h-[420px] items-center justify-center bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-primary/5 via-background to-background p-3 sm:min-h-[560px] sm:p-5">
             {!imageUrl && !isGenerating && (
-              <div className="flex flex-col items-center gap-4 p-12 text-center">
-                <div className="flex size-20 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5">
-                  <Palette className="size-9 text-primary" />
+              <div className="flex w-full max-w-lg flex-col items-center gap-5 rounded-2xl border border-dashed border-border/80 bg-card/50 px-6 py-12 text-center sm:px-10">
+                <div className="flex size-16 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10">
+                  <Sparkles className="size-7 text-primary" />
                 </div>
                 <div>
                   <h3 className="font-heading text-lg font-semibold text-foreground">
                     {t('form.visuals.emptyTitle')}
                   </h3>
-                  <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+                  <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
                     {t('form.visuals.emptyDesc')}
                   </p>
+                </div>
+                <div className="grid w-full gap-2 text-start sm:grid-cols-3">
+                  {WORKFLOW_STEPS.map((step) => (
+                    <div key={step.number} className="rounded-xl border border-border/70 bg-background/70 p-3">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">
+                        {t('form.visuals.workflowStep', { step: String(step.number) })}
+                      </p>
+                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                        {t(step.key)}
+                      </p>
+                    </div>
+                  ))}
                 </div>
               </div>
             )}
 
             {isGenerating && (
-              <div className="flex flex-col items-center gap-4 p-12">
+              <div className="flex flex-col items-center gap-5 p-12">
                 <div className="relative">
-                  <div className="size-20 animate-spin rounded-2xl border-4 border-primary/20 border-t-primary" />
-                  <Sparkles className="absolute left-1/2 top-1/2 size-8 -translate-x-1/2 -translate-y-1/2 text-primary" />
+                  <div className="size-16 animate-spin rounded-full border-[3px] border-primary/15 border-t-primary" />
+                  <Sparkles className="absolute left-1/2 top-1/2 size-6 -translate-x-1/2 -translate-y-1/2 text-primary" />
                 </div>
                 <div className="text-center">
                   <p className="font-medium text-foreground">{t('form.visuals.generating')}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{t('form.visuals.generatingDesc')}</p>
                 </div>
               </div>
             )}
@@ -438,20 +553,13 @@ export default function VisualsClient() {
               <div className="relative w-full">
                 <canvas
                   ref={canvasRef}
-                  onClick={handleCanvasClick}
-                  className="w-full cursor-crosshair"
-                  style={{ display: 'block' }}
+                  onPointerDown={handleCanvasPointerDown}
+                  onPointerMove={handleCanvasPointerMove}
+                  onPointerUp={handleCanvasPointerUp}
+                  onPointerCancel={handleCanvasPointerUp}
+                  aria-label={t('form.visuals.previewCanvasLabel')}
+                  className="block max-h-[78vh] w-full touch-none cursor-move rounded-xl object-contain"
                 />
-                {/* Download button */}
-                <div className="absolute end-3 top-3 flex gap-2">
-                  <button
-                    onClick={handleDownload}
-                    className="flex items-center gap-2 rounded-xl bg-black/60 px-4 py-2 text-sm font-medium text-white backdrop-blur-md transition-all hover:bg-black/80"
-                  >
-                    <Download className="size-4" />
-                    {t('form.visuals.download')}
-                  </button>
-                </div>
               </div>
             )}
           </CardContent>
