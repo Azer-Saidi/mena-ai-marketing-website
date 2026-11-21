@@ -28,6 +28,39 @@ Set a business goal
 
 This hypothesis needs validation. Research shows marketing support is important in Saudi Arabia and digital marketing tools matter in Bahrain and Qatar. It does not yet prove that tool fragmentation is a common pain, which parts owners want in one platform, or what will make them pay and return.
 
+## AI direction: LLM → RAG → agentic marketing assistant
+
+The long-term direction is an LLM-powered marketing platform that understands each business, can find the right approved context, and eventually helps complete marketing work through controlled tools. RAG and agentic capabilities should grow out of the marketing workflow; they are not separate features to add for trend value.
+
+### Stage 1 — Reliable LLM workflows
+
+Use LLMs for bounded tasks already aligned with the product: campaign planning, localized content drafts, visual briefs, and customer-engagement drafts. Ground outputs in the selected goal, market, audience, offer, brand voice, and verified business facts. Keep drafts editable and show missing or uncertain facts instead of inventing them.
+
+### Stage 2 — RAG over business-approved knowledge
+
+Add retrieval when the assistant needs to find relevant context across a growing body of business information. Candidate sources include:
+
+- Approved brand voice, positioning, customer segments, and marketing goals.
+- Current products/services, offers, prices, and policies.
+- Past campaigns, content, owner feedback, and recorded outcomes.
+- Market-specific campaign guidance or reference materials the business has selected or MENA AI has vetted.
+
+Return the source or record used for important recommendations and factual claims. Respect workspace access, source freshness, deletion, and country/language metadata. Separate a business's private information from public market knowledge. Structured values such as current price, budget, and campaign status should be read from their source of truth rather than guessed from semantic search.
+
+Before expanding RAG, measure retrieval relevance, factual support, stale-data handling, and output quality across Arabic, English, French, and validated market dialects. RAG does not guarantee correct answers; it needs good source data, retrieval evaluation, and a clear fallback when support is missing.
+
+### Stage 3 — Workflow-based marketing copilot
+
+Connect bounded AI steps through predictable product workflows: clarify the campaign goal, gather relevant business context, draft a plan, check it against constraints, generate assets, and prepare the calendar/tasks. Show the owner what the system used and what needs review. Prefer a simple fixed workflow when the steps are known.
+
+### Stage 4 — Agentic AI with scoped actions
+
+After the workflows are reliable, let an agent use a small, explicit set of marketing tools to move work forward—for example, inspect campaign results, identify a gap, draft the next campaign, and prepare content/calendar tasks. Start with read-only analysis and draft creation. Expand autonomy only when customer value and reliability are measured.
+
+Require owner approval before external or consequential actions, including publishing, sending customer messages, changing live offers, committing ad spend, or modifying connected accounts. Keep permission checks in the application, show a preview, record the action and source data, use clear stop limits, handle retries safely, and allow the owner to cancel or correct work.
+
+Do not begin with a fully autonomous “run all my marketing” agent. Agent systems can add latency, cost, and compounding errors; use them only where flexible tool use measurably improves a real customer task. [Anthropic's agent design guidance](https://www.anthropic.com/research/building-effective-agents) recommends starting with the simplest approach and adding agentic complexity when the task benefits from it.
+
 ## 2. Scope and product boundaries
 
 ### In the product's center
@@ -160,6 +193,18 @@ Test whether owners return because of plans, production, measurement, or expert 
 - Add attribution only when the data supports it; show unknowns instead of false precision.
 - Review each platform's API, publishing, messaging, ad, and data-retention requirements before committing.
 
+### P5 — RAG and agentic capabilities, after the core workflow is trusted
+
+- Build RAG only around business knowledge and historical campaign context that improves a validated workflow.
+- Attach source references to important generated recommendations and mark missing or outdated context.
+- Evaluate accuracy, retrieval, localization, latency, cost, and failure behavior before release.
+- Introduce agent tools as narrow app actions with per-workspace authorization and explicit input/output schemas.
+- Start agents in read-only/recommendation mode, then draft mode; require confirmation for publishing, messaging, spend, and other external changes.
+- Log agent plans, tool calls, results, approval decisions, and errors in a way owners and support can inspect.
+- Set action/iteration limits and make retries idempotent; preserve drafts when a tool fails.
+- Keep business-data isolation and deletion guarantees across indexes, caches, traces, and provider requests.
+- Do not let the model decide permissions, access other tenants' information, or silently perform an irreversible external action.
+
 ## 6. Conversion and packaging
 
 ### Website positioning to test
@@ -247,7 +292,11 @@ Connect the business profile, post/visual tools, calendar, and only the validate
 
 Run a small market-specific pilot. Measure campaign completion, repeat use, outcomes, owner trust, support effort, and willingness to pay. Decide whether the next investment is analytics, publishing, partner services, or another workflow based on pilot evidence.
 
-### Stage E — Expand country by country
+### Stage E — Add grounded AI, then controlled agent actions
+
+Measure whether LLM workflows and RAG improve campaign quality, owner trust, and repeat use. Start with recommendations and drafts; expand to tool actions only when evaluations and pilots show reliable value and the owner remains in control.
+
+### Stage F — Expand country by country
 
 Localize the validated core for additional MENA markets. Before launch in each country, verify channel availability, dialect/content quality, currencies, privacy/marketing rules, support programs, and local integrations with current sources and local businesses.
 
@@ -275,3 +324,4 @@ Some can return later if research proves they are necessary to complete a market
 - Tamkeen Bahrain, Isteshara Advisory Program, 19 November 2026. [Source](https://tamkeen.bh/en/isteshara-advisory-program/)
 - Qatar Development Bank / GEM, GEM Qatar National Report 2024/2025. [PDF](https://www.qdb.qa/-/media/qdbapp/publications-pdf/gem-qatar-2024-2025-en.pdf)
 - Qatar MCIT, Digital Leap SME report, July 2024. [PDF](https://www.mcit.gov.qa/wp-content/uploads/sites/4/2025/01/digital_leap_the_transformational_journey_for_smes_-_july_2024_0.pdf)
+- Anthropic, “Building Effective AI Agents,” practical guidance on choosing simple workflows versus agents, retrieval/tool augmentation, and human checkpoints. [Article](https://www.anthropic.com/research/building-effective-agents)
