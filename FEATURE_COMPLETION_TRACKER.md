@@ -113,6 +113,12 @@ Start only after Step 4. Follow the staged direction in [FEATURE_GAP_AND_CONVERS
 
 ## Progress log
 
+### 21 November 2026 - Saved posts library
+
+- Added `/dashboard/posts` so signed-in users can find their saved drafts, scheduled posts, and published posts in one place. The user-scoped library API returns up to 50 recently updated posts; calendar scheduling remains a planning reminder and does not publish automatically.
+- Added English, Arabic, and French labels plus explicit demo-mode messaging. When Supabase is not configured, the page does not pretend generated posts were saved.
+- Targeted ESLint: PASS with two existing unused-catch-variable warnings in the calendar API. Standalone TypeScript: PASS. `git diff --check`: PASS. End-to-end saved-post verification still needs an authenticated account with reachable Supabase.
+
 ### 21 November 2026 — Step 1 completed; Step 2 started
 
 - Mapped dashboard routes, UI components, and API endpoint families from the current repository.

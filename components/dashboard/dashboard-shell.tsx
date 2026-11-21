@@ -16,6 +16,7 @@ import { toast } from 'sonner'
 const navItems: { href: string; labelKey: TranslationKey; icon: React.ComponentType<{ className?: string }>; exact?: boolean }[] = [
   { href: '/dashboard', labelKey: 'dash.nav.overview', icon: LayoutDashboard, exact: true },
   { href: '/dashboard/post-generator', labelKey: 'dash.nav.postGenerator', icon: FileText },
+  { href: '/dashboard/posts', labelKey: 'dash.nav.savedPosts', icon: FileText },
   { href: '/dashboard/products', labelKey: 'dash.nav.products', icon: Package },
   { href: '/dashboard/reply-bot', labelKey: 'dash.nav.replyBot', icon: MessageSquareText },
   { href: '/dashboard/calendar', labelKey: 'dash.nav.calendar', icon: CalendarDays },

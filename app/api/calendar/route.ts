@@ -35,9 +35,15 @@ const mockCalendarItems = [
 ]
 
 export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url)
+  const mode = searchParams.get('mode')
+
   if (!isSupabaseConfigured) {
     if (!isDevMockDataAllowed()) {
       return apiError(ApiErrorCode.SUPABASE_NOT_CONFIGURED, 503)
+    }
+    if (mode === 'library') {
+      return NextResponse.json({ posts: [], isDemo: true })
     }
     return NextResponse.json({
       items: mockCalendarItems,
@@ -55,12 +61,34 @@ export async function GET(request: Request) {
     return apiError(ApiErrorCode.AUTH_REQUIRED, 401)
   }
 
-  const { searchParams } = new URL(request.url)
   const year = searchParams.get('year')
   const month = searchParams.get('month')
-  const mode = searchParams.get('mode')
 
   try {
+    if (mode === 'library') {
+      const { data: posts, error } = await supabase
+        .from('posts')
+        .select('id, topic, generated_text, platform, scheduled_for, status, created_at, updated_at')
+        .eq('user_id', user.id)
+        .order('updated_at', { ascending: false })
+        .limit(50)
+
+      if (error) throw error
+      return NextResponse.json({
+        posts:
+          posts?.map((post) => ({
+            id: post.id,
+            title: post.topic || 'Untitled post',
+            content: post.generated_text || '',
+            platform: post.platform,
+            scheduled_for: post.scheduled_for,
+            status: post.status,
+            created_at: post.created_at,
+            updated_at: post.updated_at,
+          })) ?? [],
+      })
+    }
+
     if (mode === 'drafts') {
       const { data: drafts, error } = await supabase
         .from('posts')
