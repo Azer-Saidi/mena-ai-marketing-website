@@ -84,9 +84,9 @@ const WORKFLOW_STEPS = [
 ] as const
 
 const FONTS = [
-  { id: 'Cairo', label: 'Cairo', sample: '\\u0645\\u0631\\u062d\\u0628\\u0627' },
-  { id: 'Amiri', label: 'Amiri', sample: '\\u0645\\u0631\\u062d\\u0628\\u0627' },
-  { id: 'sans-serif', label: 'Sans', sample: '\\u0645\\u0631\\u062d\\u0628\\u0627' },
+  { id: 'Cairo', label: 'Cairo', sample: '\u0645\u0631\u062d\u0628\u0627' },
+  { id: 'Amiri', label: 'Amiri', sample: '\u0645\u0631\u062d\u0628\u0627' },
+  { id: 'sans-serif', label: 'Sans', sample: '\u0645\u0631\u062d\u0628\u0627' },
 ]
 
 const FONT_SIZES = [24, 32, 40, 56, 72]
@@ -432,9 +432,9 @@ export default function VisualsClient({ accountKey }: { accountKey: string }) {
         </section>
       )}
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(320px,390px)_minmax(0,1fr)]">
+      <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(320px,390px)_minmax(0,1fr)]">
         {/* Controls Panel */}
-        <div className="grid content-start gap-4">
+        <div className="grid min-w-0 content-start gap-4">
           {/* Prompt Input */}
           <Card>
             <CardHeader className="pb-3">
@@ -557,7 +557,7 @@ export default function VisualsClient({ accountKey }: { accountKey: string }) {
           </Card>
 
           {/* Exact promo text stays editable before and after generation. */}
-          <Card>
+          <Card className="min-w-0 overflow-hidden">
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 text-base">
                 <Type className="size-4 text-primary" />
@@ -565,16 +565,17 @@ export default function VisualsClient({ accountKey }: { accountKey: string }) {
               </CardTitle>
               <CardDescription>{t('form.visuals.overlayDesc')}</CardDescription>
             </CardHeader>
-            <CardContent className="grid gap-4">
+            <CardContent className="grid min-w-0 gap-4">
                 {/* Overlay text input */}
-                <div className="grid gap-2">
+                <div className="grid min-w-0 gap-3 rounded-xl border border-border/70 bg-background/30 p-3">
                   <Label htmlFor="overlay-text">{t('form.visuals.overlay')}</Label>
                 <label htmlFor="offer-select" className="text-xs text-muted-foreground">{local('Approved offer', 'عرض معتمد', 'Offre approuvée')}</label>
-                <select id="offer-select" disabled className="h-10 rounded-lg border border-border bg-background px-3 text-sm opacity-70"><option>{local('No approved offers configured yet', 'لا توجد عروض معتمدة بعد', 'Aucune offre approuvée pour le moment')}</option></select>
-                <p className="text-xs text-amber-600">{local('Offers are not stored in the current account database. Manual text below is not linked to an approved offer.', 'لا يدعم الحساب حالياً حفظ العروض المعتمدة. النص اليدوي أدناه غير مرتبط بعرض معتمد.', 'Les offres ne sont pas encore enregistrées dans la base du compte. Le texte manuel ci-dessous n’est pas lié à une offre approuvée.')}</p>
+                <select id="offer-select" disabled className="h-10 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm opacity-70"><option>{local('No approved offers configured yet', 'لا توجد عروض معتمدة بعد', 'Aucune offre approuvée pour le moment')}</option></select>
+                <p className="min-w-0 break-words text-xs leading-5 text-amber-600">{local('Offers are not stored in the current account database. Manual text below is not linked to an approved offer.', 'لا يدعم الحساب حالياً حفظ العروض المعتمدة. النص اليدوي أدناه غير مرتبط بعرض معتمد.', 'Les offres ne sont pas encore enregistrées dans la base du compte. Le texte manuel ci-dessous n’est pas lié à une offre approuvée.')}</p>
                   <Input
                     id="overlay-text"
                     value={overlayText}
+                    className="min-w-0"
                     onChange={(e) => { saveHistory(); setOfferText(e.target.value); setOverlayText(e.target.value) }}
                     placeholder={t('form.visuals.overlayPlaceholder')}
                     maxLength={120}
@@ -586,31 +587,31 @@ export default function VisualsClient({ accountKey }: { accountKey: string }) {
                 {offerEndDate && getOfferExpiryStatus(`${offerEndDate}T23:59:59`) !== 'active' && <p role="alert" className="text-xs text-amber-600">{getOfferExpiryStatus(`${offerEndDate}T23:59:59`) === 'expired' ? 'This offer has expired.' : 'This offer expires within 48 hours.'}</p>}
                 </div>
 
-                <div className="grid gap-2"><Label>{local('Position', 'الموضع', 'Position')}</Label><div className="grid grid-cols-3 gap-2">{([{ name: local('Top', 'أعلى', 'Haut'), y: 15 }, { name: local('Center', 'وسط', 'Centre'), y: 50 }, { name: local('Bottom', 'أسفل', 'Bas'), y: 82 }] as const).map((item) => <button key={item.name} type="button" onClick={() => { saveHistory(); setOverlayPosition({ x: 50, y: item.y }) }} className="min-h-9 rounded-lg border border-border text-sm hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{item.name}</button>)}</div><p className="text-xs text-muted-foreground">{local('Or drag the outlined text box on the preview. Keep text inside the center 80% safe area.', 'أو اسحب إطار النص في المعاينة، وأبقِ النص ضمن المنطقة الآمنة الوسطى.', 'Faites glisser le cadre dans l’aperçu et gardez le texte dans la zone centrale sûre.')}</p></div>
+                <div className="grid min-w-0 gap-2 rounded-xl border border-border/70 bg-background/30 p-3"><Label>{local('Position', 'الموضع', 'Position')}</Label><div className="grid grid-cols-3 gap-2">{([{ name: local('Top', 'أعلى', 'Haut'), y: 15 }, { name: local('Center', 'وسط', 'Centre'), y: 50 }, { name: local('Bottom', 'أسفل', 'Bas'), y: 82 }] as const).map((item) => <button key={item.name} type="button" onClick={() => { saveHistory(); setOverlayPosition({ x: 50, y: item.y }) }} className="min-h-9 rounded-lg border border-border text-sm hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{item.name}</button>)}</div><p className="text-xs text-muted-foreground">{local('Or drag the outlined text box on the preview. Keep text inside the center 80% safe area.', 'أو اسحب إطار النص في المعاينة، وأبقِ النص ضمن المنطقة الآمنة الوسطى.', 'Faites glisser le cadre dans l’aperçu et gardez le texte dans la zone centrale sûre.')}</p></div>
 
-              <div className="grid gap-2"><Label>{local('Text background', 'خلفية النص', 'Fond du texte')}</Label><div className="grid grid-cols-3 gap-2">{(['none', 'pill', 'shadow'] as const).map((item) => <button key={item} type="button" aria-pressed={backgroundStyle === item} onClick={() => { saveHistory(); setBackgroundStyle(item) }} className={`min-h-9 rounded-lg border text-sm capitalize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${backgroundStyle === item ? 'border-primary text-primary' : 'border-border'}`}>{item === 'none' ? local('None', 'بدون', 'Aucun') : item === 'pill' ? local('Solid pill', 'خلفية ثابتة', 'Pastille opaque') : local('Shadow', 'ظل', 'Ombre')}</button>)}</div><p className="text-xs text-muted-foreground">{local('Contrast preview: verify the text remains readable on your image.', 'تحقق من وضوح النص فوق صورتك؛ التباين يعتمد على الصورة.', 'Vérifiez la lisibilité sur l’image : le contraste dépend de la photo.')}</p></div>
+              <div className="grid min-w-0 gap-2 rounded-xl border border-border/70 bg-background/30 p-3"><Label>{local('Text background', 'خلفية النص', 'Fond du texte')}</Label><div className="grid grid-cols-3 gap-2">{(['none', 'pill', 'shadow'] as const).map((item) => <button key={item} type="button" aria-pressed={backgroundStyle === item} onClick={() => { saveHistory(); setBackgroundStyle(item) }} className={`min-h-9 rounded-lg border text-sm capitalize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${backgroundStyle === item ? 'border-primary text-primary' : 'border-border'}`}>{item === 'none' ? local('None', 'بدون', 'Aucun') : item === 'pill' ? local('Solid pill', 'خلفية ثابتة', 'Pastille opaque') : local('Shadow', 'ظل', 'Ombre')}</button>)}</div><p className="text-xs text-muted-foreground">{local('Contrast preview: verify the text remains readable on your image.', 'تحقق من وضوح النص فوق صورتك؛ التباين يعتمد على الصورة.', 'Vérifiez la lisibilité sur l’image : le contraste dépend de la photo.')}</p></div>
               {overlayFontSize < 32 && <p role="status" className="text-xs text-amber-600">{local('Small text may be difficult to read on a phone. Try 32 px or larger.', 'قد يصعب قراءة النص الصغير على الهاتف. جرّب ٣٢ بكسل أو أكثر.', 'Un petit texte peut être difficile à lire sur mobile. Essayez 32 px ou plus.')}</p>}
               {overlayText && (overlayPosition.x < 10 || overlayPosition.x > 90 || overlayPosition.y < 10 || overlayPosition.y > 90) && <p role="status" className="text-xs text-amber-600">{local('Text may be outside the recommended safe area.', 'قد يكون النص خارج المنطقة الآمنة الموصى بها.', 'Le texte peut dépasser la zone sûre recommandée.')}</p>}
               {(overlayContrast === null || overlayContrast < 4.5) && <p role="status" className="text-xs text-amber-600">{overlayContrast === null ? local('Image contrast cannot be checked reliably without a background. Add a pill or shadow.', 'لا يمكن فحص التباين بدقة دون خلفية. أضف خلفية أو ظلاً.', 'Le contraste ne peut pas être vérifié sans fond. Ajoutez une pastille ou une ombre.') : local(`Estimated contrast ${overlayContrast.toFixed(1)}:1 is below WCAG AA (4.5:1). Choose another text color.`, `التباين التقديري ${overlayContrast.toFixed(1)}:1 أقل من معيار WCAG AA ‏(4.5:1). اختر لوناً آخر.`, `Contraste estimé ${overlayContrast.toFixed(1)}:1 inférieur au seuil WCAG AA (4,5:1). Choisissez une autre couleur.`)}</p>}
 
                 {/* Font selection */}
-                <div className="grid gap-2">
+                <div className="grid min-w-0 gap-2 rounded-xl border border-border/70 bg-background/30 p-3">
                   <Label>{t('form.visuals.font')}</Label>
-                  <div className="flex gap-2">
+                  <div className="grid min-w-0 grid-cols-3 gap-2">
                     {FONTS.filter((font) => approvedFonts.includes(font.id)).map((f) => (
                       <button
                         key={f.id}
                         type="button"
                       onClick={() => { saveHistory(); setOverlayFont(f.id) }}
                         aria-pressed={overlayFont === f.id}
-                        className={`flex-1 rounded-lg border px-2 py-2 text-center text-sm transition-all ${
+                        className={`min-w-0 rounded-lg border px-1 py-2 text-center text-sm transition-all ${
                           overlayFont === f.id
                             ? 'border-primary bg-primary/10 text-primary'
                             : 'border-border bg-card text-muted-foreground hover:bg-muted'
                         }`}
                         style={{ fontFamily: `"${f.id}", sans-serif` }}
                       >
-                        <span className="block text-lg leading-tight">{f.sample}</span>
+                        <span className="block break-words text-lg leading-tight">{f.sample}</span>
                         <span className="text-[10px] opacity-70">{f.label}</span>
                       </button>
                     ))}
@@ -618,7 +619,7 @@ export default function VisualsClient({ accountKey }: { accountKey: string }) {
                 </div>
 
                 {/* Font size */}
-                <div className="grid gap-2">
+                <div className="grid min-w-0 gap-2 rounded-xl border border-border/70 bg-background/30 p-3">
                   <Label>{t('form.visuals.size')}</Label>
                   <div className="flex gap-1.5">
                     {FONT_SIZES.map((fs) => (
@@ -640,7 +641,7 @@ export default function VisualsClient({ accountKey }: { accountKey: string }) {
                 </div>
 
                 {/* Text color */}
-                <div className="grid gap-2">
+                <div className="grid min-w-0 gap-2 rounded-xl border border-border/70 bg-background/30 p-3">
                   <Label>{t('form.visuals.color')}</Label>
                   <div className="flex gap-2">
                     {TEXT_COLORS.map((c) => (
@@ -689,7 +690,7 @@ export default function VisualsClient({ accountKey }: { accountKey: string }) {
         </div>
 
         {/* Canvas / Preview Panel */}
-        <Card className="overflow-hidden border-border/80 bg-card/70 xl:sticky xl:top-5">
+        <Card className="min-w-0 overflow-hidden border-border/80 bg-card/70 xl:sticky xl:top-5">
           <CardHeader className="flex flex-row items-center justify-between gap-4 border-b border-border/70 py-4">
             <div className="min-w-0">
               <CardTitle className="flex items-center gap-2 text-base">
@@ -757,11 +758,11 @@ export default function VisualsClient({ accountKey }: { accountKey: string }) {
                   style={{ aspectRatio: getExportSize(ratio).width / getExportSize(ratio).height }}
                 />
                 </div>
-                {variations.length > 1 && <div className="mt-3 grid grid-cols-4 gap-2">{variations.map((source, index) => <button key={index} type="button" onClick={() => setImageUrl(source)} aria-label={`Select variation ${index + 1}`} className="overflow-hidden rounded-lg border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><NextImage src={source} alt={`Variation ${index + 1}`} width={120} height={120} unoptimized className="aspect-square w-full object-cover" /></button>)}</div>}
-                {savedVisuals.length > 0 && <section className="mt-4 grid gap-2" aria-label="Saved visual library"><h3 className="text-sm font-semibold">Saved in this browser</h3><div className="grid grid-cols-3 gap-2 sm:grid-cols-5">{savedVisuals.map((saved, index) => <button key={`${saved.savedAt}-${index}`} type="button" onClick={() => { setImageUrl(saved.image); setAltText(saved.alt) }} aria-label={`Open saved visual ${index + 1}: ${saved.alt || 'visual'}`} className="overflow-hidden rounded-lg border border-border text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><NextImage src={saved.image} alt={saved.alt} width={240} height={240} unoptimized className="aspect-square w-full object-cover" /><span className="block truncate px-2 py-1 text-[10px] text-muted-foreground">{saved.width} × {saved.height}</span></button>)}</div></section>}
+                {variations.length > 1 && <div className="mt-3 grid grid-cols-4 gap-2">{variations.map((source, index) => <button key={index} type="button" onClick={() => setImageUrl(source)} aria-label={`Select variation ${index + 1}`} className="min-w-0 overflow-hidden rounded-lg border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><NextImage src={source} alt={`Variation ${index + 1}`} width={120} height={120} unoptimized className="aspect-square h-auto w-full object-cover" /></button>)}</div>}
+                {savedVisuals.length > 0 && <section className="mt-4 grid gap-2" aria-label="Saved visual library"><h3 className="text-sm font-semibold">Saved in this browser</h3><div className="grid grid-cols-3 gap-2 sm:grid-cols-5">{savedVisuals.map((saved, index) => <button key={`${saved.savedAt}-${index}`} type="button" onClick={() => { setImageUrl(saved.image); setAltText(saved.alt) }} aria-label={`Open saved visual ${index + 1}: ${saved.alt || 'visual'}`} className="min-w-0 overflow-hidden rounded-lg border border-border text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><NextImage src={saved.image} alt={saved.alt} width={240} height={240} unoptimized className="aspect-square h-auto w-full object-cover" /><span className="block truncate px-2 py-1 text-[10px] text-muted-foreground">{saved.width} × {saved.height}</span></button>)}</div></section>}
               </div>
             )}
-            {!imageUrl && !isGenerating && savedVisuals.length > 0 && <section className="w-full max-w-xl rounded-xl border border-border bg-card/70 p-4" aria-label={local('Saved visual library', 'معرض التصاميم المحفوظة', 'Bibliothèque visuelle')}><h3 className="mb-3 text-sm font-semibold">{local('Saved in this browser', 'محفوظة على هذا الجهاز', 'Enregistrées sur cet appareil')}</h3><div className="grid grid-cols-3 gap-2 sm:grid-cols-5">{savedVisuals.map((saved, index) => <button key={`${saved.savedAt}-${index}`} type="button" onClick={() => { setImageUrl(saved.image); setVariations([saved.image]); setAltText(saved.alt) }} aria-label={`${local('Open saved visual', 'افتح التصميم المحفوظ', 'Ouvrir le visuel')} ${index + 1}: ${saved.alt || 'visual'}`} className="overflow-hidden rounded-lg border border-border text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><NextImage src={saved.image} alt={saved.alt} width={240} height={240} unoptimized className="aspect-square w-full object-cover" /><span className="block truncate px-2 py-1 text-[10px] text-muted-foreground">{saved.width} x {saved.height}</span></button>)}</div></section>}
+            {!imageUrl && !isGenerating && savedVisuals.length > 0 && <section className="w-full max-w-xl rounded-xl border border-border bg-card/70 p-4" aria-label={local('Saved visual library', 'معرض التصاميم المحفوظة', 'Bibliothèque visuelle')}><h3 className="mb-3 text-sm font-semibold">{local('Saved in this browser', 'محفوظة على هذا الجهاز', 'Enregistrées sur cet appareil')}</h3><div className="grid grid-cols-3 gap-2 sm:grid-cols-5">{savedVisuals.map((saved, index) => <button key={`${saved.savedAt}-${index}`} type="button" onClick={() => { setImageUrl(saved.image); setVariations([saved.image]); setAltText(saved.alt) }} aria-label={`${local('Open saved visual', 'افتح التصميم المحفوظ', 'Ouvrir le visuel')} ${index + 1}: ${saved.alt || 'visual'}`} className="min-w-0 overflow-hidden rounded-lg border border-border text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><NextImage src={saved.image} alt={saved.alt} width={240} height={240} unoptimized className="aspect-square h-auto w-full object-cover" /><span className="block truncate px-2 py-1 text-[10px] text-muted-foreground">{saved.width} x {saved.height}</span></button>)}</div></section>}
           </CardContent>
         </Card>
       </div>
