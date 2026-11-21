@@ -41,9 +41,8 @@ async function generateReply(message: GenerateReplyMessage) {
   if (!response.ok) {
     if (response.status === 401) {
       return {
-        ok: true,
-        replies: generateDemoReplies(message.customerMessage, message.language),
-        warning: "Demo replies shown because the website session is not signed in.",
+        ok: false,
+        error: "Sign in to your MENA AI account before generating replies.",
       }
     }
 
@@ -68,20 +67,4 @@ async function markExtensionConnected(server: string) {
     method: "POST",
     credentials: "include",
   })
-}
-
-function generateDemoReplies(customerMessage: string, language: string) {
-  if (language.toLowerCase() === "arabic") {
-    return [
-      `أهلاً! شكراً لتواصلك معنا. بخصوص "${customerMessage.slice(0, 45)}..." نقدر نساعدك، ابعث لنا التفاصيل ونرد عليك بأسرع وقت.`,
-      "مرحباً، يسعدنا خدمتك. ممكن ترسل لنا طلبك أو المقاس/اللون المطلوب حتى نأكد لك التوفر والسعر؟",
-      "أهلاً وسهلاً! وصلتنا رسالتك، وسنراجع التفاصيل ونرجع لك خلال دقائق إن شاء الله.",
-    ]
-  }
-
-  return [
-    `Hi! Thanks for reaching out. Regarding "${customerMessage.slice(0, 45)}..." we can help. Send us the details and we will reply shortly.`,
-    "Hello, happy to help. Could you send the product, size, or option you want so we can confirm availability and price?",
-    "Thanks for your message. We received it and will get back to you with the details in a few minutes.",
-  ]
 }

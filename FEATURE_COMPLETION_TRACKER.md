@@ -125,5 +125,7 @@ Start only after Step 4. Follow the staged direction in [FEATURE_GAP_AND_CONVERS
 - Checked products/calendar/conversations GET and valid post/reply/image POST requests without a session: **401** as expected. This confirms unauthenticated access is rejected; it does not verify saved data or successful AI generation.
 - The local server could not reach Supabase from the restricted sandbox (`EACCES`); the development rate limiter logged a remote RPC failure and failed open as coded for development. Do not treat this as production verification.
 - Playwright/Puppeteer are not installed in the repo, so visual/browser interaction testing has not yet been run.
+- Audited the extension response path and found it returned hard-coded demo replies when the API responded 401. Removed that fallback; unauthenticated extension requests now show a sign-in error and never present canned text as AI output.
+- Chrome production extension build: **PASS**. Checked the generated background bundle: the old demo-reply function is absent and the sign-in error is present.
 - **Step 2 remains in progress:** persistent CRUD, authenticated dashboard flows, provider generation, profile/catalog/calendar/inbox saves, and extension behavior need a real test session and reachable external services. No credentials were printed or used for a live paid generation.
 - Next: enable a safe authenticated test setup and continue the route-by-route workflow sequence; record and fix defects before the LLM/RAG phase.
