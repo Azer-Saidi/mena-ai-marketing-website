@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import Link from 'next/link'
-import { Copy, FileText, Plus } from 'lucide-react'
+import { Copy, FileText, Loader2, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useApp } from '@/components/providers'
 import { resolveApiError } from '@/lib/resolve-api-message'
@@ -25,12 +25,13 @@ const statusStyles: Record<SavedPost['status'], string> = {
   failed: 'border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-400',
 }
 
-export function SavedPostsView() {
+export function LatestPostsView() {
   const { t, lang } = useApp()
   const [posts, setPosts] = React.useState<SavedPost[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
   const [isDemo, setIsDemo] = React.useState(false)
   const [error, setError] = React.useState('')
+  const [deletingPostId, setDeletingPostId] = React.useState<string | null>(null)
 
   const loadPosts = React.useCallback(async () => {
     setIsLoading(true)
@@ -42,11 +43,11 @@ export function SavedPostsView() {
         window.location.href = '/login?next=/dashboard/posts'
         return
       }
-      if (!response.ok) throw new Error(resolveApiError(data, t) || t('form.savedPosts.loadFailed'))
+      if (!response.ok) throw new Error(resolveApiError(data, t) || t('form.latestPosts.loadFailed'))
       setPosts(Array.isArray(data.posts) ? data.posts : [])
       setIsDemo(data.isDemo === true)
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : t('form.savedPosts.loadFailed'))
+      setError(loadError instanceof Error ? loadError.message : t('form.latestPosts.loadFailed'))
     } finally {
       setIsLoading(false)
     }
@@ -66,6 +67,30 @@ export function SavedPostsView() {
     }
   }
 
+  const deletePost = async (post: SavedPost) => {
+    if (!window.confirm(t('form.latestPosts.confirmDelete', { title: post.title }))) return
+
+    setDeletingPostId(post.id)
+    try {
+      const response = await fetch(`/api/calendar/${post.id}`, { method: 'DELETE' })
+      const data = await response.json().catch(() => ({}))
+      if (response.status === 401) {
+        window.location.href = '/login?next=/dashboard/posts'
+        return
+      }
+      if (!response.ok) {
+        throw new Error(resolveApiError(data, t) || t('form.latestPosts.deleteFailed'))
+      }
+
+      setPosts((current) => current.filter((item) => item.id !== post.id))
+      toast.success(t('form.latestPosts.deleted'))
+    } catch (deleteError) {
+      toast.error(deleteError instanceof Error ? deleteError.message : t('form.latestPosts.deleteFailed'))
+    } finally {
+      setDeletingPostId(null)
+    }
+  }
+
   return (
     <div className="grid gap-5">
       <section className="flex justify-end">
@@ -80,7 +105,7 @@ export function SavedPostsView() {
 
       {isDemo && (
         <p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-800 dark:text-amber-300">
-          {t('form.savedPosts.demoHint')}
+          {t('form.latestPosts.demoHint')}
         </p>
       )}
 
@@ -99,8 +124,8 @@ export function SavedPostsView() {
       ) : posts.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border bg-card px-5 py-12 text-center">
           <FileText className="mx-auto size-8 text-muted-foreground" />
-          <h2 className="mt-3 font-heading text-lg font-semibold">{t(isDemo ? 'form.savedPosts.demoEmptyTitle' : 'form.savedPosts.emptyTitle')}</h2>
-          <p className="mx-auto mt-1 max-w-lg text-sm text-muted-foreground">{t(isDemo ? 'form.savedPosts.demoHint' : 'form.savedPosts.emptyDescription')}</p>
+          <h2 className="mt-3 font-heading text-lg font-semibold">{t(isDemo ? 'form.latestPosts.demoEmptyTitle' : 'form.latestPosts.emptyTitle')}</h2>
+          {!isDemo && <p className="mx-auto mt-1 max-w-lg text-sm text-muted-foreground">{t('form.latestPosts.emptyDescription')}</p>}
           {!isDemo && (
             <Link href="/dashboard/post-generator" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">
               <Plus className="size-4" />{t('form.post.generate')}
@@ -108,32 +133,36 @@ export function SavedPostsView() {
           )}
         </div>
       ) : (
-        <section className="grid gap-4" aria-label={t('form.savedPosts.title')}>
+        <section className="grid gap-4" aria-label={t('form.latestPosts.title')}>
           {posts.map((post) => (
             <article key={post.id} className="grid gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h2 className="truncate font-heading text-lg font-semibold">{post.title}</h2>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {post.platform.replaceAll('_', ' ')} · {new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }).format(new Date(post.updated_at || post.created_at))}
-                    {post.scheduled_for && ` · ${t('form.savedPosts.scheduledFor', { date: new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(post.scheduled_for)) })}`}
+                    {post.platform.replaceAll('_', ' ')} · {new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }).format(new Date(post.created_at))}
+                    {post.scheduled_for && ` · ${t('form.latestPosts.scheduledFor', { date: new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(post.scheduled_for)) })}`}
                   </p>
                 </div>
                 <span className={`inline-flex min-h-7 items-center rounded-full border px-2.5 text-xs font-medium ${statusStyles[post.status]}`}>
                   {t(`form.calendar.status.${post.status}`)}
                 </span>
               </div>
-              <p className="whitespace-pre-wrap break-words text-sm leading-6 text-foreground/90">{post.content || t('form.savedPosts.emptyContent')}</p>
-              {post.content && (
-                <div className="flex justify-end border-t border-border/60 pt-3">
+              <p className="whitespace-pre-wrap break-words text-sm leading-6 text-foreground/90">{post.content || t('form.latestPosts.emptyContent')}</p>
+              <div className="flex flex-wrap justify-end gap-2 border-t border-border/60 pt-3">
+                {post.content && (
                   <button type="button" onClick={() => void copyPost(post.content)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                     <Copy className="size-4" />{t('form.common.copy')}
                   </button>
-                </div>
-              )}
+                )}
+                <button type="button" disabled={deletingPostId === post.id} onClick={() => void deletePost(post)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-destructive/30 px-3 text-sm font-medium text-destructive hover:bg-destructive/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-wait disabled:opacity-60">
+                  {deletingPostId === post.id ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
+                  {t('form.latestPosts.delete')}
+                </button>
+              </div>
             </article>
           ))}
-          <p className="text-center text-xs text-muted-foreground">{t('form.savedPosts.limitHint')}</p>
+          <p className="text-center text-xs text-muted-foreground">{t('form.latestPosts.limitHint')}</p>
         </section>
       )}
     </div>
