@@ -239,6 +239,11 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
       const response = await fetch(`/api/conversations/${id}`, {
         method: 'DELETE',
       })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        throw new Error(resolveApiError(data, t) || t('form.inbox.error.deleteFailed'))
+      }
+
       if (response.ok) {
         setConversations((prev) => prev.filter((c) => c.id !== id))
         if (selectedId === id) {
@@ -246,8 +251,8 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
           setSelectedId(remaining.length > 0 ? remaining[0].id : null)
         }
       }
-    } catch (e) {
-      console.error(e)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('form.inbox.error.deleteFailed'))
     }
   }
 
