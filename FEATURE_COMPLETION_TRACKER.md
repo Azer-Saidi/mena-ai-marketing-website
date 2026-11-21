@@ -1,0 +1,129 @@
+# MENA AI feature completion tracker
+
+**Goal:** Finish and verify the features already presented on the site before beginning the LLM/RAG/agentic AI expansion.
+**Working rule:** A route existing in code does not count as a working feature. Each workflow must be exercised with real persistence and clear success/error states.
+**Status:** Step 1 complete. Step 2 — end-to-end workflow verification in progress.
+
+## Definition of done for an existing feature
+
+- A user can reach and complete the feature's primary workflow.
+- Data saves to and reloads from the correct account/workspace.
+- Loading, empty, validation, provider, and network failures are understandable and recoverable.
+- No fake/demo output is presented as real production data or AI output.
+- Account and workspace boundaries are enforced on server-side reads and writes.
+- The feature works at desktop and phone widths and in supported languages/RTL layouts.
+- Any third-party integration is either verified end-to-end or clearly identified as a manual handoff.
+
+## Step 1 — Inventory the website's current features
+
+**Goal:** Map each advertised/dashboard feature to its UI, API/data source, external dependency, and end-to-end check.
+
+### Current dashboard feature map
+
+| Feature area | Current route/component/API found | What needs verification |
+|---|---|---|
+| Authentication | `/login`, `/register`, auth actions/callback | Register, sign in/out, session persistence, redirects, invalid credentials, recovery if implemented |
+| Dashboard/home | `/dashboard`, dashboard components | Real metrics, empty states, onboarding completion, links to correct next actions |
+| Business profile/onboarding | `/dashboard/profile`, profile actions/wizard | Save/reload all fields, validation, inline/select behavior, completion gate and localization |
+| Post generator | `/dashboard/post-generator`, `POST /api/generate-post` | Real provider output, profile context, error/usage handling, save/edit/calendar flow |
+| Visual generation | `/dashboard/visuals`, `POST /api/generate-image` | Real image provider, download/save behavior, provider errors and usage accounting |
+| Reply generator | `/dashboard/reply-bot`, `POST /api/generate-reply` | Exactly three distinct suggestions, profile/product grounding claims, errors, save-to-inbox behavior |
+| Inbox | `/dashboard/inbox`, `/api/conversations` | Create/list/update/delete if supported, filters, reply persistence, empty/loading/error states, account isolation |
+| Content calendar | `/dashboard/calendar`, `/api/calendar` | Create/edit/delete/schedule persistence, local timezone behavior, and honest manual-vs-automatic publishing status |
+| Products/catalog | `/dashboard/products`, `/api/products`, `/api/products/sync` | CRUD, imports/sync, duplicate/invalid rows, stale-data state, and use of catalog facts in AI |
+| Browser extension | `extension/`, `/api/extension/connect` | Installation, authentication/connection, actual supported browser workflow, reconnect and disconnect behavior |
+| Public marketing site | `/`, marketing components | Navigation/CTAs, demo, forms, mobile layout, translated copy, claim-to-feature accuracy |
+
+This inventory is based on repository routes/components, not a claim that the workflows have passed. The separate production-readiness document records older known gaps; those findings must be rechecked against the current code before being treated as current.
+
+### Dependencies to account for
+
+- Supabase provides authentication and persistent application data.
+- Text generation depends on the selected provider/model and its server-side API key.
+- Image generation depends on its configured provider/key.
+- Product sync depends on configured credentials and the supported source format.
+- Direct publishing, social inbox ingestion, billing, and other third-party behavior must not be assumed from a UI label; verify the implementation and provider authorization.
+- The repository has lint, build, and i18n validation scripts, but no general test script in `package.json`.
+
+### Step 1 exit checklist
+
+- [x] Map the main routes, components, and API endpoints.
+- [x] Identify required service families without exposing secret values.
+- [x] Record known product claims that need end-to-end proof.
+- [x] Run baseline lint, build, and localization validation; record exact results below.
+- [x] Confirm local service environment variable names without printing credential values; validity still needs live checks.
+- [x] Prioritize a full end-to-end check sequence for each workflow.
+
+### Baseline check results
+
+- `pnpm` is declared by the project but is not available on this terminal's PATH. Node, npm, and the repository's local binaries are available; checks were run with those local binaries.
+- `node scripts/validate-i18n.mjs`: **PASS** — English, Arabic, and French each contain 714 translation keys.
+- Local ESLint binary: **PASS with 24 warnings, 0 errors.** Warnings include unused variables, React effect/state patterns, and render purity in API/dashboard/components. Track and fix the ones affecting real workflows; avoid broad unrelated cleanup.
+- Local Next.js production build: **PASS** after allowing the build to fetch the Google Fonts used by `app/layout.tsx`. The restricted first attempt failed only because the sandbox could not reach Google Fonts; compilation, TypeScript, static generation, and route collection passed with network access.
+- `.env.local` includes variable names for Supabase, text-AI providers, image generation, and optional rate limiting. Values were not displayed; presence does not confirm the credentials are valid or the remote services are reachable.
+- Current route inventory was confirmed in the production build: public site, auth, dashboard, profile, post generator, visuals, reply bot, inbox, calendar, products, and their API route families compile.
+
+### Step 1 exit decision
+
+Inventory, dependencies, baseline checks, and workflow sequence are recorded. Proceeding to Step 2, beginning with local HTTP smoke checks and then real authenticated workflows where service credentials and an owner test account permit.
+
+## Step 2 — Verify all current workflows end-to-end
+
+Do not start RAG/agentic implementation until the existing product's core paths are either verified or documented as blocked by a real external dependency.
+
+Recommended order:
+
+1. Register/sign in, sign out, refresh the session, and verify protected-route behavior.
+2. Complete and edit the business profile; confirm fields persist after navigation/reload.
+3. Add/edit/remove a product and import/sync a supported catalog.
+4. Generate a post with a real provider; save it and confirm it appears in the calendar.
+5. Generate a real visual; download or save it and confirm errors are truthful when provider setup is missing.
+6. Generate three reply options, select/save one to the inbox, reopen it, and verify facts are grounded in supported data.
+7. Create, update, schedule, and remove a calendar entry; verify timezone and manual publishing language.
+8. Add and manage an inbox conversation; verify its reply and status persist.
+9. Connect the browser extension and complete only the workflow the extension actually supports.
+10. Walk the public site on desktop/mobile, every CTA, language switch, registration, and demo.
+11. Repeat critical data workflows with a second user to check tenant separation.
+
+For each check, record: device/browser, account/configuration assumptions, steps, expected result, actual result, evidence, defect severity, owner, and fix/verification status. Never store API keys, passwords, private customer messages, or personally identifying data in this document.
+
+## Step 3 — Fix verified defects and close feature gaps
+
+Prioritize in this order:
+
+1. Data loss, cross-account exposure, authentication/session failures, or misleading outputs.
+2. Core workflows that cannot complete or persist.
+3. Broken actions, forms, buttons, loading states, validation, and error recovery.
+4. Inaccurate feature claims, incomplete localization, and mobile usability.
+5. Lower-priority polish that does not block the user outcome.
+
+For each defect, add the reproduction and expected behavior here, make the smallest focused change, verify the full affected workflow, and push the completed change as requested.
+
+## Step 4 — Confirm product readiness
+
+- All core workflows pass on a real configured local environment.
+- Known external dependencies and manual steps are clearly described.
+- No unresolved critical/high-severity defects remain in core paths.
+- Recheck auth/tenant boundaries, persistence, localization, responsive layouts, and truthful feature claims.
+- Update the product plan and this tracker with what passed, what is blocked, and what remains.
+
+## Step 5 — Start the LLM, RAG, and agentic AI expansion
+
+Start only after Step 4. Follow the staged direction in [FEATURE_GAP_AND_CONVERSION_PLAN.md](FEATURE_GAP_AND_CONVERSION_PLAN.md): reliable LLM workflows → business-grounded RAG → workflow copilot → controlled agent actions with owner approvals.
+
+## Progress log
+
+### 21 November 2026 — Step 1 completed; Step 2 started
+
+- Mapped dashboard routes, UI components, and API endpoint families from the current repository.
+- Confirmed the project has lint/build/i18n validation scripts and no general automated test script.
+- Identified Supabase, text-generation, image-generation, and catalog-sync dependencies.
+- Baseline i18n passed; lint passed with 24 warnings and no errors; production build passed with network access to Google Fonts.
+- `pnpm` is missing from PATH; repository-local Node binaries were used for validation.
+- Started the local app and smoke-checked the landing page, login, and register: **200**.
+- Checked all dashboard routes without a session: protected routes redirected to login (**307**).
+- Checked products/calendar/conversations GET and valid post/reply/image POST requests without a session: **401** as expected. This confirms unauthenticated access is rejected; it does not verify saved data or successful AI generation.
+- The local server could not reach Supabase from the restricted sandbox (`EACCES`); the development rate limiter logged a remote RPC failure and failed open as coded for development. Do not treat this as production verification.
+- Playwright/Puppeteer are not installed in the repo, so visual/browser interaction testing has not yet been run.
+- **Step 2 remains in progress:** persistent CRUD, authenticated dashboard flows, provider generation, profile/catalog/calendar/inbox saves, and extension behavior need a real test session and reachable external services. No credentials were printed or used for a live paid generation.
+- Next: enable a safe authenticated test setup and continue the route-by-route workflow sequence; record and fix defects before the LLM/RAG phase.
