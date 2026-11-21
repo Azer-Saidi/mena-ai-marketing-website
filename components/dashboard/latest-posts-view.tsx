@@ -2,7 +2,8 @@
 
 import * as React from 'react'
 import Link from 'next/link'
-import { Copy, FileText, Loader2, Plus, Trash2 } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { Copy, FileText, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { useApp } from '@/components/providers'
 import { resolveApiError } from '@/lib/resolve-api-message'
@@ -18,6 +19,22 @@ type SavedPost = {
   updated_at: string
 }
 
+type PostEditDraft = {
+  title: string
+  content: string
+  platform: string
+  scheduledFor: string
+}
+
+function toLocalDateTimeValue(dateValue: string | null) {
+  if (!dateValue) return ''
+  const date = new Date(dateValue)
+  if (Number.isNaN(date.getTime())) return ''
+  const localDate = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+  const localTime = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+  return `${localDate}T${localTime}`
+}
+
 const statusStyles: Record<SavedPost['status'], string> = {
   draft: 'border-border bg-muted text-muted-foreground',
   scheduled: 'border-primary/20 bg-primary/10 text-primary',
@@ -26,12 +43,16 @@ const statusStyles: Record<SavedPost['status'], string> = {
 }
 
 export function LatestPostsView() {
+  const router = useRouter()
   const { t, lang } = useApp()
   const [posts, setPosts] = React.useState<SavedPost[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
   const [isDemo, setIsDemo] = React.useState(false)
   const [error, setError] = React.useState('')
   const [deletingPostId, setDeletingPostId] = React.useState<string | null>(null)
+  const [editingPostId, setEditingPostId] = React.useState<string | null>(null)
+  const [editDraft, setEditDraft] = React.useState<PostEditDraft | null>(null)
+  const [savingPostId, setSavingPostId] = React.useState<string | null>(null)
 
   const loadPosts = React.useCallback(async () => {
     setIsLoading(true)
@@ -40,7 +61,7 @@ export function LatestPostsView() {
       const response = await fetch('/api/calendar?mode=library')
       const data = await response.json()
       if (response.status === 401) {
-        window.location.href = '/login?next=/dashboard/posts'
+        router.replace('/login?next=/dashboard/posts')
         return
       }
       if (!response.ok) throw new Error(resolveApiError(data, t) || t('form.latestPosts.loadFailed'))
@@ -51,7 +72,7 @@ export function LatestPostsView() {
     } finally {
       setIsLoading(false)
     }
-  }, [t])
+  }, [router, t])
 
   React.useEffect(() => {
     const request = window.setTimeout(() => void loadPosts(), 0)
@@ -75,7 +96,7 @@ export function LatestPostsView() {
       const response = await fetch(`/api/calendar/${post.id}`, { method: 'DELETE' })
       const data = await response.json().catch(() => ({}))
       if (response.status === 401) {
-        window.location.href = '/login?next=/dashboard/posts'
+        router.replace('/login?next=/dashboard/posts')
         return
       }
       if (!response.ok) {
@@ -88,6 +109,61 @@ export function LatestPostsView() {
       toast.error(deleteError instanceof Error ? deleteError.message : t('form.latestPosts.deleteFailed'))
     } finally {
       setDeletingPostId(null)
+    }
+  }
+
+  const startEditing = (post: SavedPost) => {
+    setEditingPostId(post.id)
+    setEditDraft({
+      title: post.title,
+      content: post.content,
+      platform: post.platform,
+      scheduledFor: toLocalDateTimeValue(post.scheduled_for),
+    })
+  }
+
+  const cancelEditing = () => {
+    setEditingPostId(null)
+    setEditDraft(null)
+  }
+
+  const savePost = async (event: React.FormEvent<HTMLFormElement>, post: SavedPost) => {
+    event.preventDefault()
+    if (!editDraft) return
+    if (!editDraft.title.trim() || !editDraft.content.trim()) {
+      toast.error(t('form.latestPosts.fieldsRequired'))
+      return
+    }
+
+    setSavingPostId(post.id)
+    try {
+      const response = await fetch(`/api/calendar/${post.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: editDraft.title.trim(),
+          content: editDraft.content.trim(),
+          platform: editDraft.platform,
+          scheduledFor: editDraft.scheduledFor ? new Date(editDraft.scheduledFor).toISOString() : null,
+          status: editDraft.scheduledFor ? 'scheduled' : post.status === 'scheduled' ? 'draft' : post.status,
+        }),
+      })
+      const data = await response.json().catch(() => ({}))
+      if (response.status === 401) {
+        router.replace('/login?next=/dashboard/posts')
+        return
+      }
+      if (!response.ok) {
+        throw new Error(resolveApiError(data, t) || t('form.latestPosts.saveFailed'))
+      }
+
+      setPosts((current) => current.map((item) => (item.id === post.id ? data.item : item)))
+      cancelEditing()
+      toast.success(t('form.latestPosts.updated'))
+    } catch (saveError) {
+      toast.error(saveError instanceof Error ? saveError.message : t('form.latestPosts.saveFailed'))
+    } finally {
+      setSavingPostId(null)
     }
   }
 
@@ -148,11 +224,51 @@ export function LatestPostsView() {
                   {t(`form.calendar.status.${post.status}`)}
                 </span>
               </div>
-              <p className="whitespace-pre-wrap break-words text-sm leading-6 text-foreground/90">{post.content || t('form.latestPosts.emptyContent')}</p>
+              {editingPostId === post.id && editDraft ? (
+                <form className="grid gap-4 rounded-xl border border-border bg-muted/20 p-4" onSubmit={(event) => void savePost(event, post)}>
+                  <label className="grid gap-1.5 text-sm font-medium">
+                    {t('form.latestPosts.editTitle')}
+                    <input required maxLength={160} value={editDraft.title} onChange={(event) => setEditDraft({ ...editDraft, title: event.target.value })} className="min-h-11 rounded-lg border border-input bg-background px-3 font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+                  </label>
+                  <label className="grid gap-1.5 text-sm font-medium">
+                    {t('form.latestPosts.editCaption')}
+                    <textarea required rows={6} value={editDraft.content} onChange={(event) => setEditDraft({ ...editDraft, content: event.target.value })} className="min-h-32 resize-y rounded-lg border border-input bg-background px-3 py-2 font-normal leading-6 outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+                  </label>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="grid gap-1.5 text-sm font-medium">
+                      {t('form.post.platform')}
+                      <select value={editDraft.platform} onChange={(event) => setEditDraft({ ...editDraft, platform: event.target.value })} className="min-h-11 rounded-lg border border-input bg-background px-3 font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                        <option value="instagram">{t('form.option.platform.instagram')}</option>
+                        <option value="facebook">{t('form.option.platform.facebook')}</option>
+                        <option value="whatsapp_status">{t('form.option.platform.whatsapp')}</option>
+                      </select>
+                    </label>
+                    <label className="grid gap-1.5 text-sm font-medium">
+                      {t('form.latestPosts.scheduleDate')}
+                      <input type="datetime-local" value={editDraft.scheduledFor} onChange={(event) => setEditDraft({ ...editDraft, scheduledFor: event.target.value })} className="min-h-11 rounded-lg border border-input bg-background px-3 font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+                    </label>
+                  </div>
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <button type="button" onClick={cancelEditing} disabled={savingPostId === post.id} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-muted disabled:opacity-60">
+                      <X className="size-4" />{t('form.common.cancel')}
+                    </button>
+                    <button type="submit" disabled={savingPostId === post.id} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-wait disabled:opacity-60">
+                      {savingPostId === post.id && <Loader2 className="size-4 animate-spin" />}{t(savingPostId === post.id ? 'form.latestPosts.saving' : 'form.common.save')}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <p className="whitespace-pre-wrap break-words text-sm leading-6 text-foreground/90">{post.content || t('form.latestPosts.emptyContent')}</p>
+              )}
               <div className="flex flex-wrap justify-end gap-2 border-t border-border/60 pt-3">
-                {post.content && (
+                {post.content && editingPostId !== post.id && (
                   <button type="button" onClick={() => void copyPost(post.content)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                     <Copy className="size-4" />{t('form.common.copy')}
+                  </button>
+                )}
+                {editingPostId !== post.id && (
+                  <button type="button" onClick={() => startEditing(post)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                    <Pencil className="size-4" />{t('form.latestPosts.edit')}
                   </button>
                 )}
                 <button type="button" disabled={deletingPostId === post.id} onClick={() => void deletePost(post)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-destructive/30 px-3 text-sm font-medium text-destructive hover:bg-destructive/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-wait disabled:opacity-60">

@@ -117,8 +117,9 @@ Start only after Step 4. Follow the staged direction in [FEATURE_GAP_AND_CONVERS
 
 - Added `/dashboard/posts` so signed-in users can find their newest drafts, scheduled posts, and published posts in one place. The user-scoped library API returns up to 50 posts ordered by creation time; calendar scheduling remains a planning reminder and does not publish automatically.
 - Added a per-post delete button with confirmation, loading feedback, and localized success/error messages. The existing delete endpoint scopes deletion to the authenticated user's post.
+- Added an inline edit form for title, caption, platform, and optional schedule time. Saving uses the existing authenticated, user-scoped PATCH endpoint; removing a schedule from a scheduled post returns it to draft.
 - Added English, Arabic, and French labels plus explicit demo-mode messaging. When Supabase is not configured, the page does not pretend generated posts were saved.
-- Targeted ESLint, TypeScript, i18n validation, and `git diff --check` pass. End-to-end saved-post and deletion verification still needs an authenticated account with reachable Supabase.
+- Targeted ESLint, TypeScript, i18n validation, and `git diff --check` pass. End-to-end saved-post, edit, and deletion verification still needs an authenticated account with reachable Supabase.
 
 ### 21 November 2026 — Step 1 completed; Step 2 started
 
