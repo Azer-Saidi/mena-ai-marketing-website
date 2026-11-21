@@ -101,6 +101,8 @@ export function PostGeneratorForm() {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
+            title: topic.trim(),
+            content: draft,
             status: nextStatus,
             scheduledFor:
               nextStatus === 'scheduled' ? new Date(scheduledFor).toISOString() : null,
@@ -119,7 +121,7 @@ export function PostGeneratorForm() {
         setError(err instanceof Error ? err.message : t('api.error.updatePostFailed'))
       }
     },
-    [postId, scheduledFor, t],
+    [draft, postId, scheduledFor, t, topic],
   )
 
   const isArabic = language === 'Arabic'
