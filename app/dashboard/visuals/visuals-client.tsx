@@ -32,13 +32,6 @@ const STYLES = [
   { id: 'luxury', labelKey: 'form.visuals.style.luxury' as const, emoji: '✨' },
 ] as const
 
-const SIZES = [
-  { id: 'square', labelKey: 'form.visuals.size.square' as const, ratio: '1:1' },
-  { id: 'portrait', labelKey: 'form.visuals.size.portrait' as const, ratio: '3:4' },
-  { id: 'landscape', labelKey: 'form.visuals.size.landscape' as const, ratio: '4:3' },
-  { id: 'story', labelKey: 'form.visuals.size.story' as const, ratio: '9:16' },
-] as const
-
 const FONTS = [
   { id: 'Cairo', label: 'Cairo', sample: 'أهلاً' },
   { id: 'Amiri', label: 'Amiri', sample: 'أهلاً' },
@@ -59,7 +52,6 @@ export default function VisualsClient() {
   const { t } = useApp()
   const [prompt, setPrompt] = React.useState('')
   const [style, setStyle] = React.useState('modern')
-  const [size, setSize] = React.useState('square')
   const [isGenerating, setIsGenerating] = React.useState(false)
   const [imageUrl, setImageUrl] = React.useState<string | null>(null)
   const [warning, setWarning] = React.useState<string | null>(null)
@@ -86,7 +78,7 @@ export default function VisualsClient() {
       const res = await fetch('/api/generate-image', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt, style, size }),
+        body: JSON.stringify({ prompt, style }),
       })
 
       const data = await res.json()
@@ -283,25 +275,7 @@ export default function VisualsClient() {
                 </div>
               </div>
 
-              {/* Size Selection */}
-              <div className="grid gap-2">
-                <Label>{t('form.visuals.size')}</Label>
-                <div className="flex flex-wrap gap-2">
-                  {SIZES.map((s) => (
-                    <button
-                      key={s.id}
-                      onClick={() => setSize(s.id)}
-                      className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-all ${
-                        size === s.id
-                          ? 'border-primary bg-primary/10 text-primary'
-                          : 'border-border bg-card text-muted-foreground hover:bg-muted'
-                      }`}
-                    >
-                      {t(s.labelKey)} ({s.ratio})
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <p className="text-xs text-muted-foreground">{t('form.visuals.autoSizeNotice')}</p>
 
               <Button
                 onClick={handleGenerate}

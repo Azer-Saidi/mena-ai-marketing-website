@@ -9,7 +9,6 @@ import { isSupabaseConfigured } from '@/lib/supabase/config'
 type GenerateImageRequest = {
   prompt?: string
   style?: string
-  size?: string
 }
 
 const STYLE_ENHANCERS: Record<string, string> = {
@@ -23,12 +22,8 @@ const STYLE_ENHANCERS: Record<string, string> = {
     'luxury premium aesthetic, elegant composition, rich textures, gold accents, marble surfaces, high-quality social media photography',
 }
 
-const ASPECT_RATIOS: Record<string, string> = {
-  square: '1:1',
-  portrait: '3:4',
-  landscape: '4:3',
-  story: '9:16',
-}
+const CLOUDFLARE_IMAGE_MODEL =
+  process.env.CLOUDFLARE_IMAGE_MODEL || '@cf/black-forest-labs/flux-1-schnell'
 
 export async function POST(request: Request) {
   const ipRateLimit = await enforceIpRateLimit(request, 'generateImage')
@@ -47,7 +42,6 @@ export async function POST(request: Request) {
 
   const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : ''
   const style = typeof body.style === 'string' ? body.style.toLowerCase() : 'modern'
-  const size = typeof body.size === 'string' ? body.size.toLowerCase() : 'square'
 
   if (!prompt) {
     return apiError(ApiErrorCode.PROMPT_REQUIRED, 400)
@@ -69,39 +63,32 @@ export async function POST(request: Request) {
   const userRateLimit = await enforceUserRateLimit(user.id, 'generateImage')
   if (userRateLimit) return userRateLimit
 
-  const apiKey = process.env.GEMINI_API_KEY
-  const model = process.env.GEMINI_IMAGE_MODEL || 'gemini-3.1-flash-lite-image'
+  const apiToken = process.env.CLOUDFLARE_API_TOKEN
+  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID
 
-  if (!apiKey) {
+  if (!apiToken || !accountId) {
     return apiError(ApiErrorCode.AI_CONFIGURATION_ERROR, 503)
   }
 
   const styleEnhancer = STYLE_ENHANCERS[style] || STYLE_ENHANCERS.modern
   const enhancedPrompt = `${prompt}. ${styleEnhancer}`
-  const aspectRatio = ASPECT_RATIOS[size] || ASPECT_RATIOS.square
 
   try {
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+      `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/${encodeURIComponent(CLOUDFLARE_IMAGE_MODEL).replaceAll('%2F', '/')}`,
       {
         method: 'POST',
         headers: {
-          'x-goog-api-key': apiKey,
+          Authorization: `Bearer ${apiToken}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: enhancedPrompt }] }],
-          generationConfig: {
-            responseModalities: ['IMAGE'],
-            imageConfig: { aspectRatio, imageSize: '1K' },
-          },
-        }),
+        body: JSON.stringify({ prompt: enhancedPrompt, steps: 4 }),
       },
     )
 
     if (!response.ok) {
       if (response.status === 429) return apiError(ApiErrorCode.AI_PROVIDER_RATE_LIMIT, 429)
-      console.error('[Gemini image] provider request failed:', response.status)
+      console.error('[Cloudflare image] provider request failed:', response.status)
       return apiError(
         response.status === 400 || response.status === 401 || response.status === 403
           ? ApiErrorCode.AI_CONFIGURATION_ERROR
@@ -111,37 +98,30 @@ export async function POST(request: Request) {
     }
 
     const data = await response.json()
-    const imageParts = Array.isArray(data?.candidates)
-      ? data.candidates.flatMap((candidate: { content?: { parts?: unknown[] } }) => candidate.content?.parts ?? [])
-      : []
-    const imagePart = imageParts.find(
-      (part: unknown): part is { inlineData: { data: string; mimeType?: string } } =>
-        typeof part === 'object' &&
-        part !== null &&
-        'inlineData' in part &&
-        typeof part.inlineData === 'object' &&
-        part.inlineData !== null &&
-        'data' in part.inlineData &&
-        typeof part.inlineData.data === 'string',
-    )
+    const image =
+      typeof data?.result?.image === 'string'
+        ? data.result.image
+        : typeof data?.image === 'string'
+          ? data.image
+          : null
 
-    if (!imagePart) {
-      throw new AiProviderError(ApiErrorCode.AI_MALFORMED_RESPONSE, 'Gemini returned no image data.')
+    if (!image) {
+      throw new AiProviderError(ApiErrorCode.AI_MALFORMED_RESPONSE, 'Cloudflare returned no image data.')
     }
 
     await supabase.from('usage_logs').insert({
       user_id: user.id,
       feature: 'generate_image',
-      model: `google:${model}`,
+      model: `cloudflare:${CLOUDFLARE_IMAGE_MODEL}`,
     })
 
     return NextResponse.json({
-      url: `data:${imagePart.inlineData.mimeType || 'image/png'};base64,${imagePart.inlineData.data}`,
+      url: `data:image/jpeg;base64,${image}`,
       mode: 'ai',
-      model: `google:${model}`,
+      model: `cloudflare:${CLOUDFLARE_IMAGE_MODEL}`,
     })
   } catch (error) {
-    console.error('[Gemini image] generation failed')
+    console.error('[Cloudflare image] generation failed')
     return handleAiRouteError(
       error instanceof AiProviderError
         ? error

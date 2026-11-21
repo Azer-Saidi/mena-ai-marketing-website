@@ -132,7 +132,13 @@ Start only after Step 4. Follow the staged direction in [FEATURE_GAP_AND_CONVERS
 - Replaced the Visual Studio image backend with Google's Gemini image generation API and removed SiliconFlow-specific code, demo-image fallbacks, and warning strings. The generated image is returned as a data URI for the existing preview, overlay, and download flow.
 - Added IP and per-user burst limits (15/minute per IP, 3/minute per user) before paid image generation. API key comes from `GEMINI_API_KEY`; the default model is `gemini-3.1-flash-lite-image`.
 - The API key pasted in chat is not stored. Rotate it, then enter the new key in the ignored local `.env.local`. Google's current pricing lists no free tier for Gemini image generation; the default model is about $0.0336 per 1K image, so do not generate unless billing and usage are understood.
-- Targeted checks are pending. Real generation remains unverified until a rotated key, billing eligibility, Supabase auth, and provider access are available.
+
+### 21 November 2026 - Cloudflare Workers AI image provider
+
+- Switched `POST /api/generate-image` to Cloudflare Workers AI's FLUX.1 [schnell] model through the account REST API. Credentials are server-only (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`); no image-generation demo fallback is used.
+- FLUX.1 [schnell] does not expose width/height parameters, so the visuals form now states that dimensions are selected automatically.
+- Real image generation remains unverified until a rotated Cloudflare token and account ID are configured locally.
+- Gemini image generation was not verified before the image provider changed; the Cloudflare route below still needs a rotated token and account ID for a real request.
 
 ### 21 November 2026 — Step 1 completed; Step 2 started
 

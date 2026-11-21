@@ -50,7 +50,7 @@
 |-----------|-------|----------|---------------------|----------------|----------------|
 | Post generation | `POST /api/generate-post` | `AI_PROVIDER` (default openrouter) | Demo text if `AI_ALLOW_DEMO_FALLBACK≠false` | `AI_PROVIDER_UNAVAILABLE`, `AI_CONFIGURATION_ERROR`, `AI_MALFORMED_RESPONSE` | `generate_post` when `mode==='ai'` |
 | Reply generation | `POST /api/generate-reply` | Same | Demo replies | Same + `GENERATE_REPLY_FAILED` | `generate_reply` when `mode==='ai'` |
-| Image generation | `POST /api/generate-image` | Google Gemini (`GEMINI_API_KEY`) | No placeholder fallback | `GENERATE_IMAGE_FAILED`, `AI_CONFIGURATION_ERROR` | `generate_image` on success |
+| Image generation | `POST /api/generate-image` | Cloudflare Workers AI (`@cf/black-forest-labs/flux-1-schnell`) | No placeholder fallback | `GENERATE_IMAGE_FAILED`, `AI_CONFIGURATION_ERROR` | `generate_image` on success |
 
 **Production rule:** `NODE_ENV=production` → no demo/fake AI output, ever.
 
@@ -90,7 +90,7 @@
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | Client + server |
 | `SUPABASE_SERVICE_ROLE_KEY` | Yes (product sync) | Server only |
 | `OPENROUTER_API_KEY` (or provider key) | Yes | AI text |
-| `GEMINI_API_KEY` | Yes (if using visuals) | Server-side Gemini image generation; image output may incur charges |
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | Yes (if using visuals) | Server-side Cloudflare Workers AI; use a restricted Workers AI token |
 | `UPSTASH_REDIS_*` | Recommended | Rate limits; skipped if missing |
 | `AI_ALLOW_DEMO_FALLBACK` | Dev only | Ignored in production |
 | `AI_PROVIDER`, `*_MODEL` | Optional | Defaults documented in `.env.example` |

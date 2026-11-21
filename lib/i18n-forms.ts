@@ -346,6 +346,7 @@ export const formDictionaries = {
     'form.visuals.size.portrait': 'Portrait',
     'form.visuals.size.landscape': 'Landscape',
     'form.visuals.size.story': 'Story',
+    'form.visuals.autoSizeNotice': 'Image dimensions are selected automatically by this model.',
 
     'form.option.platform.instagram': 'Instagram',
     'form.option.platform.facebook': 'Facebook',
@@ -717,6 +718,7 @@ export const formDictionaries = {
     'form.visuals.size.portrait': 'عمودي',
     'form.visuals.size.landscape': 'أفقي',
     'form.visuals.size.story': 'قصة',
+    'form.visuals.autoSizeNotice': 'يحدد هذا النموذج أبعاد الصورة تلقائيًا.',
 
     'form.option.platform.instagram': 'إنستغرام',
     'form.option.platform.facebook': 'فيسبوك',
@@ -1106,6 +1108,7 @@ export const formDictionaries = {
     'form.visuals.size.portrait': 'Portrait',
     'form.visuals.size.landscape': 'Paysage',
     'form.visuals.size.story': 'Story',
+    'form.visuals.autoSizeNotice': 'Ce modèle choisit automatiquement les dimensions de l’image.',
 
     'form.option.platform.instagram': 'Instagram',
     'form.option.platform.facebook': 'Facebook',

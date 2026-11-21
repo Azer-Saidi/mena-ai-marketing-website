@@ -86,7 +86,7 @@ This phase prepares for **founder-led validation** — not Stripe, billing, What
 |------|--------|
 | `app/api/generate-post/route.ts` | Prod blocks demo mode; `assertAiConfigured()` on missing keys; usage logged only when `mode === 'ai'`; TypeScript-safe mode normalization |
 | `app/api/generate-reply/route.ts` | Prod blocks demo; `parseReplies()` no longer pads with fake replies in prod; usage on real AI only |
-| `app/api/generate-image/route.ts` | Auth required; Gemini image generation; `feature: generate_image`; no demo-image fallback |
+| `app/api/generate-image/route.ts` | Auth required; Cloudflare Workers AI image generation; `feature: generate_image`; no demo-image fallback |
 
 **Production behavior:**
 
@@ -238,7 +238,7 @@ Failed requests are not counted as successful usage.
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Required | |
 | `SUPABASE_SERVICE_ROLE_KEY` | Required for product sync | Server only |
 | `OPENROUTER_API_KEY` (or provider key) | Required for text AI | Set `AI_PROVIDER` accordingly |
-| `GEMINI_API_KEY` | Required for visuals | Gemini image output can incur charges |
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | Required for visuals | Server-only Cloudflare Workers AI credentials |
 | `UPSTASH_REDIS_*` | Recommended | Rate limits skipped if missing |
 | `AI_ALLOW_DEMO_FALLBACK` | Dev only | **Ignored when `NODE_ENV=production`** |
 
