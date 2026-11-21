@@ -134,9 +134,19 @@ export async function POST(request: Request) {
 
   let replies: string[]
   try {
-    replies = parseReplies(generatedText, count, { customerMessage, tone, language })
+    replies = parseReplies(generatedText, count)
   } catch (error) {
     return handleAiRouteError(error)
+  }
+
+  const customerMessageLower = customerMessage.toLocaleLowerCase()
+  const selectedProductHasUnknownStock = products.some(
+    (product) =>
+      product.stock_count == null &&
+      (product.id === productId || customerMessageLower.includes(product.name.toLocaleLowerCase())),
+  )
+  if (selectedProductHasUnknownStock) {
+    replies = replies.map((reply) => removeUnknownStockFollowUpPromises(reply, language))
   }
 
   if (mode === 'ai') {
@@ -169,6 +179,26 @@ function normalizeReplyLanguage(value?: string): 'ar' | 'en' | 'fr' {
   if (normalized === 'english' || normalized === 'en') return 'en'
   if (normalized === 'french' || normalized === 'fr') return 'fr'
   return 'ar'
+}
+
+function removeUnknownStockFollowUpPromises(reply: string, language: string): string {
+  const neutralStockMessage =
+    language === 'ar'
+      ? 'المخزون الحالي لم يتم تأكيده بعد.'
+      : language === 'fr'
+        ? 'Le stock actuel n’est pas encore confirmé.'
+        : 'The current stock level is not confirmed.'
+  const actionClausePattern = /(?:\b(?:let me|allow me|i(?:['’]ll| will)|we(?:['’]ll| will)|can i)\b|\b(?:je vais|nous allons|je vous (?:tiendrai|tiens|confirmerai))\b|(?:سأ(?:قوم|تحقق|تأكد|تواصل|عود|خبر)|سوف أ(?:قوم|تحقق|تأكد|تواصل|عود|خبر)))[^.!?؟]*/giu
+
+  return reply.replace(actionClausePattern, (_actionClause, offset: number, text: string) => {
+    const leadIn = text
+      .slice(0, offset)
+      .replace(/(?:,?\s+)?(?:so|and|but)\s*$/i, '')
+      .trim()
+      .replace(/[\s,;:—–-]+$/u, '')
+
+    return leadIn ? `${leadIn}; ${neutralStockMessage}` : neutralStockMessage
+  })
 }
 
 async function getUserPlan(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
@@ -310,15 +340,9 @@ function buildReplyPrompt({
 function parseReplies(
   text: string,
   expectedCount: number,
-  fallback: { customerMessage: string; tone: string; language: string },
 ): string[] {
-  const allowDemo = isDemoFallbackAllowed()
-
   if (!text) {
-    if (!allowDemo) {
-      throw new AiProviderError(ApiErrorCode.AI_MALFORMED_RESPONSE)
-    }
-    return generateDemoReplies(fallback).slice(0, expectedCount)
+    throw new AiProviderError(ApiErrorCode.AI_MALFORMED_RESPONSE)
   }
 
   // Models may emit Markdown separators with surrounding spaces or escape
@@ -362,18 +386,7 @@ function parseReplies(
     .map((r) => r.replace(/^(?:(?:option\s*)?#?\d+[.:)]\s*|[-*]\s+)/i, '').trim())
     .filter((r) => r.length > 0 && r !== '---')
 
-  // Pad with demo replies only in local dev when demo fallback is allowed
-  if (replies.length < expectedCount && allowDemo) {
-    const demos = generateDemoReplies(fallback)
-    for (const demo of demos) {
-      if (replies.length >= expectedCount) break
-      if (!replies.includes(demo)) {
-        replies.push(demo)
-      }
-    }
-  }
-
-  if (replies.length < expectedCount && !allowDemo) {
+  if (replies.length < expectedCount) {
     throw new AiProviderError(ApiErrorCode.AI_MALFORMED_RESPONSE)
   }
 
