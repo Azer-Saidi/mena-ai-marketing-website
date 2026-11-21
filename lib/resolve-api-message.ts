@@ -16,6 +16,7 @@ const ERROR_KEY_MAP: Record<ApiErrorCode, TranslationKey> = {
   FREE_PLAN_REPLY_LIMIT: 'api.error.freePlanReplyLimit',
   AI_MALFORMED_RESPONSE: 'api.error.aiMalformed',
   AI_PROVIDER_UNAVAILABLE: 'api.error.aiUnavailable',
+  AI_PROVIDER_RATE_LIMIT: 'api.error.aiProviderRateLimit',
   AI_CONFIGURATION_ERROR: 'api.error.aiNotConfigured',
   GENERATE_IMAGE_FAILED: 'api.error.generateImageFailed',
   FETCH_CONVERSATIONS_FAILED: 'api.error.fetchConversationsFailed',

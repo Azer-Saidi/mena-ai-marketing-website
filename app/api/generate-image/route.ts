@@ -100,7 +100,7 @@ export async function POST(request: Request) {
     )
 
     if (!response.ok) {
-      if (response.status === 429) return apiError(ApiErrorCode.RATE_LIMIT, 429)
+      if (response.status === 429) return apiError(ApiErrorCode.AI_PROVIDER_RATE_LIMIT, 429)
       console.error('[Gemini image] provider request failed:', response.status)
       return apiError(
         response.status === 400 || response.status === 401 || response.status === 403

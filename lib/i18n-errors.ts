@@ -15,6 +15,7 @@ export const errorDictionaries = {
     'api.error.freePlanReplyLimit': 'Free plan limit reached: {limit} AI replies this month.',
     'api.error.aiMalformed': 'AI provider returned a malformed or invalid response. Please try again.',
     'api.error.aiUnavailable': 'AI generation is temporarily unavailable. Please try again.',
+    'api.error.aiProviderRateLimit': 'Google AI Studio is limiting image requests. Wait a moment and try again; if this continues, check your API quota and billing.',
     'api.error.aiNotConfigured': 'AI provider is not configured. Contact support or try again later.',
     'api.error.generateImageFailed': 'Image generation failed. Please try again.',
     'api.error.fetchConversationsFailed': 'Failed to fetch conversations.',
@@ -65,6 +66,7 @@ export const errorDictionaries = {
     'api.error.freePlanReplyLimit': 'تم بلوغ حد الخطة المجانية: {limit} رد بالذكاء الاصطناعي هذا الشهر.',
     'api.error.aiMalformed': 'أعاد مزود الذكاء الاصطناعي استجابة غير صالحة. حاول مجدداً.',
     'api.error.aiUnavailable': 'توليد المحتوى بالذكاء الاصطناعي غير متاح مؤقتًا. يرجى المحاولة مرة أخرى.',
+    'api.error.aiProviderRateLimit': 'Google AI Studio يحد من طلبات الصور. انتظر قليلاً ثم حاول مجدداً؛ إذا استمر ذلك، تحقق من الحصة والفوترة.',
     'api.error.aiNotConfigured': 'مزود الذكاء الاصطناعي غير مُعد. تواصل مع الدعم أو حاول لاحقاً.',
     'api.error.generateImageFailed': 'فشل إنشاء الصورة. يرجى المحاولة مرة أخرى.',
     'api.error.fetchConversationsFailed': 'تعذّر جلب المحادثات.',
@@ -119,6 +121,7 @@ export const errorDictionaries = {
       'Le fournisseur IA a renvoyé une réponse invalide. Veuillez réessayer.',
     'api.error.aiUnavailable':
       'La génération IA est temporairement indisponible. Veuillez réessayer.',
+    'api.error.aiProviderRateLimit': 'Google AI Studio limite les demandes d’images. Attendez un instant puis réessayez ; si le problème persiste, vérifiez votre quota et votre facturation.',
     'api.error.aiNotConfigured':
       'Le fournisseur IA n’est pas configuré. Contactez le support ou réessayez plus tard.',
     'api.error.generateImageFailed': 'Échec de la génération d’image. Veuillez réessayer.',
