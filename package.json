@@ -8,6 +8,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
+    "test:visuals": "node --test tests/visuals-rules.test.mjs",
     "validate:i18n": "node scripts/validate-i18n.mjs"
   },
   "dependencies": {

@@ -78,12 +78,17 @@ create table if not exists public.business_profiles (
 create table if not exists public.usage_logs (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
-  feature text not null check (feature in ('generate_post', 'generate_reply')),
+  feature text not null check (feature in ('generate_post', 'generate_reply', 'generate_image')),
   model text,
   input_tokens integer not null default 0,
   output_tokens integer not null default 0,
   created_at timestamptz not null default now()
 );
+
+-- Keep existing installations able to record and enforce image-generation quotas.
+alter table public.usage_logs drop constraint if exists usage_logs_feature_check;
+alter table public.usage_logs add constraint usage_logs_feature_check
+  check (feature in ('generate_post', 'generate_reply', 'generate_image'));
 
 create table if not exists public.products (
   id uuid primary key default gen_random_uuid(),

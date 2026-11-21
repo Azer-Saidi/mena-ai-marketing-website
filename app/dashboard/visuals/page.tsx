@@ -16,7 +16,7 @@ export default async function VisualsPage() {
 
   return (
     <DashboardShell userEmail={user?.email} activePath="/dashboard/visuals">
-      <VisualsClient />
+      <VisualsClient key={user?.id ?? 'local'} accountKey={user?.id ?? 'local'} />
     </DashboardShell>
   )
 }

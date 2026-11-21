@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import Image from 'next/image'
 import { useSearchParams } from 'next/navigation'
 import { ArrowRight, CalendarDays, Check, Copy, Loader2, RefreshCw, Save, Sparkles, Wand2 } from 'lucide-react'
 import { useApp } from '@/components/providers'
@@ -33,6 +34,22 @@ export function PostGeneratorForm() {
   const [error, setError] = React.useState('')
   const [copied, setCopied] = React.useState(false)
   const [scheduledFor, setScheduledFor] = React.useState(() => searchParams.get('scheduledFor') ?? '')
+  const [visualHandoff, setVisualHandoff] = React.useState<{ topic: string; altText: string; image: string | null; ratio: string } | null>(null)
+
+  React.useEffect(() => {
+    if (searchParams.get('from') !== 'visual-studio') return
+    const handoffTimer = window.setTimeout(() => {
+      try {
+        const handoff = sessionStorage.getItem('mena-ai-visual-handoff')
+        if (!handoff) return
+        const parsed = JSON.parse(handoff) as { topic?: string; altText?: string; image?: string | null; ratio?: string }
+        setTopic(parsed.topic ?? '')
+        setVisualHandoff({ topic: parsed.topic ?? '', altText: parsed.altText ?? '', image: parsed.image ?? null, ratio: parsed.ratio ?? 'square' })
+        sessionStorage.removeItem('mena-ai-visual-handoff')
+      } catch { /* ignore invalid handoff data */ }
+    }, 0)
+    return () => window.clearTimeout(handoffTimer)
+  }, [searchParams])
 
   const generatePost = React.useCallback(async () => {
     setError('')
@@ -153,6 +170,7 @@ export function PostGeneratorForm() {
       </div>
 
       <div className="grid items-stretch gap-5 md:grid-cols-[minmax(0,1.08fr)_minmax(290px,0.92fr)]">
+        {visualHandoff && <div className="md:col-span-2 rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm"><p className="font-medium">Visual draft sent from Visual AI Studio</p><p className="mt-1 text-muted-foreground">The image is shown here for reference and your caption topic has been filled in. The current post database saves caption drafts only; it does not attach image files yet.</p><div className="mt-3 flex items-center gap-3">{visualHandoff.image && <Image src={visualHandoff.image} alt={visualHandoff.altText} width={80} height={80} unoptimized className="size-20 rounded-lg object-cover" />}<span className="text-xs text-muted-foreground">{visualHandoff.ratio} · {visualHandoff.altText}</span></div></div>}
         <div className="overflow-hidden rounded-[1.75rem] border border-border/70 border-t-4 border-t-primary bg-card shadow-sm">
           <div className="flex items-center justify-between border-b border-border/60 bg-muted/20 px-5 py-4 sm:px-7">
             <div className="flex items-center gap-3">

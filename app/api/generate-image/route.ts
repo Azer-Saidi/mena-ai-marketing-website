@@ -9,6 +9,28 @@ import { isSupabaseConfigured } from '@/lib/supabase/config'
 type GenerateImageRequest = {
   prompt?: string
   style?: string
+  variations?: number
+}
+
+const IMAGE_LIMITS = { free: 10, pro: 100, agency: 500 } as const
+
+export async function GET() {
+  if (!isSupabaseConfigured) return apiError(ApiErrorCode.SUPABASE_NOT_CONFIGURED, 503)
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return apiError(ApiErrorCode.AUTH_REQUIRED, 401)
+  const monthStart = new Date()
+  monthStart.setUTCDate(1)
+  monthStart.setUTCHours(0, 0, 0, 0)
+  const [{ data: profile }, { count }] = await Promise.all([
+    supabase.from('profiles').select('plan').eq('id', user.id).maybeSingle(),
+    supabase.from('usage_logs').select('id', { count: 'exact', head: true })
+      .eq('user_id', user.id).eq('feature', 'generate_image').gte('created_at', monthStart.toISOString()),
+  ])
+  const plan: keyof typeof IMAGE_LIMITS = profile?.plan === 'pro' || profile?.plan === 'agency' ? profile.plan : 'free'
+  const limit = IMAGE_LIMITS[plan]
+  const used = count ?? 0
+  return NextResponse.json({ plan, limit, used, remaining: Math.max(0, limit - used) })
 }
 
 const STYLE_ENHANCERS: Record<string, string> = {
@@ -38,6 +60,7 @@ export async function POST(request: Request) {
 
   const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : ''
   const style = typeof body.style === 'string' ? body.style.toLowerCase() : 'modern'
+  const variations = body.variations === 4 ? 4 : 1
 
   if (!prompt) {
     return apiError(ApiErrorCode.PROMPT_REQUIRED, 400)
@@ -59,6 +82,21 @@ export async function POST(request: Request) {
   const userRateLimit = await enforceUserRateLimit(user.id, 'generateImage')
   if (userRateLimit) return userRateLimit
 
+  const monthStart = new Date()
+  monthStart.setUTCDate(1)
+  monthStart.setUTCHours(0, 0, 0, 0)
+  const [{ data: profile }, { count: usageCount }] = await Promise.all([
+    supabase.from('profiles').select('plan').eq('id', user.id).maybeSingle(),
+    supabase.from('usage_logs').select('id', { count: 'exact', head: true })
+      .eq('user_id', user.id).eq('feature', 'generate_image').gte('created_at', monthStart.toISOString()),
+  ])
+  const plan: keyof typeof IMAGE_LIMITS = profile?.plan === 'pro' || profile?.plan === 'agency' ? profile.plan : 'free'
+  const limit = IMAGE_LIMITS[plan]
+  const used = usageCount ?? 0
+  if (used + variations > limit) {
+    return NextResponse.json({ error: 'IMAGE_QUOTA_EXHAUSTED', limit, used, remaining: Math.max(0, limit - used) }, { status: 429 })
+  }
+
   const apiToken = process.env.CLOUDFLARE_API_TOKEN
   const accountId = process.env.CLOUDFLARE_ACCOUNT_ID
 
@@ -74,6 +112,10 @@ export async function POST(request: Request) {
   ].join('. ')
 
   try {
+    const images: string[] = []
+    let variationWarning: string | null = null
+    for (let index = 0; index < variations; index += 1) {
+    const variationPrompt = variations > 1 ? `${enhancedPrompt}. Variation ${index + 1}: make a distinct but on-brand composition.` : enhancedPrompt
     const response = await fetch(
       `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/${encodeURIComponent(CLOUDFLARE_IMAGE_MODEL).replaceAll('%2F', '/')}`,
       {
@@ -82,11 +124,15 @@ export async function POST(request: Request) {
           Authorization: `Bearer ${apiToken}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ prompt: enhancedPrompt, steps: 4 }),
+        body: JSON.stringify({ prompt: variationPrompt, steps: 4 }),
       },
     )
 
     if (!response.ok) {
+      if (images.length > 0) {
+        variationWarning = `Generated ${images.length} of ${variations} requested variations. You can keep using the images that completed.`
+        break
+      }
       if (response.status === 429) return apiError(ApiErrorCode.AI_PROVIDER_RATE_LIMIT, 429)
       console.error('[Cloudflare image] provider request failed:', response.status)
       return apiError(
@@ -109,14 +155,25 @@ export async function POST(request: Request) {
       throw new AiProviderError(ApiErrorCode.AI_MALFORMED_RESPONSE, 'Cloudflare returned no image data.')
     }
 
-    await supabase.from('usage_logs').insert({
+    images.push(`data:image/jpeg;base64,${image}`)
+    const { error: usageError } = await supabase.from('usage_logs').insert({
       user_id: user.id,
       feature: 'generate_image',
       model: `cloudflare:${CLOUDFLARE_IMAGE_MODEL}`,
     })
+    if (usageError) {
+      console.error('[Cloudflare image] usage log insert failed')
+      return NextResponse.json({ error: 'Image quota tracking is unavailable. Apply the updated supabase/schema.sql and retry.' }, { status: 503 })
+    }
+    }
 
     return NextResponse.json({
-      url: `data:image/jpeg;base64,${image}`,
+      url: images[0],
+      urls: images,
+      remaining: Math.max(0, limit - used - images.length),
+      limit,
+      used: used + images.length,
+      warning: variationWarning,
       mode: 'ai',
       model: `cloudflare:${CLOUDFLARE_IMAGE_MODEL}`,
     })
