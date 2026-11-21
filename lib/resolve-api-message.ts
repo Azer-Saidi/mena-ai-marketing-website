@@ -46,8 +46,6 @@ const WARNING_KEY_MAP: Record<ApiWarningCode, TranslationKey> = {
   POST_SAVE_FAILED: 'api.warning.postSaveFailed',
   DB_TABLES_MISSING_CONVERSATIONS: 'api.warning.dbTablesMissingConversations',
   DB_TABLES_MISSING_CALENDAR: 'api.warning.dbTablesMissingCalendar',
-  DEMO_IMAGE: 'api.warning.demoImage',
-  SILICONFLOW_NOT_CONFIGURED: 'api.warning.siliconflowNotConfigured',
 }
 
 type TranslateFn = (key: TranslationKey, params?: Record<string, string>) => string

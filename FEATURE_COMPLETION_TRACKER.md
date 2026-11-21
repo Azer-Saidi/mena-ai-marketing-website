@@ -125,7 +125,14 @@ Start only after Step 4. Follow the staged direction in [FEATURE_GAP_AND_CONVERS
 
 - Static audit found `POST /api/generate-image` parsed request JSON without handling malformed JSON or non-object payloads; non-string prompt/style/size values could also throw before normal validation.
 - The route now returns HTTP 400 `INVALID_JSON` for malformed/non-object bodies and treats a non-string prompt as missing input. Style and size safely use their documented defaults when their values are not strings.
-- Targeted ESLint and TypeScript pass. Provider generation, download/CORS behavior, and saved-session usage still require an authenticated account and reachable SiliconFlow service.
+- Targeted ESLint and TypeScript pass. Provider generation, download/CORS behavior, and saved-session usage still require an authenticated account and reachable image-generation service.
+
+### 21 November 2026 - Gemini image provider migration
+
+- Replaced the Visual Studio image backend with Google's Gemini image generation API and removed SiliconFlow-specific code, demo-image fallbacks, and warning strings. The generated image is returned as a data URI for the existing preview, overlay, and download flow.
+- Added IP and per-user burst limits (15/minute per IP, 3/minute per user) before paid image generation. API key comes from `GEMINI_API_KEY`; the default model is `gemini-3.1-flash-lite-image`.
+- The API key pasted in chat is not stored. Rotate it, then enter the new key in the ignored local `.env.local`. Google's current pricing lists no free tier for Gemini image generation; the default model is about $0.0336 per 1K image, so do not generate unless billing and usage are understood.
+- Targeted checks are pending. Real generation remains unverified until a rotated key, billing eligibility, Supabase auth, and provider access are available.
 
 ### 21 November 2026 — Step 1 completed; Step 2 started
 

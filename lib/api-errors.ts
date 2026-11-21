@@ -48,8 +48,6 @@ export const ApiWarningCode = {
   POST_SAVE_FAILED: 'POST_SAVE_FAILED',
   DB_TABLES_MISSING_CONVERSATIONS: 'DB_TABLES_MISSING_CONVERSATIONS',
   DB_TABLES_MISSING_CALENDAR: 'DB_TABLES_MISSING_CALENDAR',
-  DEMO_IMAGE: 'DEMO_IMAGE',
-  SILICONFLOW_NOT_CONFIGURED: 'SILICONFLOW_NOT_CONFIGURED',
 } as const
 
 export type ApiWarningCode = (typeof ApiWarningCode)[keyof typeof ApiWarningCode]
@@ -111,8 +109,6 @@ const FALLBACK_WARNINGS: Record<ApiWarningCode, string> = {
   POST_SAVE_FAILED: 'The draft was generated, but it could not be saved.',
   DB_TABLES_MISSING_CONVERSATIONS: 'Database tables missing. Displaying demo logs.',
   DB_TABLES_MISSING_CALENDAR: 'Database tables missing. Displaying demo items.',
-  DEMO_IMAGE: 'Showing a demo image because the provider is not configured.',
-  SILICONFLOW_NOT_CONFIGURED: 'SiliconFlow API key not configured. Showing a placeholder image.',
 }
 
 export function apiError(

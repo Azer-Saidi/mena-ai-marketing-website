@@ -49,9 +49,6 @@ export const errorDictionaries = {
       'Database tables missing. Run supabase/schema.sql in Supabase. Displaying demo logs.',
     'api.warning.dbTablesMissingCalendar':
       'Database tables missing. Run supabase/schema.sql in Supabase. Displaying demo items.',
-    'api.warning.demoImage': 'Showing a demo image because the provider is not configured.',
-    'api.warning.siliconflowNotConfigured':
-      'SiliconFlow API key not configured. Showing a placeholder image.',
   },
   ar: {
     'api.error.authRequired': 'يجب تسجيل الدخول أولاً.',
@@ -102,9 +99,6 @@ export const errorDictionaries = {
       'جداول قاعدة البيانات مفقودة. نفّذ supabase/schema.sql. تُعرض سجلات تجريبية.',
     'api.warning.dbTablesMissingCalendar':
       'جداول قاعدة البيانات مفقودة. نفّذ supabase/schema.sql. تُعرض عناصر تجريبية.',
-    'api.warning.demoImage': 'تُعرض صورة تجريبية لأن المزود غير مُعد.',
-    'api.warning.siliconflowNotConfigured':
-      'مفتاح SiliconFlow غير مُعد. تُعرض صورة بديلة.',
   },
   fr: {
     'api.error.authRequired': 'Vous devez d’abord vous connecter.',
@@ -160,8 +154,5 @@ export const errorDictionaries = {
       'Tables manquantes. Exécutez supabase/schema.sql. Journaux de démo affichés.',
     'api.warning.dbTablesMissingCalendar':
       'Tables manquantes. Exécutez supabase/schema.sql. Éléments de démo affichés.',
-    'api.warning.demoImage': 'Image de démonstration affichée — fournisseur non configuré.',
-    'api.warning.siliconflowNotConfigured':
-      'Clé SiliconFlow non configurée. Image de remplacement affichée.',
   },
 } as const

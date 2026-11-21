@@ -86,7 +86,7 @@ This phase prepares for **founder-led validation** — not Stripe, billing, What
 |------|--------|
 | `app/api/generate-post/route.ts` | Prod blocks demo mode; `assertAiConfigured()` on missing keys; usage logged only when `mode === 'ai'`; TypeScript-safe mode normalization |
 | `app/api/generate-reply/route.ts` | Prod blocks demo; `parseReplies()` no longer pads with fake replies in prod; usage on real AI only |
-| `app/api/generate-image/route.ts` | Auth required; SiliconFlow real path; `feature: generate_image` (was incorrectly `generate_post`); Unsplash fallback dev-only |
+| `app/api/generate-image/route.ts` | Auth required; Gemini image generation; `feature: generate_image`; no demo-image fallback |
 
 **Production behavior:**
 
@@ -187,7 +187,7 @@ Arabic and French equivalents live in `lib/i18n-errors.ts`.
 |-----------|-------|----------|---------------|---------------|
 | Post generation | `POST /api/generate-post` | `AI_PROVIDER` (default: openrouter) | Dev only | `generate_post` |
 | Reply generation | `POST /api/generate-reply` | Same | Dev only | `generate_reply` |
-| Image generation | `POST /api/generate-image` | SiliconFlow | Dev only | `generate_image` |
+| Image generation | `POST /api/generate-image` | Gemini API | No placeholder fallback | `generate_image` |
 
 ---
 
@@ -224,7 +224,7 @@ All core resources filter by authenticated server-side `user_id`:
 |---------|-------------|
 | `generate_post` | Successful AI post generation only |
 | `generate_reply` | Successful AI reply generation only |
-| `generate_image` | Successful SiliconFlow response only |
+| `generate_image` | Successful Gemini response only |
 
 Failed requests are not counted as successful usage.
 
@@ -238,7 +238,7 @@ Failed requests are not counted as successful usage.
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Required | |
 | `SUPABASE_SERVICE_ROLE_KEY` | Required for product sync | Server only |
 | `OPENROUTER_API_KEY` (or provider key) | Required for text AI | Set `AI_PROVIDER` accordingly |
-| `SILICONFLOW_API_KEY` | Required for visuals | |
+| `GEMINI_API_KEY` | Required for visuals | Gemini image output can incur charges |
 | `UPSTASH_REDIS_*` | Recommended | Rate limits skipped if missing |
 | `AI_ALLOW_DEMO_FALLBACK` | Dev only | **Ignored when `NODE_ENV=production`** |
 
@@ -331,7 +331,7 @@ npm run lint
 1. Set `NODE_ENV=production` locally (or deploy to staging)
 2. Confirm post generation fails clearly when API key is missing — no fake text
 3. Confirm reply generation shows localized error on provider failure
-4. Confirm image generation requires auth + SiliconFlow key
+4. Confirm image generation requires auth + Gemini key
 5. Switch EN / FR / AR — marketing page and error messages localize
 6. Arabic — confirm RTL layout intact
 7. Complete business profile → generate post → verify profile context in output

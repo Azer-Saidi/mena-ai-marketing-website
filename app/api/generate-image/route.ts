@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server'
-import { ApiErrorCode, ApiWarningCode, apiError, apiWarningFields } from '@/lib/api-errors'
-import { isDemoFallbackAllowed } from '@/lib/ai-config'
-import { assertAiConfigured, handleAiRouteError } from '@/lib/ai-route-helpers'
+import { ApiErrorCode, apiError } from '@/lib/api-errors'
+import { enforceIpRateLimit, enforceUserRateLimit } from '@/lib/rate-limit'
 import { AiProviderError } from '@/lib/ai-provider-error'
+import { handleAiRouteError } from '@/lib/ai-route-helpers'
 import { createClient } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
 
@@ -23,21 +23,17 @@ const STYLE_ENHANCERS: Record<string, string> = {
     'luxury premium aesthetic, elegant composition, rich textures, gold accents, marble surfaces, high-quality social media photography',
 }
 
-const SIZE_MAP: Record<string, string> = {
-  square: '1024x1024',
-  portrait: '768x1024',
-  landscape: '1024x768',
-  story: '576x1024',
+const ASPECT_RATIOS: Record<string, string> = {
+  square: '1:1',
+  portrait: '3:4',
+  landscape: '4:3',
+  story: '9:16',
 }
 
-const DEMO_IMAGES = [
-  'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=1024&h=1024&fit=crop',
-  'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=1024&h=1024&fit=crop',
-  'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=1024&h=1024&fit=crop',
-  'https://images.unsplash.com/photo-1540189549336-e6e99c3679fe?w=1024&h=1024&fit=crop',
-]
-
 export async function POST(request: Request) {
+  const ipRateLimit = await enforceIpRateLimit(request, 'generateImage')
+  if (ipRateLimit) return ipRateLimit
+
   let body: GenerateImageRequest
   try {
     const parsedBody: unknown = await request.json()
@@ -70,87 +66,86 @@ export async function POST(request: Request) {
     return apiError(ApiErrorCode.AUTH_REQUIRED, 401)
   }
 
-  const apiKey = process.env.SILICONFLOW_API_KEY
-  const model = process.env.SILICONFLOW_MODEL || 'black-forest-labs/FLUX.1-schnell'
+  const userRateLimit = await enforceUserRateLimit(user.id, 'generateImage')
+  if (userRateLimit) return userRateLimit
+
+  const apiKey = process.env.GEMINI_API_KEY
+  const model = process.env.GEMINI_IMAGE_MODEL || 'gemini-3.1-flash-lite-image'
 
   if (!apiKey) {
-    try {
-      assertAiConfigured(false)
-      const demoUrl = DEMO_IMAGES[Math.floor(Math.random() * DEMO_IMAGES.length)]
-      return NextResponse.json({
-        url: demoUrl,
-        mode: 'demo',
-        model: 'demo:no-api-key',
-        ...apiWarningFields(
-          ApiWarningCode.SILICONFLOW_NOT_CONFIGURED,
-          undefined,
-          'SiliconFlow API key not configured.',
-        ),
-      })
-    } catch (error) {
-      return handleAiRouteError(error)
-    }
+    return apiError(ApiErrorCode.AI_CONFIGURATION_ERROR, 503)
   }
 
   const styleEnhancer = STYLE_ENHANCERS[style] || STYLE_ENHANCERS.modern
   const enhancedPrompt = `${prompt}. ${styleEnhancer}`
-  const imageSize = SIZE_MAP[size] || SIZE_MAP.square
+  const aspectRatio = ASPECT_RATIOS[size] || ASPECT_RATIOS.square
 
   try {
-    const response = await fetch('https://api.siliconflow.cn/v1/images/generations', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+      {
+        method: 'POST',
+        headers: {
+          'x-goog-api-key': apiKey,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: enhancedPrompt }] }],
+          generationConfig: {
+            responseModalities: ['IMAGE'],
+            imageConfig: { aspectRatio, imageSize: '1K' },
+          },
+        }),
       },
-      body: JSON.stringify({
-        model,
-        prompt: enhancedPrompt,
-        image_size: imageSize,
-        batch_size: 1,
-      }),
-    })
+    )
 
     if (!response.ok) {
-      const errText = await response.text()
-      throw new Error(`SiliconFlow error ${response.status}: ${errText}`)
+      if (response.status === 429) return apiError(ApiErrorCode.RATE_LIMIT, 429)
+      console.error('[Gemini image] provider request failed:', response.status)
+      return apiError(
+        response.status === 400 || response.status === 401 || response.status === 403
+          ? ApiErrorCode.AI_CONFIGURATION_ERROR
+          : ApiErrorCode.GENERATE_IMAGE_FAILED,
+        response.status === 400 || response.status === 401 || response.status === 403 ? 503 : 502,
+      )
     }
 
     const data = await response.json()
-    const imageUrl = data?.images?.[0]?.url || data?.data?.[0]?.url
+    const imageParts = Array.isArray(data?.candidates)
+      ? data.candidates.flatMap((candidate: { content?: { parts?: unknown[] } }) => candidate.content?.parts ?? [])
+      : []
+    const imagePart = imageParts.find(
+      (part: unknown): part is { inlineData: { data: string; mimeType?: string } } =>
+        typeof part === 'object' &&
+        part !== null &&
+        'inlineData' in part &&
+        typeof part.inlineData === 'object' &&
+        part.inlineData !== null &&
+        'data' in part.inlineData &&
+        typeof part.inlineData.data === 'string',
+    )
 
-    if (!imageUrl) {
-      throw new AiProviderError(ApiErrorCode.AI_MALFORMED_RESPONSE, 'SiliconFlow returned no image URL.')
+    if (!imagePart) {
+      throw new AiProviderError(ApiErrorCode.AI_MALFORMED_RESPONSE, 'Gemini returned no image data.')
     }
 
     await supabase.from('usage_logs').insert({
       user_id: user.id,
       feature: 'generate_image',
-      model: `siliconflow:${model}`,
+      model: `google:${model}`,
     })
 
     return NextResponse.json({
-      url: imageUrl,
+      url: `data:${imagePart.inlineData.mimeType || 'image/png'};base64,${imagePart.inlineData.data}`,
       mode: 'ai',
-      model: `siliconflow:${model}`,
+      model: `google:${model}`,
     })
   } catch (error) {
-    console.error('[SiliconFlow] generation error:', error)
-
-    if (!isDemoFallbackAllowed()) {
-      return handleAiRouteError(
-        error instanceof AiProviderError
-          ? error
-          : new AiProviderError(ApiErrorCode.GENERATE_IMAGE_FAILED),
-      )
-    }
-
-    const demoUrl = DEMO_IMAGES[Math.floor(Math.random() * DEMO_IMAGES.length)]
-    return NextResponse.json({
-      url: demoUrl,
-      mode: 'demo',
-      model: `siliconflow:${model}:demo-fallback`,
-      ...apiWarningFields(ApiWarningCode.DEMO_IMAGE),
-    })
+    console.error('[Gemini image] generation failed')
+    return handleAiRouteError(
+      error instanceof AiProviderError
+        ? error
+        : new AiProviderError(ApiErrorCode.GENERATE_IMAGE_FAILED),
+    )
   }
 }

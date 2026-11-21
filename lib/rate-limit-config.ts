@@ -13,6 +13,10 @@ export const RATE_LIMITS = {
     user: { limit: 5, window: '1 m' as const },
     ip: { limit: 30, window: '1 m' as const },
   },
+  generateImage: {
+    user: { limit: 3, window: '1 m' as const },
+    ip: { limit: 15, window: '1 m' as const },
+  },
   productsSync: {
     /** Per sync token — prevents abuse if a token leaks */
     token: { limit: 12, window: '1 m' as const },
