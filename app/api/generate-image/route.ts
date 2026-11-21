@@ -162,8 +162,8 @@ export async function POST(request: Request) {
       model: `cloudflare:${CLOUDFLARE_IMAGE_MODEL}`,
     })
     if (usageError) {
-      console.error('[Cloudflare image] usage log insert failed')
-      return NextResponse.json({ error: 'Image quota tracking is unavailable. Apply the updated supabase/schema.sql and retry.' }, { status: 503 })
+      console.error('[Cloudflare image] usage log insert failed:', usageError.code, usageError.message)
+      return NextResponse.json({ error: 'Image quota tracking is unavailable. Apply supabase/migrations/20261121_visual_image_usage.sql in Supabase, then retry.' }, { status: 503 })
     }
     }
 
