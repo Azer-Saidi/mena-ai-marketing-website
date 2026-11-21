@@ -38,10 +38,20 @@ const DEMO_IMAGES = [
 ]
 
 export async function POST(request: Request) {
-  const body = (await request.json()) as GenerateImageRequest
-  const prompt = body.prompt?.trim()
-  const style = body.style?.toLowerCase() || 'modern'
-  const size = body.size?.toLowerCase() || 'square'
+  let body: GenerateImageRequest
+  try {
+    const parsedBody: unknown = await request.json()
+    if (!parsedBody || typeof parsedBody !== 'object' || Array.isArray(parsedBody)) {
+      return apiError(ApiErrorCode.INVALID_JSON, 400)
+    }
+    body = parsedBody as GenerateImageRequest
+  } catch {
+    return apiError(ApiErrorCode.INVALID_JSON, 400)
+  }
+
+  const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : ''
+  const style = typeof body.style === 'string' ? body.style.toLowerCase() : 'modern'
+  const size = typeof body.size === 'string' ? body.size.toLowerCase() : 'square'
 
   if (!prompt) {
     return apiError(ApiErrorCode.PROMPT_REQUIRED, 400)

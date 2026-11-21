@@ -121,6 +121,12 @@ Start only after Step 4. Follow the staged direction in [FEATURE_GAP_AND_CONVERS
 - Added English, Arabic, and French labels plus explicit demo-mode messaging. When Supabase is not configured, the page does not pretend generated posts were saved.
 - Targeted ESLint, TypeScript, i18n validation, and `git diff --check` pass. End-to-end saved-post, edit, and deletion verification still needs an authenticated account with reachable Supabase.
 
+### 21 November 2026 - Image generation request validation
+
+- Static audit found `POST /api/generate-image` parsed request JSON without handling malformed JSON or non-object payloads; non-string prompt/style/size values could also throw before normal validation.
+- The route now returns HTTP 400 `INVALID_JSON` for malformed/non-object bodies and treats a non-string prompt as missing input. Style and size safely use their documented defaults when their values are not strings.
+- Targeted ESLint and TypeScript pass. Provider generation, download/CORS behavior, and saved-session usage still require an authenticated account and reachable SiliconFlow service.
+
 ### 21 November 2026 — Step 1 completed; Step 2 started
 
 - Mapped dashboard routes, UI components, and API endpoint families from the current repository.
