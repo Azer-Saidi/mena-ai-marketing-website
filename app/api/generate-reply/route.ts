@@ -19,7 +19,17 @@ type GenerateReplyRequest = {
 const FREE_REPLY_LIMIT = 20
 
 export async function POST(request: Request) {
-  const body = (await request.json()) as GenerateReplyRequest
+  let body: GenerateReplyRequest
+  try {
+    const parsedBody: unknown = await request.json()
+    if (!parsedBody || typeof parsedBody !== 'object' || Array.isArray(parsedBody)) {
+      return apiError(ApiErrorCode.INVALID_JSON, 400)
+    }
+    body = parsedBody as GenerateReplyRequest
+  } catch {
+    return apiError(ApiErrorCode.INVALID_JSON, 400)
+  }
+
   const customerMessage = body.customerMessage?.trim()
   const tone = body.tone?.trim() || 'Friendly'
   const language = normalizeReplyLanguage(body.language)

@@ -36,7 +36,17 @@ const allowedLengths = new Set(['short', 'medium', 'long'])
 const FREE_POST_LIMIT = 10
 
 export async function POST(request: Request) {
-  const body = (await request.json()) as GeneratePostRequest
+  let body: GeneratePostRequest
+  try {
+    const parsedBody: unknown = await request.json()
+    if (!parsedBody || typeof parsedBody !== 'object' || Array.isArray(parsedBody)) {
+      return apiError(ApiErrorCode.INVALID_JSON, 400)
+    }
+    body = parsedBody as GeneratePostRequest
+  } catch {
+    return apiError(ApiErrorCode.INVALID_JSON, 400)
+  }
+
   const topic = body.topic?.trim()
   const audience = body.audience?.trim() || 'local MENA customers'
   const tone = body.tone?.trim() || 'Friendly'
