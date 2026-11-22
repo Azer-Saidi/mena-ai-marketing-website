@@ -443,6 +443,15 @@ export default function VisualsClient({ accountKey }: { accountKey: string }) {
     } catch { setWarning('Could not save in this browser. Download the image to keep a copy.') }
   }
 
+  const deleteSavedVisual = (index: number) => {
+    const items = [...savedVisuals]
+    items.splice(index, 1)
+    try {
+      localStorage.setItem(libraryStorageKey, JSON.stringify(items))
+      setSavedVisuals(items)
+    } catch { setWarning('Could not update this browser’s visual library.') }
+  }
+
   const handoffToPostGenerator = () => {
     const canvas = canvasRef.current
     if (!canvas) return
@@ -647,7 +656,7 @@ export default function VisualsClient({ accountKey }: { accountKey: string }) {
               {imageUrl && !isGenerating && <div className="flex max-h-[65vh] w-full items-center justify-center overflow-auto"><div className="shrink-0 overflow-hidden rounded-xl bg-black" style={{ aspectRatio: `${getExportSize(ratio).width} / ${getExportSize(ratio).height}`, width: `${previewZoom}%`, maxWidth: '100%' }}><canvas ref={canvasRef} onPointerDown={handleCanvasPointerDown} onPointerMove={handleCanvasPointerMove} onPointerUp={handleCanvasPointerUp} onPointerCancel={handleCanvasPointerUp} aria-label={t('form.visuals.previewCanvasLabel')} className="block h-full w-full touch-none cursor-move object-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" tabIndex={0} style={{ aspectRatio: `${getExportSize(ratio).width} / ${getExportSize(ratio).height}` }} /></div></div>}
             </div>
             {imageUrl && variations.length > 1 && <div className="grid grid-cols-4 gap-2">{variations.map((source, index) => <button key={index} type="button" onClick={() => setImageUrl(source)} aria-label={`Select variation ${index + 1}`} className="min-w-0 overflow-hidden rounded-lg border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><NextImage src={source} alt={`Variation ${index + 1}`} width={120} height={120} unoptimized className="aspect-square h-auto w-full object-cover" /></button>)}</div>}
-            {savedVisuals.length > 0 && <section className="grid gap-2"><h3 className="text-xs font-semibold text-muted-foreground">Saved in this browser</h3><div className="grid grid-cols-3 gap-2 sm:grid-cols-5">{savedVisuals.map((saved, index) => <button key={`${saved.savedAt}-${index}`} type="button" onClick={() => { setImageUrl(saved.image); setVariations([saved.image]); setAltText(saved.alt) }} aria-label={`Open saved visual ${index + 1}: ${saved.alt || 'visual'}`} className="min-w-0 overflow-hidden rounded-lg border border-border text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><NextImage src={saved.image} alt={saved.alt} width={240} height={240} unoptimized className="aspect-square h-auto w-full object-cover" /></button>)}</div></section>}
+            {savedVisuals.length > 0 && <section className="grid gap-2"><h3 className="text-xs font-semibold text-muted-foreground">Saved in this browser</h3><div className="grid grid-cols-3 gap-2 sm:grid-cols-5">{savedVisuals.map((saved, index) => <div key={`${saved.savedAt}-${index}`} className="group relative min-w-0 overflow-hidden rounded-lg border border-border"><button type="button" onClick={() => { setImageUrl(saved.image); setVariations([saved.image]); setAltText(saved.alt) }} aria-label={`Open saved visual ${index + 1}: ${saved.alt || 'visual'}`} className="block w-full text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"><NextImage src={saved.image} alt={saved.alt} width={240} height={240} unoptimized className="aspect-square h-auto w-full object-cover" /></button><button type="button" onClick={() => deleteSavedVisual(index)} aria-label={`${t('form.visuals.deleteSavedVisual')} ${index + 1}`} title={t('form.visuals.deleteSavedVisual')} className="absolute right-1 top-1 inline-flex size-8 items-center justify-center rounded-md border border-white/20 bg-black/75 text-white opacity-100 shadow-sm transition hover:bg-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:opacity-0 sm:group-hover:opacity-100"><Trash2 className="size-4" /></button></div>)}</div></section>}
             {imageUrl && !isGenerating && <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
               <Button onClick={saveToLibrary} size="sm" className="min-h-10">Save to library</Button>
               <Button onClick={handoffToPostGenerator} variant="outline" size="sm" className="min-h-10">Send to Post Generator</Button>
