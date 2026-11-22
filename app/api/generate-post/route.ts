@@ -16,6 +16,7 @@ type GeneratePostRequest = {
   dialect?: string
   imageData?: string | null
   imageAlt?: string | null
+  campaignId?: string
 }
 
 const platformMap: Record<string, string> = {
@@ -58,6 +59,10 @@ export async function POST(request: Request) {
   const language = normalizeValue(body.language, languageMap, 'ar')
   const length = normalizeLength(body.length)
   const dialect = readString(body.dialect)?.trim() || 'Maghrebi'
+  const campaignId = readString(body.campaignId)?.trim() || null
+  if (body.campaignId != null && typeof body.campaignId !== 'string') {
+    return NextResponse.json({ error: 'Invalid campaign selection.' }, { status: 400 })
+  }
 
   if (!topic) {
     return apiError(ApiErrorCode.TOPIC_REQUIRED, 400)
@@ -90,6 +95,34 @@ export async function POST(request: Request) {
 
   if (!user) {
     return apiError(ApiErrorCode.AUTH_REQUIRED, 401)
+  }
+
+  let campaignContext: string | null = null
+  if (campaignId) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(campaignId)) {
+      return NextResponse.json({ error: 'Invalid campaign selection.' }, { status: 400 })
+    }
+    const { data: campaign, error: campaignError } = await supabase.from('campaigns')
+      .select('id, name, goal, audience, market, channels, success_measure, product_id, offer_id')
+      .eq('id', campaignId).eq('user_id', user.id).maybeSingle()
+    if (campaignError) return NextResponse.json({ error: 'Could not load this campaign. Confirm the campaign database migrations are applied.' }, { status: 503 })
+    if (!campaign) return NextResponse.json({ error: 'Campaign not found in this account.' }, { status: 404 })
+
+    const { error: linkColumnError } = await supabase.from('posts').select('campaign_id').limit(0)
+    if (linkColumnError) return NextResponse.json({ error: 'Campaign post linking is not configured yet. Apply supabase/migrations/20261122_campaign_post_link.sql and retry.' }, { status: 503 })
+
+    const [productResult, offerResult] = await Promise.all([
+      campaign.product_id ? supabase.from('products').select('name, price, currency, stock_count').eq('id', campaign.product_id).eq('user_id', user.id).maybeSingle() : Promise.resolve({ data: null, error: null }),
+      campaign.offer_id ? supabase.from('approved_offers').select('name, discount, start_date, end_date').eq('id', campaign.offer_id).eq('user_id', user.id).eq('is_approved', true).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    ])
+    if (productResult.error || offerResult.error) return NextResponse.json({ error: 'Could not load the selected campaign product or approved offer.' }, { status: 503 })
+    const productFacts = productResult.data
+      ? `Product: ${productResult.data.name}; price: ${productResult.data.price == null ? 'unknown' : `${productResult.data.price} ${productResult.data.currency || ''}`}; stock: ${productResult.data.stock_count == null ? 'unknown' : productResult.data.stock_count}`
+      : 'No product is linked to this campaign.'
+    const offerFacts = offerResult.data
+      ? `Approved offer: ${offerResult.data.name}; discount: ${offerResult.data.discount || 'not specified'}; starts: ${offerResult.data.start_date}; ends: ${offerResult.data.end_date}. Do not present it as currently active outside these dates.`
+      : 'No approved offer is linked to this campaign; do not invent a promotion.'
+    campaignContext = [`Campaign: ${campaign.name}`, `Goal: ${campaign.goal}`, `Market: ${campaign.market}`, `Audience: ${campaign.audience}`, `Planned channels: ${campaign.channels.join(', ')}`, `Success measure: ${campaign.success_measure || 'not specified'}`, productFacts, offerFacts].join('\n')
   }
 
   const userRateLimit = await enforceUserRateLimit(user.id, 'generatePost')
@@ -128,6 +161,7 @@ export async function POST(request: Request) {
     length,
     dialect,
     businessProfile: await getBusinessProfile(supabase, user.id),
+    campaignContext,
   })
 
   const provider = process.env.AI_PROVIDER || 'openrouter'
@@ -166,6 +200,7 @@ export async function POST(request: Request) {
     .from('posts')
     .insert({
       user_id: user.id,
+      ...(campaignId ? { campaign_id: campaignId } : {}),
       platform,
       topic,
       audience,
@@ -244,6 +279,7 @@ function buildPrompt({
   length,
   dialect,
   businessProfile,
+  campaignContext,
 }: {
   platform: string
   topic: string
@@ -253,6 +289,7 @@ function buildPrompt({
   length: string
   dialect: string
   businessProfile: Record<string, string | null> | null
+  campaignContext: string | null
 }) {
   return [
     'Business profile:',
@@ -263,6 +300,7 @@ function buildPrompt({
     `Brand tone: ${businessProfile?.brand_tone ?? 'Not provided'}`,
     `Preferred dialect: ${businessProfile?.arabic_dialect ?? dialect}`,
     `Business description: ${businessProfile?.business_description ?? 'Not provided'}`,
+    ...(campaignContext ? ['', 'Campaign brief context (owner-provided):', campaignContext] : []),
     '',
     'Post request:',
     `Platform: ${platform}`,
@@ -276,6 +314,7 @@ function buildPrompt({
     'Make it culturally natural for MENA small businesses.',
     'If Arabic is requested, use clear Arabic and avoid broken RTL text.',
     'Include a concise call to action.',
+    ...(campaignContext ? ['Keep this caption aligned with the campaign brief and its planned channels. Do not invent product facts or promotions.'] : []),
     'Add 3 to 6 relevant hashtags.',
     'Return only the post text.',
   ].join('\n')

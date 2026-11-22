@@ -1,5 +1,13 @@
 # MENA AI feature completion tracker
 
+### 22 November 2026 — Campaign brief to Post Generator handoff
+
+- Campaign cards now link to the Post Generator with the brief's goal, audience, channel, tone, and language prefilled. Owners can adjust fields before generating.
+- Post generation verifies campaign ownership, adds the campaign brief plus selected product/approved-offer facts to the generation context, and writes `campaign_id` on the saved post. The campaign page lists its linked posts and their statuses.
+- Added `supabase/migrations/20261122_campaign_post_link.sql` and included the posts foreign key/index in `supabase/schema.sql`. Apply this migration after `20261122_campaign_briefs.sql` before using the handoff.
+- TypeScript, targeted ESLint, localization, and diff checks remain to be run; signed-in generation/save/reload still needs manual verification.
+- Next: apply both campaign migrations in order, create a brief, generate and save a post from it, refresh Campaigns, and verify the post appears under the right brief.
+
 ### 22 November 2026 — Campaign brief, first campaign workspace step
 
 - Added `/dashboard/campaigns` with editable campaign briefs: goal, audience, market, product, owner-approved offer, planned channels, language, tone, optional schedule/budget, and a success measure.

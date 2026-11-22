@@ -171,6 +171,13 @@ create table if not exists public.campaigns (
 
 create index if not exists campaigns_user_updated_idx on public.campaigns(user_id, updated_at desc);
 
+alter table public.posts
+  add column if not exists campaign_id uuid references public.campaigns(id) on delete set null;
+
+create index if not exists posts_user_campaign_created_idx
+  on public.posts(user_id, campaign_id, created_at desc)
+  where campaign_id is not null;
+
 create unique index if not exists profiles_products_sync_token_key
   on public.profiles (products_sync_token)
   where products_sync_token is not null;

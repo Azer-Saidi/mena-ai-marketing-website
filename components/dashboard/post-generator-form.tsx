@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import Image from 'next/image'
+import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { ArrowRight, CalendarDays, Check, Copy, Loader2, RefreshCw, Save, Sparkles, Wand2 } from 'lucide-react'
 import { useApp } from '@/components/providers'
@@ -36,6 +37,36 @@ export function PostGeneratorForm() {
   const [scheduledFor, setScheduledFor] = React.useState(() => searchParams.get('scheduledFor') ?? '')
   const [visualHandoff, setVisualHandoff] = React.useState<{ topic: string; altText: string; image: string | null; ratio: string } | null>(null)
   const [calendarHandoffTitle, setCalendarHandoffTitle] = React.useState('')
+  const [campaignHandoff, setCampaignHandoff] = React.useState<{ id: string; name: string } | null>(null)
+
+  React.useEffect(() => {
+    const campaignId = searchParams.get('campaignId')
+    if (!campaignId) return
+    let cancelled = false
+    const timer = window.setTimeout(() => {
+      void fetch(`/api/campaigns/${encodeURIComponent(campaignId)}`)
+        .then(async (response) => {
+          const data = await response.json()
+          if (!response.ok) throw new Error(data.error || t('campaigns.loadFailed'))
+          return data as { campaign: { id: string; name: string; goal: string; audience: string; channels: string[]; language: string; tone: string } }
+        })
+        .then(({ campaign }) => {
+          if (cancelled) return
+          const postPlatform = campaign.channels.find((channel) => ['instagram', 'facebook', 'whatsapp_status'].includes(channel)) || 'instagram'
+          const platforms: Record<string, string> = { instagram: 'Instagram', facebook: 'Facebook', whatsapp_status: 'WhatsApp Status' }
+          const tones: Record<string, string> = { friendly: 'Friendly', professional: 'Professional', persuasive: 'Persuasive', luxury: 'Promotional' }
+          const languages: Record<string, string> = { ar: 'Arabic', en: 'English', fr: 'French' }
+          setTopic(campaign.goal)
+          setAudience(campaign.audience)
+          setPlatform(platforms[postPlatform] || 'Instagram')
+          setTone(tones[campaign.tone] || 'Friendly')
+          setLanguage(languages[campaign.language] || 'Arabic')
+          setCampaignHandoff({ id: campaign.id, name: campaign.name })
+        })
+        .catch((cause) => { if (!cancelled) setError(cause instanceof Error ? cause.message : t('campaigns.loadFailed')) })
+    }, 0)
+    return () => { cancelled = true; window.clearTimeout(timer) }
+  }, [searchParams, t])
 
   React.useEffect(() => {
     const source = searchParams.get('from')
@@ -77,6 +108,7 @@ export function PostGeneratorForm() {
           dialect,
           topic,
           audience,
+          ...(campaignHandoff ? { campaignId: campaignHandoff.id } : {}),
           ...(visualHandoff?.image ? { imageData: visualHandoff.image, imageAlt: visualHandoff.altText } : {}),
         }),
       })
@@ -109,7 +141,7 @@ export function PostGeneratorForm() {
     } finally {
       setIsGenerating(false)
     }
-  }, [audience, dialect, language, length, platform, t, tone, topic, visualHandoff])
+  }, [audience, campaignHandoff, dialect, language, length, platform, t, tone, topic, visualHandoff])
 
   const copyDraft = React.useCallback(async () => {
     if (!draft) return
@@ -187,6 +219,7 @@ export function PostGeneratorForm() {
       </div>
 
       <div className="grid items-stretch gap-5 md:grid-cols-[minmax(0,1.08fr)_minmax(290px,0.92fr)]">
+        {campaignHandoff && <div className="md:col-span-2 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm"><div><p className="font-medium">{t('campaigns.postHandoff', { name: campaignHandoff.name })}</p><p className="mt-1 text-xs text-muted-foreground">{t('campaigns.postHandoffHint')}</p></div><Link href="/dashboard/campaigns" className="min-h-10 rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-muted">{t('campaigns.backToCampaigns')}</Link></div>}
         {calendarHandoffTitle && <div className="md:col-span-2 rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm"><p className="font-medium">Post handed off from Content Calendar</p><p className="mt-1 text-muted-foreground">Edit its caption here and save the existing post. No publishing happens automatically.</p></div>}
         {visualHandoff && <div className="md:col-span-2 rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm"><p className="font-medium">Visual draft sent from Visual AI Studio</p><p className="mt-1 text-muted-foreground">The image will be saved with this post when you generate the caption. Your topic has been filled in from the visual brief.</p><div className="mt-3 flex items-center gap-3">{visualHandoff.image && <Image src={visualHandoff.image} alt={visualHandoff.altText} width={80} height={80} unoptimized className="size-20 rounded-lg object-cover" />}<span className="text-xs text-muted-foreground">{visualHandoff.ratio} · {visualHandoff.altText}</span></div></div>}
         <div className="overflow-hidden rounded-[1.75rem] border border-border/70 border-t-4 border-t-primary bg-card shadow-sm">
