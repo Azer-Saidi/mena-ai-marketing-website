@@ -49,15 +49,15 @@ export async function POST(request: Request) {
     return apiError(ApiErrorCode.INVALID_JSON, 400)
   }
 
-  const topic = body.topic?.trim()
+  const topic = readString(body.topic)?.trim() ?? ''
   const imageData = typeof body.imageData === 'string' ? body.imageData : null
   const imageAlt = typeof body.imageAlt === 'string' ? body.imageAlt.trim().slice(0, 250) : ''
-  const audience = body.audience?.trim() || 'local MENA customers'
-  const tone = body.tone?.trim() || 'Friendly'
+  const audience = readString(body.audience)?.trim() || 'local MENA customers'
+  const tone = readString(body.tone)?.trim() || 'Friendly'
   const platform = normalizeValue(body.platform, platformMap, 'instagram')
   const language = normalizeValue(body.language, languageMap, 'ar')
   const length = normalizeLength(body.length)
-  const dialect = body.dialect?.trim() || 'Maghrebi'
+  const dialect = readString(body.dialect)?.trim() || 'Maghrebi'
 
   if (!topic) {
     return apiError(ApiErrorCode.TOPIC_REQUIRED, 400)
@@ -192,13 +192,17 @@ export async function POST(request: Request) {
   })
 }
 
-function normalizeValue(value: string | undefined, map: Record<string, string>, fallback: string) {
-  if (!value) return fallback
+function readString(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined
+}
+
+function normalizeValue(value: unknown, map: Record<string, string>, fallback: string) {
+  if (typeof value !== 'string' || !value.trim()) return fallback
   return map[value.trim().toLowerCase()] ?? fallback
 }
 
-function normalizeLength(value: string | undefined) {
-  const length = value?.trim().toLowerCase() || 'medium'
+function normalizeLength(value: unknown) {
+  const length = (typeof value === 'string' ? value.trim().toLowerCase() : '') || 'medium'
   return allowedLengths.has(length) ? length : 'medium'
 }
 

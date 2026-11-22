@@ -175,3 +175,10 @@ Start only after Step 4. Follow the staged direction in [FEATURE_GAP_AND_CONVERS
 - Consolidated the founder's build specification with the existing feature-gap plan and GCC market research in [MENA_AI_FINAL_PRODUCT_DIRECTION_AND_ROADMAP.md](MENA_AI_FINAL_PRODUCT_DIRECTION_AND_ROADMAP.md). It distinguishes implemented-but-unverified areas from proposed work, prioritizes a campaign workflow, and records scope, validation, AI sequencing, and candid recommendations.
 - Local workflow smoke check against the running development app: `/` and `/login` returned **200**; protected post/reply pages redirected without a session (**307**); malformed JSON to both generation APIs returned **400 INVALID_JSON**; valid generation requests without a session returned **401 AUTH_REQUIRED**. This confirms request parsing and access control only. Real AI generation and profile/post/reply persistence still require a signed-in test session and reachable Supabase/provider services. Service-key values were not displayed.
 - Next: enable a safe authenticated test setup and continue the route-by-route workflow sequence; record and fix defects before the LLM/RAG phase.
+
+### 22 November 2026 — Post Generator request validation
+
+- Continued Step 2 with the Post Generator API. Static review found that optional JSON fields were trusted to be strings; malformed values could throw during `.trim()` and return a server error.
+- Added runtime string checks for topic, audience, tone, dialect, platform, language, and length before normalization. Invalid optional values now use the documented defaults, and a missing/non-string topic returns the normal topic-required response.
+- Targeted ESLint and TypeScript checks: **PASS**. The authenticated generation → save → calendar flow still needs a signed-in test session with reachable Supabase and an AI provider.
+- Next: verify post generation, saved-draft persistence, edits, and calendar handoff with the owner's test account; continue Step 2 only after recording actual outcomes.
