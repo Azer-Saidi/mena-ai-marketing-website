@@ -25,6 +25,10 @@ export const RATE_LIMITS = {
     /** Authenticated user — prevents manual API abuse */
     user: { limit: 30, window: '1 m' as const },
   },
+  campaigns: {
+    user: { limit: 30, window: '1 m' as const },
+    ip: { limit: 60, window: '1 m' as const },
+  },
 } as const
 
 export type RateLimitRoute = keyof typeof RATE_LIMITS

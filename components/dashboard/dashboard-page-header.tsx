@@ -1,6 +1,6 @@
 'use client'
 
-import { CalendarDays, FileText, Inbox, MessageSquareText, Package } from 'lucide-react'
+import { CalendarDays, FileText, Inbox, Megaphone, MessageSquareText, Package } from 'lucide-react'
 import { useApp } from '@/components/providers'
 import type { TranslationKey } from '@/lib/i18n'
 
@@ -12,7 +12,7 @@ export function DashboardPageHeader({
   descriptionKey,
   badges,
 }: {
-  icon: 'calendar' | 'inbox' | 'reply' | 'products' | 'posts'
+  icon: 'calendar' | 'inbox' | 'reply' | 'products' | 'posts' | 'campaigns'
   iconClassName?: string
   iconBgClassName?: string
   titleKey: TranslationKey
@@ -26,6 +26,7 @@ export function DashboardPageHeader({
     reply: MessageSquareText,
     products: Package,
     posts: FileText,
+    campaigns: Megaphone,
   }[icon]
 
   return (

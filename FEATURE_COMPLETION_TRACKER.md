@@ -1,5 +1,13 @@
 # MENA AI feature completion tracker
 
+### 22 November 2026 — Campaign brief, first campaign workspace step
+
+- Added `/dashboard/campaigns` with editable campaign briefs: goal, audience, market, product, owner-approved offer, planned channels, language, tone, optional schedule/budget, and a success measure.
+- Briefs are saved in an account-scoped `campaigns` table protected by RLS. The API validates field values and verifies selected products/offers belong to the signed-in owner.
+- Added `supabase/migrations/20261122_campaign_briefs.sql` and included the table/policies in `supabase/schema.sql`. Apply the migration in Supabase before using the page; the page reports this requirement if the table is missing.
+- TypeScript, targeted ESLint, i18n validation, and `git diff --check` are the local verification gates. Signed-in create/edit/refresh persistence remains to verify.
+- Next: apply the migration, save a brief for one test business, refresh and edit it, then confirm a second account cannot see it.
+
 ### 22 November 2026 — Reply Bot channel status correction
 
 - Owner reported that marking a WhatsApp reply as sent still returned “Choose a supported channel” even with WhatsApp selected.

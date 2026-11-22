@@ -146,6 +146,31 @@ create table if not exists public.products (
   updated_at timestamptz not null default now()
 );
 
+create table if not exists public.campaigns (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  name text not null check (char_length(name) between 2 and 120),
+  goal text not null check (char_length(goal) between 3 and 1000),
+  audience text not null check (char_length(audience) between 2 and 500),
+  product_id uuid references public.products(id) on delete set null,
+  offer_id uuid references public.approved_offers(id) on delete set null,
+  market text not null check (char_length(market) between 2 and 120),
+  channels text[] not null check (cardinality(channels) > 0 and channels <@ array['instagram', 'facebook', 'whatsapp_status', 'whatsapp', 'email']::text[]),
+  language text not null check (language in ('ar', 'en', 'fr')),
+  tone text not null check (tone in ('friendly', 'professional', 'persuasive', 'luxury')),
+  start_date date,
+  end_date date,
+  budget numeric check (budget is null or budget >= 0),
+  budget_currency text check (budget_currency is null or budget_currency ~ '^[A-Z]{3}$'),
+  success_measure text check (success_measure is null or char_length(success_measure) <= 240),
+  status text not null default 'draft' check (status in ('draft', 'active', 'completed', 'archived')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check (start_date is null or end_date is null or end_date >= start_date)
+);
+
+create index if not exists campaigns_user_updated_idx on public.campaigns(user_id, updated_at desc);
+
 create unique index if not exists profiles_products_sync_token_key
   on public.profiles (products_sync_token)
   where products_sync_token is not null;
@@ -165,6 +190,7 @@ alter table public.approved_offers enable row level security;
 alter table public.reply_audit_events enable row level security;
 alter table public.business_profiles enable row level security;
 alter table public.usage_logs enable row level security;
+alter table public.campaigns enable row level security;
 
 create policy "profiles_select_own"
   on public.profiles for select
@@ -259,6 +285,11 @@ create policy "products_update_own"
 create policy "products_delete_own"
   on public.products for delete
   using (auth.uid() = user_id);
+
+create policy "campaigns_select_own" on public.campaigns for select using (auth.uid() = user_id);
+create policy "campaigns_insert_own" on public.campaigns for insert with check (auth.uid() = user_id);
+create policy "campaigns_update_own" on public.campaigns for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "campaigns_delete_own" on public.campaigns for delete using (auth.uid() = user_id);
 
 create or replace function public.handle_new_user()
 returns trigger

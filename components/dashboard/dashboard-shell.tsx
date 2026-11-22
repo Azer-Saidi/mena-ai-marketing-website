@@ -4,7 +4,7 @@ import * as React from 'react'
 import { useFormStatus } from 'react-dom'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Bot, CalendarDays, FileText, Inbox, LayoutDashboard, Loader2, LogOut, Menu, MessageSquareText, Moon, Package, Palette, PanelLeftClose, PanelLeftOpen, Settings, Sparkles, Sun, X } from 'lucide-react'
+import { Bot, CalendarDays, FileText, Inbox, LayoutDashboard, Loader2, LogOut, Megaphone, Menu, MessageSquareText, Moon, Package, Palette, PanelLeftClose, PanelLeftOpen, Settings, Sparkles, Sun, X } from 'lucide-react'
 import { signOut } from '@/app/auth/actions'
 import { useDashboardUserEmail } from '@/components/dashboard/dashboard-user-provider'
 import { LanguageSwitcher } from '@/components/language-switcher'
@@ -16,6 +16,7 @@ import { toast } from 'sonner'
 const navItems: { href: string; labelKey: TranslationKey; icon: React.ComponentType<{ className?: string }>; exact?: boolean }[] = [
   { href: '/dashboard', labelKey: 'dash.nav.overview', icon: LayoutDashboard, exact: true },
   { href: '/dashboard/post-generator', labelKey: 'dash.nav.postGenerator', icon: FileText },
+  { href: '/dashboard/campaigns', labelKey: 'dash.nav.campaigns', icon: Megaphone },
   { href: '/dashboard/posts', labelKey: 'dash.nav.latestPosts', icon: FileText },
   { href: '/dashboard/products', labelKey: 'dash.nav.products', icon: Package },
   { href: '/dashboard/reply-bot', labelKey: 'dash.nav.replyBot', icon: MessageSquareText },
