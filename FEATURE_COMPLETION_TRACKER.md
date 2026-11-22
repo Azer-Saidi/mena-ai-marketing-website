@@ -243,3 +243,11 @@ Start only after Step 4. Follow the staged direction in [FEATURE_GAP_AND_CONVERS
 - Next: reload the extension and verify Arabic/Darija, French, and English reply matching; then finish public-site navigation/mobile, profile/auth, and tenant-isolation verification.
 - Public navigation review also found the header's Customers anchor had no target, and footer company/resource/social links were placeholders pointing to `#`. Removed the dead header link and replaced footer placeholders with working feature, how-it-works, pricing, Visual Studio, sign-in, and registration destinations. Removed social icons with no configured account links.
 - Targeted ESLint, TypeScript, and localization validation (**760 keys per language**): **PASS**.
+
+### 22 November 2026 — Tenant-scope and AI usage audit
+
+- Static review of authenticated dashboard/API queries found user scoping on account-owned records and owner-specific RLS policies in `supabase/schema.sql`; product sync uses the validated per-user sync token before admin writes. No unscoped tenant data query was found in the reviewed routes. A two-account live isolation test remains outstanding.
+- Post and reply generation previously treated failed plan/usage lookups as zero usage, which could bypass free-plan limits during database errors. Both now stop with a clear 503 when the usage limit cannot be checked.
+- Reply generation now also stops if it cannot load the profile retention setting or delete expired customer messages, matching the Inbox's fail-closed privacy behavior.
+- Targeted ESLint, TypeScript, and `git diff --check`: **PASS**. Authenticated two-user isolation, auth redirects/session refresh, and profile save/reload still need owner verification.
+- Next: test language matching in the extension, then verify profile/auth with two test accounts and finish public-site mobile/navigation checks.

@@ -78,10 +78,22 @@ export async function POST(request: Request) {
   if (userRateLimit) return userRateLimit
 
   // Check usage limits
-  const plan = await getUserPlan(supabase, user.id)
-  const usageCount = await getMonthlyUsageCount(supabase, user.id)
+  const monthStart = new Date()
+  monthStart.setUTCDate(1)
+  monthStart.setUTCHours(0, 0, 0, 0)
+  const [{ data: planProfile, error: planError }, { count: usageCount, error: usageError }] = await Promise.all([
+    supabase.from('profiles').select('plan').eq('id', user.id).maybeSingle(),
+    supabase.from('usage_logs').select('id', { count: 'exact', head: true })
+      .eq('user_id', user.id).eq('feature', 'generate_reply').gte('created_at', monthStart.toISOString()),
+  ])
+  if (planError || usageError) {
+    console.error('[Reply generation] usage limit lookup failed:', planError?.code ?? usageError?.code)
+    return NextResponse.json({ error: 'Could not verify your AI usage limit. Check the Supabase profiles and usage_logs setup, then retry.' }, { status: 503 })
+  }
+  const plan = planProfile?.plan === 'pro' || planProfile?.plan === 'agency' ? planProfile.plan : 'free'
+  const used = usageCount ?? 0
 
-  if (plan === 'free' && usageCount >= FREE_REPLY_LIMIT) {
+  if (plan === 'free' && used >= FREE_REPLY_LIMIT) {
     return apiError(
       ApiErrorCode.FREE_PLAN_REPLY_LIMIT,
       429,
@@ -90,10 +102,18 @@ export async function POST(request: Request) {
     )
   }
 
-  const businessProfile = await getBusinessProfile(supabase, user.id)
+  const { data: businessProfile, error: businessProfileError } = await getBusinessProfile(supabase, user.id)
+  if (businessProfileError) {
+    console.error('[Reply generation] business profile lookup failed:', businessProfileError.code)
+    return NextResponse.json({ error: 'Could not check your business profile and message retention settings. Please retry.' }, { status: 503 })
+  }
   const messageRetentionDays = Math.min(365, Math.max(1, Number(businessProfile?.customer_message_retention_days ?? 30)))
   const messageCutoff = new Date(Date.now() - messageRetentionDays * 24 * 60 * 60 * 1000).toISOString()
-  await supabase.from('conversations').delete().eq('user_id', user.id).lt('created_at', messageCutoff)
+  const { error: retentionError } = await supabase.from('conversations').delete().eq('user_id', user.id).lt('created_at', messageCutoff)
+  if (retentionError) {
+    console.error('[Reply generation] expired customer messages could not be removed:', retentionError.code)
+    return NextResponse.json({ error: 'Could not enforce customer message retention. Please retry.' }, { status: 503 })
+  }
   const products = await getUserProductsForReply(supabase, user.id, productId)
   const allOffers = await getUserApprovedOffers(supabase, user.id) as Array<{ id: string; name: string; discount: string | null; start_date: string; end_date: string; is_approved: boolean }>
   const now = new Date()
@@ -208,7 +228,7 @@ export async function POST(request: Request) {
     replies,
     mode,
     model,
-    remaining: plan === 'free' ? FREE_REPLY_LIMIT - usageCount - 1 : null,
+    remaining: plan === 'free' ? FREE_REPLY_LIMIT - used - 1 : null,
     usedProducts: products.map((p) => ({
       id: p.id,
       name: p.name,
@@ -256,34 +276,11 @@ function removeUnknownStockFollowUpPromises(reply: string, language: string): st
     .trim()
 }
 
-async function getUserPlan(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
-  const { data } = await supabase.from('profiles').select('plan').eq('id', userId).maybeSingle()
-  return data?.plan === 'pro' || data?.plan === 'agency' ? data.plan : 'free'
-}
-
-async function getMonthlyUsageCount(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string,
-) {
-  const startOfMonth = new Date()
-  startOfMonth.setUTCDate(1)
-  startOfMonth.setUTCHours(0, 0, 0, 0)
-
-  const { count } = await supabase
-    .from('usage_logs')
-    .select('id', { count: 'exact', head: true })
-    .eq('user_id', userId)
-    .eq('feature', 'generate_reply')
-    .gte('created_at', startOfMonth.toISOString())
-
-  return count ?? 0
-}
-
 async function getBusinessProfile(
   supabase: Awaited<ReturnType<typeof createClient>>,
   userId: string,
 ) {
-  const { data } = await supabase
+  return await supabase
     .from('business_profiles')
     .select(
       'business_name, industry, country, city, target_customers, brand_tone, primary_language, arabic_dialect, business_description, operating_hours, avoid_mentioning, currency, customer_message_retention_days',
@@ -292,8 +289,6 @@ async function getBusinessProfile(
     .order('updated_at', { ascending: false })
     .limit(1)
     .maybeSingle()
-
-  return data
 }
 
 async function getUserApprovedOffers(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {

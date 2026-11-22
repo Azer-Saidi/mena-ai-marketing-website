@@ -95,10 +95,22 @@ export async function POST(request: Request) {
   const userRateLimit = await enforceUserRateLimit(user.id, 'generatePost')
   if (userRateLimit) return userRateLimit
 
-  const plan = await getUserPlan(supabase, user.id)
-  const usageCount = await getMonthlyUsageCount(supabase, user.id)
+  const monthStart = new Date()
+  monthStart.setUTCDate(1)
+  monthStart.setUTCHours(0, 0, 0, 0)
+  const [{ data: planProfile, error: planError }, { count: usageCount, error: usageError }] = await Promise.all([
+    supabase.from('profiles').select('plan').eq('id', user.id).maybeSingle(),
+    supabase.from('usage_logs').select('id', { count: 'exact', head: true })
+      .eq('user_id', user.id).eq('feature', 'generate_post').gte('created_at', monthStart.toISOString()),
+  ])
+  if (planError || usageError) {
+    console.error('[Post generation] usage limit lookup failed:', planError?.code ?? usageError?.code)
+    return NextResponse.json({ error: 'Could not verify your AI usage limit. Check the Supabase profiles and usage_logs setup, then retry.' }, { status: 503 })
+  }
+  const plan = planProfile?.plan === 'pro' || planProfile?.plan === 'agency' ? planProfile.plan : 'free'
+  const used = usageCount ?? 0
 
-  if (plan === 'free' && usageCount >= FREE_POST_LIMIT) {
+  if (plan === 'free' && used >= FREE_POST_LIMIT) {
     return apiError(
       ApiErrorCode.FREE_PLAN_POST_LIMIT,
       429,
@@ -204,29 +216,6 @@ function normalizeValue(value: unknown, map: Record<string, string>, fallback: s
 function normalizeLength(value: unknown) {
   const length = (typeof value === 'string' ? value.trim().toLowerCase() : '') || 'medium'
   return allowedLengths.has(length) ? length : 'medium'
-}
-
-async function getUserPlan(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
-  const { data } = await supabase.from('profiles').select('plan').eq('id', userId).maybeSingle()
-  return data?.plan === 'pro' || data?.plan === 'agency' ? data.plan : 'free'
-}
-
-async function getMonthlyUsageCount(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string,
-) {
-  const startOfMonth = new Date()
-  startOfMonth.setUTCDate(1)
-  startOfMonth.setUTCHours(0, 0, 0, 0)
-
-  const { count } = await supabase
-    .from('usage_logs')
-    .select('id', { count: 'exact', head: true })
-    .eq('user_id', userId)
-    .eq('feature', 'generate_post')
-    .gte('created_at', startOfMonth.toISOString())
-
-  return count ?? 0
 }
 
 async function getBusinessProfile(
