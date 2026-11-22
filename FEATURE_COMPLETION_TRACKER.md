@@ -1,5 +1,12 @@
 # MENA AI feature completion tracker
 
+### 22 November 2026 — Product catalog spreadsheet import/export
+
+- Added CSV and XLSX import/export to the Product Catalog. Files carry name, price, currency, stock, category, SKU, and active status.
+- Imports use an authenticated, user-scoped endpoint. Matching products are updated, new products are added, missing columns preserve existing values, and products absent from a file are never deactivated. Files are limited to 5 MB and 500 rows.
+- Import reports created/updated counts and row-level validation failures. Manual verification with the owner's Supabase account remains outstanding.
+- Next: import a small CSV and XLSX with new and matching products; confirm persistence after refresh, export both formats, and confirm unrelated products remain active.
+
 **Goal:** Finish and verify the features already presented on the site before beginning the LLM/RAG/agentic AI expansion.
 **Working rule:** A route existing in code does not count as a working feature. Each workflow must be exercised with real persistence and clear success/error states.
 **Status:** Step 1 complete. Step 2 — end-to-end workflow verification in progress.

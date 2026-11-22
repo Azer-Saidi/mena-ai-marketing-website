@@ -2,12 +2,13 @@
 
 import * as React from 'react'
 import Link from 'next/link'
-import { CircleAlert, Edit2, Package, Plus, RefreshCw, Search } from 'lucide-react'
+import { CircleAlert, Download, Edit2, FileUp, Package, Plus, RefreshCw, Search } from 'lucide-react'
 import { toast } from 'sonner'
 import { FormFeedback } from '@/components/dashboard/form-feedback'
 import { useApp } from '@/components/providers'
 import { resolveApiError } from '@/lib/resolve-api-message'
 import type { ProductRow } from '@/lib/products/types'
+import { parseProductFile, productsToCsv, productsToXlsx } from '@/lib/products/spreadsheet'
 
 type ProductForm = {
   name: string
@@ -48,6 +49,10 @@ export function ProductsView({ initialNeedsReview = false }: { initialNeedsRevie
   const [form, setForm] = React.useState<ProductForm | null>(null)
   const [formError, setFormError] = React.useState('')
   const [isSaving, setIsSaving] = React.useState(false)
+  const [isImporting, setIsImporting] = React.useState(false)
+  const [importMessage, setImportMessage] = React.useState('')
+  const [importError, setImportError] = React.useState('')
+  const fileInputRef = React.useRef<HTMLInputElement>(null)
 
   const loadProducts = React.useCallback(async () => {
     setIsLoading(true)
@@ -65,6 +70,38 @@ export function ProductsView({ initialNeedsReview = false }: { initialNeedsRevie
       setIsLoading(false)
     }
   }, [t])
+
+  const exportProducts = (format: 'csv' | 'xlsx') => {
+    if (!products.length) { toast.error(t('dash.products.importExport.emptyExport')); return }
+    const content = format === 'csv' ? new Blob([productsToCsv(products)], { type: 'text/csv;charset=utf-8' }) : new Blob([productsToXlsx(products)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+    const url = URL.createObjectURL(content)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = `mena-ai-products.${format}`
+    anchor.click()
+    URL.revokeObjectURL(url)
+  }
+
+  const importProducts = async (file?: File) => {
+    if (!file) return
+    setIsImporting(true); setImportError(''); setImportMessage('')
+    try {
+      const rows = await parseProductFile(file)
+      if (rows.length > 500) throw new Error(t('dash.products.importExport.maxRows'))
+      const response = await fetch('/api/products/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ products: rows }) })
+      const result = await response.json()
+      if (!response.ok) throw new Error(resolveApiError(result, t) || result.error || t('dash.products.importExport.failed'))
+      const summary = t('dash.products.importExport.summary', { created: String(result.created), updated: String(result.updated) })
+      const failures = Array.isArray(result.errors) ? result.errors as Array<{ row: number; message: string }> : []
+      setImportMessage(failures.length ? `${summary} ${t('dash.products.importExport.rowErrors', { count: String(failures.length), details: failures.slice(0, 3).map((item) => `${item.row}: ${item.message}`).join('; ') })}` : summary)
+      await loadProducts()
+    } catch (error) {
+      setImportError(error instanceof Error ? error.message : t('dash.products.importExport.failed'))
+    } finally {
+      setIsImporting(false)
+      if (fileInputRef.current) fileInputRef.current.value = ''
+    }
+  }
 
   React.useEffect(() => {
     const request = window.setTimeout(() => void loadProducts(), 0)
@@ -212,6 +249,19 @@ export function ProductsView({ initialNeedsReview = false }: { initialNeedsRevie
           <Plus className="size-4" />{t('dash.products.add')}
         </button>
       </section>
+
+      {!isDemo && <section className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between" aria-label={t('dash.products.importExport.title')}>
+        <div className="min-w-0"><h2 className="text-sm font-semibold">{t('dash.products.importExport.title')}</h2><p className="mt-1 text-xs text-muted-foreground">{t('dash.products.importExport.help')}</p>
+          {importMessage && <p role="status" className="mt-2 text-xs text-emerald-700 dark:text-emerald-300">{importMessage}</p>}
+          {importError && <p role="alert" className="mt-2 text-xs text-destructive">{importError}</p>}
+        </div>
+        <div className="flex shrink-0 flex-wrap gap-2">
+          <input ref={fileInputRef} type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" aria-label={t('dash.products.importExport.chooseFile')} onChange={(event) => void importProducts(event.target.files?.[0])} />
+          <button type="button" disabled={isImporting} onClick={() => fileInputRef.current?.click()} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"><FileUp className="size-4" />{isImporting ? t('dash.products.importExport.importing') : t('dash.products.importExport.import')}</button>
+          <button type="button" onClick={() => exportProducts('csv')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><Download className="size-4" />{t('dash.products.importExport.csv')}</button>
+          <button type="button" onClick={() => exportProducts('xlsx')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><Download className="size-4" />{t('dash.products.importExport.xlsx')}</button>
+        </div>
+      </section>}
 
       {isDemo && <p role="status" className="flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm"><span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-semibold">{t('dash.products.sample')}</span>{t('dash.products.sampleHint')}</p>}
 

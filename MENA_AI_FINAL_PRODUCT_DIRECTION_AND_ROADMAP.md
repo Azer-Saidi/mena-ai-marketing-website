@@ -42,7 +42,7 @@ The codebase has working implementation surfaces for these areas, but code prese
 | Reply assistant | Draft customer replies using profile/product context | Factual grounding, dialect quality, no false promises, successful save to inbox, and owner review |
 | Visual generation | Create marketing images | Real provider configuration, usage cost, output quality, and campaign linkage |
 | Calendar | View and manage scheduled post records | Live persistence is not publishing; use honest “planned/scheduled” labels unless a real integration publishes |
-| Product catalog and sync | Store product facts for reply grounding | Verify CRUD and sync with authenticated services; keep this a supporting source of marketing facts, not a full inventory product |
+| Product catalog and sync | Store product facts for reply grounding | Provide owner-scoped CSV/XLSX import and export; verify CRUD and sync with authenticated services; keep this a supporting source of marketing facts, not a full inventory product |
 | Manual inbox | Save and manage conversations | Live persistence, data retention/deletion, and customer privacy controls |
 | Browser extension | Existing WhatsApp-related code path | Do not market or expand unofficial WhatsApp Web automation; prefer copy-and-paste handoff now and assess official APIs separately |
 | Dashboard and public site | Navigation, setup progress, and product explanation | Check every claim against live behavior; complete authenticated and mobile verification |

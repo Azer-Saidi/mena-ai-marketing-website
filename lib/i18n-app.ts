@@ -21,6 +21,7 @@ export const appDictionaries = {
     'dash.shell.skipLink': 'Skip to main content',
     'dash.shell.mobileMore': 'More dashboard pages',
     'dash.products.description': 'Manage the product details your reply assistant can use.',
+    'dash.products.importExport.title': 'Import and export catalog', 'dash.products.importExport.help': 'CSV or XLSX. Imports update matching products and keep products not listed in the file.', 'dash.products.importExport.import': 'Import file', 'dash.products.importExport.importing': 'Importing…', 'dash.products.importExport.chooseFile': 'Choose a CSV or XLSX product file', 'dash.products.importExport.csv': 'Export CSV', 'dash.products.importExport.xlsx': 'Export XLSX', 'dash.products.importExport.emptyExport': 'There are no products to export.', 'dash.products.importExport.maxRows': 'Import up to 500 products per file.', 'dash.products.importExport.failed': 'Could not import this file.', 'dash.products.importExport.summary': 'Import complete: {created} added, {updated} updated.', 'dash.products.importExport.rowErrors': '{count} rows need attention: {details}',
     'dash.products.sampleHint': 'Sample records are examples only. Editing is disabled.',
     'dash.products.filters': 'Product filters', 'dash.products.add': 'Add product', 'dash.products.search': 'Search name or SKU',
     'dash.products.status.all': 'All statuses', 'dash.products.status.active': 'Active', 'dash.products.status.inactive': 'Inactive',
@@ -171,6 +172,7 @@ export const appDictionaries = {
     'footer.link.status': 'Status',
   },
   ar: {
+    'dash.products.importExport.title': 'استيراد وتصدير الكتالوج', 'dash.products.importExport.help': 'CSV أو XLSX. يتم تحديث المنتجات المطابقة مع الاحتفاظ بالمنتجات غير الموجودة في الملف.', 'dash.products.importExport.import': 'استيراد ملف', 'dash.products.importExport.importing': 'جارٍ الاستيراد…', 'dash.products.importExport.chooseFile': 'اختر ملف منتجات CSV أو XLSX', 'dash.products.importExport.csv': 'تصدير CSV', 'dash.products.importExport.xlsx': 'تصدير XLSX', 'dash.products.importExport.emptyExport': 'لا توجد منتجات للتصدير.', 'dash.products.importExport.maxRows': 'يمكن استيراد 500 منتج كحد أقصى في الملف.', 'dash.products.importExport.failed': 'تعذر استيراد الملف.', 'dash.products.importExport.summary': 'اكتمل الاستيراد: أُضيف {created} وتم تحديث {updated}.', 'dash.products.importExport.rowErrors': '{count} صفوف تحتاج إلى مراجعة: {details}',
     'common.language': 'اللغة',
     'common.toggleDark': 'تبديل الوضع الداكن',
     'common.signIn': 'تسجيل الدخول',
@@ -324,6 +326,7 @@ export const appDictionaries = {
     'footer.link.status': 'الحالة',
   },
   fr: {
+    'dash.products.importExport.title': 'Importer et exporter le catalogue', 'dash.products.importExport.help': 'CSV ou XLSX. Les produits correspondants sont mis à jour et les autres sont conservés.', 'dash.products.importExport.import': 'Importer un fichier', 'dash.products.importExport.importing': 'Importation…', 'dash.products.importExport.chooseFile': 'Choisir un fichier produits CSV ou XLSX', 'dash.products.importExport.csv': 'Exporter CSV', 'dash.products.importExport.xlsx': 'Exporter XLSX', 'dash.products.importExport.emptyExport': 'Aucun produit à exporter.', 'dash.products.importExport.maxRows': 'Importez jusqu’à 500 produits par fichier.', 'dash.products.importExport.failed': 'Impossible d’importer ce fichier.', 'dash.products.importExport.summary': 'Import terminé : {created} ajouté(s), {updated} mis à jour.', 'dash.products.importExport.rowErrors': '{count} lignes à vérifier : {details}',
     'common.language': 'Langue',
     'common.toggleDark': 'Basculer le mode sombre',
     'common.signIn': 'Se connecter',
