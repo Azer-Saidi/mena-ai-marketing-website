@@ -189,3 +189,11 @@ Start only after Step 4. Follow the staged direction in [FEATURE_GAP_AND_CONVERS
 - Calendar schedule requests now validate object shape, post ID, and a valid future date. Calendar edits validate object shape, text fields, platform/status values, date types, and the manual-post flag before updating.
 - Targeted ESLint: **0 errors** (5 existing unused-variable warnings in the touched routes). TypeScript: **PASS**. Real save/reschedule/delete persistence and timezone behavior still require the owner's signed-in account and Supabase.
 - Next: verify the full Post Generator → Latest Posts → Calendar flow with the owner's test account.
+
+### 22 November 2026 — Post workflow owner verification and visual quota safety
+
+- Owner confirmed the Post Generator → Latest Posts → Calendar workflow works end to end.
+- Visual Studio quota audit found quota lookup errors were silently treated as zero usage. That could show an incorrect quota and still call the paid image provider when usage/profile lookup failed.
+- Image generation now fails closed when quota data cannot be read. The Visual Studio shows the quota lookup error and keeps scene generation disabled until the quota is loaded; API quota responses also refresh the displayed remaining count.
+- Targeted ESLint, TypeScript, and `git diff --check`: **PASS**. Image provider generation, save/download, and quota-limit behavior still need a signed-in visual test with Supabase and Cloudflare available.
+- Next: verify Visual Studio generation and quota behavior using the owner's account, then continue the remaining authenticated workflows.

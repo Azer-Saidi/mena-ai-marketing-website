@@ -111,6 +111,7 @@ export default function VisualsClient({ accountKey }: { accountKey: string }) {
   const [variations, setVariations] = React.useState<string[]>([])
   const [remaining, setRemaining] = React.useState<number | null>(null)
   const [quotaLimit, setQuotaLimit] = React.useState<number | null>(null)
+  const [quotaReady, setQuotaReady] = React.useState(false)
   const [catalogProducts, setCatalogProducts] = React.useState<Array<{ id: string; name: string }>>([])
   const [selectedProduct, setSelectedProduct] = React.useState('')
   const [offerText, setOfferText] = React.useState('')
@@ -150,9 +151,22 @@ export default function VisualsClient({ accountKey }: { accountKey: string }) {
   }, [searchParams])
 
   React.useEffect(() => {
-    fetch('/api/generate-image').then((res) => res.ok ? res.json() : null).then((data) => {
-      if (data && typeof data.remaining === 'number') { setRemaining(data.remaining); setQuotaLimit(data.limit) }
-    }).catch(() => undefined)
+    let cancelled = false
+    fetch('/api/generate-image').then(async (res) => {
+      const data = await res.json().catch(() => ({}))
+      if (cancelled) return
+      if (!res.ok) {
+        setWarning(resolveApiError(data, t))
+        return
+      }
+      if (typeof data.remaining === 'number') { setRemaining(data.remaining); setQuotaLimit(data.limit); setQuotaReady(true) }
+    }).catch(() => {
+      if (!cancelled) setWarning(lang === 'ar'
+        ? 'تعذر التحقق من حصة الصور. حدّث الصفحة وحاول مجددًا.'
+        : lang === 'fr'
+          ? 'Impossible de vérifier le quota d’images. Actualisez la page et réessayez.'
+          : 'Could not check image quota. Refresh and try again.')
+    })
     fetch('/api/products').then((res) => res.ok ? res.json() : null).then((data) => {
       if (Array.isArray(data?.products)) setCatalogProducts(data.products.map((p: { id: string; name: string }) => ({ id: p.id, name: p.name })))
     }).catch(() => undefined)
@@ -164,8 +178,8 @@ export default function VisualsClient({ accountKey }: { accountKey: string }) {
         if (library) setSavedVisuals(JSON.parse(library))
       } catch { /* ignore corrupt local settings */ }
     }, 0)
-    return () => window.clearTimeout(storageTimer)
-  }, [brandKitStorageKey, libraryStorageKey])
+    return () => { cancelled = true; window.clearTimeout(storageTimer) }
+  }, [brandKitStorageKey, libraryStorageKey, lang, t])
 
   const canvasRef = React.useRef<HTMLCanvasElement>(null)
   const imageRef = React.useRef<HTMLImageElement | null>(null)
@@ -187,7 +201,7 @@ export default function VisualsClient({ accountKey }: { accountKey: string }) {
       setAltText(prompt.trim() || selectedProduct || 'Product photo')
       return
     }
-    if (!prompt.trim() || remaining === 0) return
+    if (imageSource === 'scene' && (!quotaReady || !prompt.trim() || remaining === 0)) return
     setIsGenerating(true)
     setWarning(null)
 
@@ -201,6 +215,8 @@ export default function VisualsClient({ accountKey }: { accountKey: string }) {
       const data = await res.json()
 
       if (!res.ok) {
+        if (typeof data.remaining === 'number') setRemaining(data.remaining)
+        if (typeof data.limit === 'number') setQuotaLimit(data.limit)
         throw new Error(resolveApiError(data, t))
       }
 
@@ -529,10 +545,11 @@ export default function VisualsClient({ accountKey }: { accountKey: string }) {
               </fieldset>
               <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={makeFour} onChange={(e) => setMakeFour(e.target.checked)} className="size-4 shrink-0 accent-primary" />{local('Generate 4 variations', 'Generate 4 variations', 'Generate 4 variations')} <span className="text-xs text-muted-foreground">(x4)</span></label>
               <p className="text-xs leading-5 text-muted-foreground">Negative instruction: no text, no logos, no brand names, no labels.</p>
-              <Button onClick={handleGenerate} disabled={isGenerating || (imageSource === 'scene' && !prompt.trim()) || (imageSource === 'photo' && !uploadedPhoto) || (imageSource === 'scene' && remaining !== null && remaining < (makeFour ? 4 : 1))} className="hidden min-h-11 w-full gap-2 md:flex">
+              <Button onClick={handleGenerate} disabled={isGenerating || (imageSource === 'scene' && (!quotaReady || !prompt.trim())) || (imageSource === 'photo' && !uploadedPhoto) || (imageSource === 'scene' && remaining !== null && remaining < (makeFour ? 4 : 1))} className="hidden min-h-11 w-full gap-2 md:flex">
                 {isGenerating ? <><Loader2 className="size-4 animate-spin" />{t('form.visuals.generating')}</> : <><Sparkles className="size-4" />{t('form.visuals.generate')}<span className="ms-auto text-xs">{remaining ?? '?'}{quotaLimit ? ` / ${quotaLimit}` : ''} left</span></>}
               </Button>
               {remaining === 0 && <p role="status" className="text-xs text-amber-600">Monthly image quota used. Generation will be available after your plan resets.</p>}
+              {imageSource === 'scene' && !quotaReady && !warning && <p role="status" className="text-xs text-muted-foreground">Checking image quota before enabling generation…</p>}
               {remaining !== null && remaining > 0 && remaining < (makeFour ? 4 : 1) && <p role="status" className="text-xs text-amber-600">Not enough generations remaining for four variations.</p>}
               <button type="button" disabled className="min-h-10 rounded-lg border border-border px-3 text-xs text-muted-foreground opacity-70" aria-label="Background removal coming soon">Remove background — coming soon</button>
             </div>}
@@ -624,7 +641,7 @@ export default function VisualsClient({ accountKey }: { accountKey: string }) {
       </div>
 
       <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 border-t border-border/80 bg-background/95 p-3 shadow-lg backdrop-blur md:hidden">
-        <Button onClick={handleGenerate} disabled={isGenerating || (imageSource === 'scene' && !prompt.trim()) || (imageSource === 'photo' && !uploadedPhoto) || (imageSource === 'scene' && remaining !== null && remaining < (makeFour ? 4 : 1))} className="min-h-11 flex-1 gap-2"><Sparkles className="size-4" />{isGenerating ? t('form.visuals.generating') : t('form.visuals.generate')}<span className="ms-auto text-xs">{remaining ?? '?'}</span></Button>
+        <Button onClick={handleGenerate} disabled={isGenerating || (imageSource === 'scene' && (!quotaReady || !prompt.trim())) || (imageSource === 'photo' && !uploadedPhoto) || (imageSource === 'scene' && remaining !== null && remaining < (makeFour ? 4 : 1))} className="min-h-11 flex-1 gap-2"><Sparkles className="size-4" />{isGenerating ? t('form.visuals.generating') : t('form.visuals.generate')}<span className="ms-auto text-xs">{remaining ?? '?'}</span></Button>
         {imageUrl && <Button onClick={handleDownload} variant="outline" className="min-h-11 shrink-0 gap-2"><Download className="size-4" />{exportFormat.toUpperCase()}</Button>}
       </div>
     </>

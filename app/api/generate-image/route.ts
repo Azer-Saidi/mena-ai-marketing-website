@@ -22,11 +22,15 @@ export async function GET() {
   const monthStart = new Date()
   monthStart.setUTCDate(1)
   monthStart.setUTCHours(0, 0, 0, 0)
-  const [{ data: profile }, { count }] = await Promise.all([
+  const [{ data: profile, error: profileError }, { count, error: usageError }] = await Promise.all([
     supabase.from('profiles').select('plan').eq('id', user.id).maybeSingle(),
     supabase.from('usage_logs').select('id', { count: 'exact', head: true })
       .eq('user_id', user.id).eq('feature', 'generate_image').gte('created_at', monthStart.toISOString()),
   ])
+  if (profileError || usageError) {
+    console.error('[Cloudflare image] quota lookup failed:', profileError?.code ?? usageError?.code)
+    return NextResponse.json({ error: 'Image quota tracking is unavailable. Check the Supabase profiles and usage_logs setup, then retry.' }, { status: 503 })
+  }
   const plan: keyof typeof IMAGE_LIMITS = profile?.plan === 'pro' || profile?.plan === 'agency' ? profile.plan : 'free'
   const limit = IMAGE_LIMITS[plan]
   const used = count ?? 0
@@ -85,11 +89,15 @@ export async function POST(request: Request) {
   const monthStart = new Date()
   monthStart.setUTCDate(1)
   monthStart.setUTCHours(0, 0, 0, 0)
-  const [{ data: profile }, { count: usageCount }] = await Promise.all([
+  const [{ data: profile, error: profileError }, { count: usageCount, error: usageError }] = await Promise.all([
     supabase.from('profiles').select('plan').eq('id', user.id).maybeSingle(),
     supabase.from('usage_logs').select('id', { count: 'exact', head: true })
       .eq('user_id', user.id).eq('feature', 'generate_image').gte('created_at', monthStart.toISOString()),
   ])
+  if (profileError || usageError) {
+    console.error('[Cloudflare image] quota lookup failed:', profileError?.code ?? usageError?.code)
+    return NextResponse.json({ error: 'Image quota tracking is unavailable. Check the Supabase profiles and usage_logs setup, then retry.' }, { status: 503 })
+  }
   const plan: keyof typeof IMAGE_LIMITS = profile?.plan === 'pro' || profile?.plan === 'agency' ? profile.plan : 'free'
   const limit = IMAGE_LIMITS[plan]
   const used = usageCount ?? 0
