@@ -18,7 +18,6 @@ export function SiteHeader() {
     { href: '#features', label: t('nav.features') },
     { href: '#how', label: t('nav.howItWorks') },
     { href: '#pricing', label: t('nav.pricing') },
-    { href: '#customers', label: t('nav.customers') },
   ]
 
   return (

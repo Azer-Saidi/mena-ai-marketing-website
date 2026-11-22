@@ -1,6 +1,7 @@
 /** Marketing copy overrides for availability, examples, and product claims. */
 export const marketingReviewDictionaries = {
   en: {
+    'footer.account': 'Account',
     'hero.title': 'Localized AI marketing tools for MENA businesses',
     'hero.subtitle': 'Create localized posts and visuals, draft customer replies, and plan content in one workspace.',
     'features.title': 'Create, plan, and reply in one workspace',
@@ -31,6 +32,7 @@ export const marketingReviewDictionaries = {
     'features.channel.manual': 'Manual copy and paste',
   },
   ar: {
+    'footer.account': 'الحساب',
     'hero.title': 'أدوات تسويق بالذكاء الاصطناعي لأعمال المنطقة',
     'hero.subtitle': 'أنشئ منشورات وصورًا محلية، وصغ ردود العملاء، وخطط محتواك في مساحة عمل واحدة.',
     'features.title': 'أنشئ المحتوى وخطط له ورد على العملاء من مساحة واحدة',
@@ -61,6 +63,7 @@ export const marketingReviewDictionaries = {
     'features.channel.manual': 'نسخ ولصق يدوي',
   },
   fr: {
+    'footer.account': 'Compte',
     'hero.title': 'Des outils marketing IA localisés pour les entreprises MENA',
     'hero.subtitle': 'Créez des publications et des visuels localisés, rédigez des réponses clients et planifiez votre contenu dans un seul espace.',
     'features.title': 'Créez, planifiez et répondez depuis un seul espace',

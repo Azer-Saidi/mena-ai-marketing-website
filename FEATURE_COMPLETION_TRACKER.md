@@ -241,3 +241,5 @@ Start only after Step 4. Follow the staged direction in [FEATURE_GAP_AND_CONVERS
 - Replaced the English, Arabic, and French hero/features headlines with current, supportable capabilities: localized posts and visuals, customer reply drafts, and content planning in one workspace. Existing copy already identifies the WhatsApp workflow as manual and paid plans/analytics as coming soon.
 - Localization validation (**759 keys per language**), targeted ESLint, TypeScript, and `git diff --check`: **PASS**.
 - Next: reload the extension and verify Arabic/Darija, French, and English reply matching; then finish public-site navigation/mobile, profile/auth, and tenant-isolation verification.
+- Public navigation review also found the header's Customers anchor had no target, and footer company/resource/social links were placeholders pointing to `#`. Removed the dead header link and replaced footer placeholders with working feature, how-it-works, pricing, Visual Studio, sign-in, and registration destinations. Removed social icons with no configured account links.
+- Targeted ESLint, TypeScript, and localization validation (**760 keys per language**): **PASS**.
