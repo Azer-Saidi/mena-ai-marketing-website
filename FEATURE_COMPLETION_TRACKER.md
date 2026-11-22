@@ -1,5 +1,13 @@
 # MENA AI feature completion tracker
 
+### 22 November 2026 — Campaign scheduling in Calendar
+
+- Campaign-linked posts can now be scheduled from their campaign card using the existing Calendar update API. The suggested date uses the campaign start date at 9:00 AM when it is still upcoming; otherwise, it suggests one hour from the current time.
+- Scheduled date/time and status are returned by the campaigns API and shown on the campaign card, with a link to Calendar. All labels are available in English, Arabic, and French.
+- No migration is required because `posts.scheduled_for` and the Calendar scheduling endpoint already exist.
+- TypeScript, targeted ESLint, localization, and diff checks: **PASS**. Signed-in schedule/reload/Calendar visibility still needs manual verification.
+- Next: schedule a linked post from a campaign, refresh the page, and confirm the scheduled time appears both in the campaign and Calendar.
+
 ### 22 November 2026 — Campaign to Visual AI Studio handoff
 
 - Campaign cards now offer “Create campaign visual.” Visual AI Studio loads the selected brief and pre-fills a scene prompt with campaign goal, audience, market, tone, and available product/approved-offer facts.

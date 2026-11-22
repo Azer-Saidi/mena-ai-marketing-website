@@ -11,7 +11,7 @@ type Campaign = {
   id: string; name: string; goal: string; audience: string; product_id: string | null; offer_id: string | null
   market: string; channels: string[]; language: string; tone: string; start_date: string | null; end_date: string | null
   budget: number | null; budget_currency: string | null; success_measure: string | null; status: string; updated_at: string
-  posts?: Array<{ id: string; topic: string; platform: string; status: string; image_alt: string | null; created_at: string }>
+  posts?: Array<{ id: string; topic: string; platform: string; status: string; image_alt: string | null; scheduled_for: string | null; created_at: string }>
 }
 type Option = { id: string; name: string; is_active?: boolean; is_approved?: boolean; discount?: string | null }
 type BriefForm = Omit<Campaign, 'id' | 'status' | 'updated_at'>
@@ -21,6 +21,22 @@ const blankForm: BriefForm = {
   language: 'ar', tone: 'friendly', start_date: null, end_date: null, budget: null, budget_currency: '', success_measure: '',
 }
 const channels = ['instagram', 'facebook', 'whatsapp_status', 'email'] as const
+
+function asLocalDateTimeInput(date: Date) {
+  const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
+  return localDate.toISOString().slice(0, 16)
+}
+
+function defaultScheduleValue(campaign: Campaign) {
+  const now = new Date()
+  const target = campaign.start_date ? new Date(`${campaign.start_date}T09:00:00`) : new Date(now.getTime() + 60 * 60_000)
+  if (target.getTime() <= now.getTime()) target.setTime(now.getTime() + 60 * 60_000)
+  return asLocalDateTimeInput(target)
+}
+
+function isFutureSchedule(value: string) {
+  return new Date(value).getTime() > new Date().getTime()
+}
 
 export function CampaignBriefs() {
   const { t, lang } = useApp()
@@ -32,6 +48,8 @@ export function CampaignBriefs() {
   const [isLoading, setIsLoading] = React.useState(true)
   const [isSaving, setIsSaving] = React.useState(false)
   const [error, setError] = React.useState('')
+  const [scheduleInputs, setScheduleInputs] = React.useState<Record<string, string>>({})
+  const [schedulingId, setSchedulingId] = React.useState<string | null>(null)
   const formRef = React.useRef<HTMLDivElement>(null)
 
   const load = React.useCallback(async () => {
@@ -45,7 +63,9 @@ export function CampaignBriefs() {
       if (!campaignResponse.ok) throw new Error(campaignData.error || t('campaigns.loadFailed'))
       if (!productResponse.ok) throw new Error(productData.error || t('campaigns.loadFailed'))
       if (!offerResponse.ok) throw new Error(offerData.error || t('campaigns.loadFailed'))
-      setCampaigns(Array.isArray(campaignData.campaigns) ? campaignData.campaigns : [])
+      const loadedCampaigns = (Array.isArray(campaignData.campaigns) ? campaignData.campaigns : []) as Campaign[]
+      setCampaigns(loadedCampaigns)
+      setScheduleInputs(Object.fromEntries(loadedCampaigns.flatMap((campaign) => (campaign.posts ?? []).filter((post) => !post.scheduled_for).map((post) => [post.id, defaultScheduleValue(campaign)]))))
       setProducts(Array.isArray(productData.products) ? productData.products : [])
       setOffers(Array.isArray(offerData.offers) ? offerData.offers.filter((offer: Option) => offer.is_approved) : [])
     } catch (cause) {
@@ -108,6 +128,29 @@ export function CampaignBriefs() {
     approved: t('campaigns.postStatus.approved'), handed_off: t('campaigns.postStatus.handedOff'),
   }
   const formatDate = (value: string) => new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${value}T12:00:00Z`))
+  const formatDateTime = (value: string) => new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+
+  async function scheduleCampaignPost(campaign: Campaign, post: NonNullable<Campaign['posts']>[number]) {
+    const localValue = scheduleInputs[post.id]
+    if (!localValue || !Number.isFinite(new Date(localValue).getTime())) return
+    const scheduledFor = new Date(localValue).toISOString()
+    if (!isFutureSchedule(scheduledFor)) { toast.error(t('campaigns.scheduleFuture')); return }
+    setSchedulingId(post.id)
+    try {
+      const response = await fetch(`/api/calendar/${post.id}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scheduledFor, status: 'scheduled' }),
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || t('campaigns.scheduleFailed'))
+      setCampaigns((current) => current.map((item) => item.id !== campaign.id ? item : {
+        ...item,
+        posts: item.posts?.map((entry) => entry.id === post.id ? { ...entry, status: data.item.status, scheduled_for: data.item.scheduled_for } : entry),
+      }))
+      toast.success(t('campaigns.scheduled'))
+    } catch (cause) { toast.error(cause instanceof Error ? cause.message : t('campaigns.scheduleFailed')) }
+    finally { setSchedulingId(null) }
+  }
 
   return <div className="grid gap-5">
     <section className="flex flex-col justify-between gap-3 rounded-2xl border border-border bg-card p-5 sm:flex-row sm:items-center">
@@ -137,6 +180,6 @@ export function CampaignBriefs() {
       </form>
     </section>}
 
-    {isLoading ? <div aria-busy="true" className="h-32 animate-pulse rounded-2xl bg-muted" /> : error && !form ? <div role="alert" className="rounded-xl border border-destructive/30 p-4 text-sm text-destructive">{error}<button type="button" onClick={() => void load()} className="ms-3 underline">{t('campaigns.retry')}</button></div> : campaigns.length === 0 ? <section className="rounded-2xl border border-dashed border-border bg-card px-5 py-12 text-center"><Megaphone className="mx-auto size-8 text-muted-foreground"/><h2 className="mt-3 font-heading text-lg font-semibold">{t('campaigns.emptyTitle')}</h2><p className="mx-auto mt-1 max-w-lg text-sm text-muted-foreground">{t('campaigns.emptyHint')}</p>{!form && <button type="button" onClick={startNew} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground"><Plus className="size-4"/>{t('campaigns.startBrief')}</button>}</section> : <section className="grid gap-3" aria-label={t('campaigns.savedBriefs')}><h2 className="font-heading text-lg font-semibold">{t('campaigns.savedBriefs')}</h2>{campaigns.map((campaign) => <article key={campaign.id} className="grid gap-3 rounded-2xl border border-border bg-card p-4 sm:p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><h3 className="font-semibold">{campaign.name}</h3><p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{campaign.goal}</p></div><span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium">{t('campaigns.status.draft')}</span></div><div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"><span>{campaign.market}</span><span>{campaign.channels.map((channel) => options[channel] || channel).join(', ')}</span><span>{t(`campaigns.language.${campaign.language}` as never)}</span>{campaign.product_id && <span>{t('campaigns.product')}: {products.find((product) => product.id === campaign.product_id)?.name || '—'}</span>}{campaign.offer_id && <span>{t('campaigns.offer')}: {offers.find((offer) => offer.id === campaign.offer_id)?.name || '—'}</span>}{(campaign.start_date || campaign.end_date) && <span className="inline-flex items-center gap-1"><CalendarDays className="size-3.5"/>{campaign.start_date ? formatDate(campaign.start_date) : '…'} – {campaign.end_date ? formatDate(campaign.end_date) : '…'}</span>}</div>{campaign.posts?.length ? <div className="grid gap-2 rounded-xl border border-border/70 bg-muted/15 p-3"><h4 className="text-xs font-semibold">{t('campaigns.linkedPosts')}</h4>{campaign.posts.slice(0, 3).map((post) => <div key={post.id} className="flex flex-wrap justify-between gap-2 text-xs"><span className="min-w-0 truncate">{post.topic}</span><span className="flex shrink-0 items-center gap-2 text-muted-foreground">{post.image_alt && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-primary">{t('campaigns.visualAttached')}</span>}{post.platform} · {postStatusLabels[post.status] || post.status}</span></div>)}<Link href="/dashboard/posts" className="text-xs font-medium text-primary underline">{t('campaigns.viewPosts')}</Link></div> : <p className="text-xs text-muted-foreground">{t('campaigns.noLinkedPosts')}</p>}<div className="flex flex-wrap gap-2"><button type="button" onClick={() => edit(campaign)} className="min-h-10 rounded-lg border border-border px-3 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">{t('campaigns.edit')}</button><Link href={`/dashboard/post-generator?campaignId=${encodeURIComponent(campaign.id)}`} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><Plus className="size-4"/>{t('campaigns.createPost')}</Link><Link href={`/dashboard/visuals?campaignId=${encodeURIComponent(campaign.id)}`} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><Megaphone className="size-4"/>{t('campaigns.createVisual')}</Link></div></article>)}</section>}
+    {isLoading ? <div aria-busy="true" className="h-32 animate-pulse rounded-2xl bg-muted" /> : error && !form ? <div role="alert" className="rounded-xl border border-destructive/30 p-4 text-sm text-destructive">{error}<button type="button" onClick={() => void load()} className="ms-3 underline">{t('campaigns.retry')}</button></div> : campaigns.length === 0 ? <section className="rounded-2xl border border-dashed border-border bg-card px-5 py-12 text-center"><Megaphone className="mx-auto size-8 text-muted-foreground"/><h2 className="mt-3 font-heading text-lg font-semibold">{t('campaigns.emptyTitle')}</h2><p className="mx-auto mt-1 max-w-lg text-sm text-muted-foreground">{t('campaigns.emptyHint')}</p>{!form && <button type="button" onClick={startNew} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground"><Plus className="size-4"/>{t('campaigns.startBrief')}</button>}</section> : <section className="grid gap-3" aria-label={t('campaigns.savedBriefs')}><h2 className="font-heading text-lg font-semibold">{t('campaigns.savedBriefs')}</h2>{campaigns.map((campaign) => <article key={campaign.id} className="grid gap-3 rounded-2xl border border-border bg-card p-4 sm:p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><h3 className="font-semibold">{campaign.name}</h3><p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{campaign.goal}</p></div><span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium">{t('campaigns.status.draft')}</span></div><div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"><span>{campaign.market}</span><span>{campaign.channels.map((channel) => options[channel] || channel).join(', ')}</span><span>{t(`campaigns.language.${campaign.language}` as never)}</span>{campaign.product_id && <span>{t('campaigns.product')}: {products.find((product) => product.id === campaign.product_id)?.name || '—'}</span>}{campaign.offer_id && <span>{t('campaigns.offer')}: {offers.find((offer) => offer.id === campaign.offer_id)?.name || '—'}</span>}{(campaign.start_date || campaign.end_date) && <span className="inline-flex items-center gap-1"><CalendarDays className="size-3.5"/>{campaign.start_date ? formatDate(campaign.start_date) : '…'} – {campaign.end_date ? formatDate(campaign.end_date) : '…'}</span>}</div>{campaign.posts?.length ? <div className="grid gap-2 rounded-xl border border-border/70 bg-muted/15 p-3"><h4 className="text-xs font-semibold">{t('campaigns.linkedPosts')}</h4>{campaign.posts.slice(0, 3).map((post) => <div key={post.id} className="grid gap-2 rounded-lg border border-border/60 p-3 text-xs"><div className="flex flex-wrap justify-between gap-2"><span className="min-w-0 truncate font-medium">{post.topic}</span><span className="flex shrink-0 items-center gap-2 text-muted-foreground">{post.image_alt && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-primary">{t('campaigns.visualAttached')}</span>}{post.platform} &middot; {postStatusLabels[post.status] || post.status}</span></div>{post.scheduled_for ? <div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground"><span>{t('campaigns.scheduledFor', { date: formatDateTime(post.scheduled_for) })}</span><Link href="/dashboard/calendar" className="font-medium text-primary underline">{t('campaigns.openCalendar')}</Link></div> : <div className="flex flex-wrap items-end gap-2"><label className="grid flex-1 gap-1 text-muted-foreground">{t('campaigns.scheduleDateTime')}<input type="datetime-local" value={scheduleInputs[post.id] || ''} onChange={(event) => setScheduleInputs((current) => ({ ...current, [post.id]: event.target.value }))} className="min-h-10 min-w-56 rounded-lg border border-border bg-background px-2 text-foreground" /></label><button type="button" disabled={schedulingId !== null} onClick={() => void scheduleCampaignPost(campaign, post)} className="min-h-10 rounded-lg bg-primary px-3 font-semibold text-primary-foreground disabled:opacity-60">{schedulingId === post.id ? t('campaigns.saving') : t('campaigns.schedule')}</button></div>}</div>)}<Link href="/dashboard/posts" className="text-xs font-medium text-primary underline">{t('campaigns.viewPosts')}</Link></div> : <p className="text-xs text-muted-foreground">{t('campaigns.noLinkedPosts')}</p>}<div className="flex flex-wrap gap-2"><button type="button" onClick={() => edit(campaign)} className="min-h-10 rounded-lg border border-border px-3 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">{t('campaigns.edit')}</button><Link href={`/dashboard/post-generator?campaignId=${encodeURIComponent(campaign.id)}`} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><Plus className="size-4"/>{t('campaigns.createPost')}</Link><Link href={`/dashboard/visuals?campaignId=${encodeURIComponent(campaign.id)}`} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><Megaphone className="size-4"/>{t('campaigns.createVisual')}</Link></div></article>)}</section>}
   </div>
 }
