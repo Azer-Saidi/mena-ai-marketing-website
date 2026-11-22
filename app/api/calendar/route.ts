@@ -73,7 +73,35 @@ export async function GET(request: Request) {
         .order('created_at', { ascending: false })
         .limit(50)
 
-      if (error) throw error
+      if (error) {
+        const imageColumnsMissing = error.code === '42703' || error.code === 'PGRST204' || /image_alt|image_data/i.test(error.message)
+        if (!imageColumnsMissing) throw error
+
+        console.warn('[Calendar library] image columns are missing; returning posts without images')
+        const { data: legacyPosts, error: legacyError } = await supabase
+          .from('posts')
+          .select('id, topic, generated_text, platform, scheduled_for, status, created_at, updated_at')
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false })
+          .limit(50)
+
+        if (legacyError) throw legacyError
+        return NextResponse.json({
+          posts: legacyPosts?.map((post) => ({
+            id: post.id,
+            title: post.topic || 'Untitled post',
+            content: post.generated_text || '',
+            has_image: false,
+            image_alt: post.topic || 'Saved post image',
+            platform: post.platform,
+            scheduled_for: post.scheduled_for,
+            status: post.status,
+            created_at: post.created_at,
+            updated_at: post.updated_at,
+          })) ?? [],
+          warning: 'Your posts loaded, but image attachments need a database update. Run supabase/migrations/20261122_attach_visuals_to_posts.sql in your Supabase SQL Editor to save and show Visual Studio images.',
+        })
+      }
       return NextResponse.json({
         posts:
           posts?.map((post) => ({

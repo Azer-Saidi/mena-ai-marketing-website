@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation'
 import { Copy, FileText, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { useApp } from '@/components/providers'
-import { resolveApiError } from '@/lib/resolve-api-message'
+import { resolveApiError, resolveApiWarning } from '@/lib/resolve-api-message'
 
 type SavedPost = {
   id: string
@@ -52,6 +52,7 @@ export function LatestPostsView() {
   const [isLoading, setIsLoading] = React.useState(true)
   const [isDemo, setIsDemo] = React.useState(false)
   const [error, setError] = React.useState('')
+  const [notice, setNotice] = React.useState('')
   const [deletingPostId, setDeletingPostId] = React.useState<string | null>(null)
   const [editingPostId, setEditingPostId] = React.useState<string | null>(null)
   const [editDraft, setEditDraft] = React.useState<PostEditDraft | null>(null)
@@ -70,6 +71,7 @@ export function LatestPostsView() {
       if (!response.ok) throw new Error(resolveApiError(data, t) || t('form.latestPosts.loadFailed'))
       setPosts(Array.isArray(data.posts) ? data.posts : [])
       setIsDemo(data.isDemo === true)
+      setNotice(resolveApiWarning(data, t) || '')
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : t('form.latestPosts.loadFailed'))
     } finally {
@@ -187,6 +189,8 @@ export function LatestPostsView() {
           {t('form.latestPosts.demoHint')}
         </p>
       )}
+
+      {notice && <p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-800 dark:text-amber-300">{notice}</p>}
 
       {error ? (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm">
