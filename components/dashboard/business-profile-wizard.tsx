@@ -147,6 +147,7 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
     const countryCode = (draft.country ?? '').trim().toLowerCase()
     const suggestedWeekStart = ['saudi arabia', 'saudi', 'bahrain', 'qatar'].includes(countryCode) ? 0 : 1
     fd.set('first_day_of_week', String(draft.first_day_of_week ?? suggestedWeekStart))
+    fd.set('customer_message_retention_days', String(draft.customer_message_retention_days ?? 30))
     fd.set('city', draft.city ?? '')
     fd.set('whatsapp_number', draft.whatsapp_number ?? '')
     fd.set('instagram_handle', draft.instagram_handle ?? '')
@@ -541,6 +542,13 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
                       onChange={(e) => patchField('operating_hours', e.target.value)}
                       placeholder={t('form.wizard.placeholder.operatingHours')}
                     />
+                  </FormField>
+
+                  <FormField label={t('form.wizard.field.messageRetention')} htmlFor="customer_message_retention_days" hint={t('form.wizard.hint.messageRetention')}>
+                    <Select value={String(draft.customer_message_retention_days ?? 30)} onValueChange={(value) => patchField('customer_message_retention_days', Number(value))}>
+                      <SelectTrigger id="customer_message_retention_days"><SelectValue /></SelectTrigger>
+                      <SelectContent>{[7, 30, 90, 180, 365].map((days) => <SelectItem key={days} value={String(days)}>{t('form.wizard.option.retentionDays', { days: String(days) })}</SelectItem>)}</SelectContent>
+                    </Select>
                   </FormField>
 
                   <ProductSheetSyncPanel

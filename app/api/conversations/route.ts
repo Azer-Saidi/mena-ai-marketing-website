@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { createHash } from 'node:crypto'
 import { ApiErrorCode, ApiWarningCode, apiError, apiWarningFields } from '@/lib/api-errors'
 import { isDevMockDataAllowed } from '@/lib/ai-config'
 import { createClient } from '@/lib/supabase/server'
@@ -35,7 +36,10 @@ const mockConversations = [
 ]
 
 export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url)
+  const replyBotMode = searchParams.get('mode') === 'reply-bot'
   if (!isSupabaseConfigured) {
+    if (replyBotMode) return NextResponse.json({ conversations: [], isDemo: false })
     if (!isDevMockDataAllowed()) {
       return apiError(ApiErrorCode.SUPABASE_NOT_CONFIGURED, 503)
     }
@@ -55,16 +59,21 @@ export async function GET(request: Request) {
     return apiError(ApiErrorCode.AUTH_REQUIRED, 401)
   }
 
-  const { searchParams } = new URL(request.url)
   const query = searchParams.get('q')?.trim()
   const channel = searchParams.get('channel')?.trim()
 
   try {
+    const { data: profile } = await supabase.from('business_profiles').select('customer_message_retention_days').eq('user_id', user.id).maybeSingle()
+    const retentionDays = Math.min(365, Math.max(1, Number(profile?.customer_message_retention_days ?? 30)))
+    const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000).toISOString()
+    await supabase.from('conversations').delete().eq('user_id', user.id).lt('created_at', cutoff)
     let selectQuery = supabase
       .from('conversations')
       .select('*')
       .eq('user_id', user.id)
       .order('created_at', { ascending: false })
+
+    if (replyBotMode) selectQuery = selectQuery.contains('tags', ['reply_bot']).limit(10)
 
     if (channel && channel !== 'all') {
       selectQuery = selectQuery.eq('channel', channel)
@@ -75,6 +84,7 @@ export async function GET(request: Request) {
     if (error) {
       // Fallback to mock data if the table doesn't exist
       if (error.code === 'PGRST205') {
+        if (replyBotMode) return NextResponse.json({ conversations: [], isDemo: false })
         if (!isDevMockDataAllowed()) {
           return apiError(ApiErrorCode.FETCH_CONVERSATIONS_FAILED, 503)
         }
@@ -116,7 +126,7 @@ export async function GET(request: Request) {
     }
 
     return NextResponse.json({ conversations: filtered })
-  } catch (error) {
+  } catch {
     return apiError(ApiErrorCode.FETCH_CONVERSATIONS_FAILED, 500)
   }
 }
@@ -137,21 +147,31 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json()
-    const { customerName, customerMessage, aiReply, channel, tags } = body
+    const { customerName, customerMessage, aiReply, channel, tags, tone, language, sources, privacyMode, claimsConfirmed, needsReview } = body
 
     if (!customerMessage) {
       return apiError(ApiErrorCode.CUSTOMER_MESSAGE_REQUIRED, 400)
     }
 
+    const message = String(customerMessage).slice(0, 2000)
+    const privacy = privacyMode === true
+    const validChannel = ['whatsapp', 'instagram', 'facebook', 'email', 'manual'].includes(channel) ? channel : 'manual'
     const { data: conversation, error } = await supabase
       .from('conversations')
       .insert({
         user_id: user.id,
-        customer_name: customerName || 'Unknown customer',
-        customer_message: customerMessage,
-        ai_reply: aiReply || '',
-        channel: channel || 'manual',
+        customer_name: privacy ? 'Customer' : String(customerName || 'Customer').slice(0, 160),
+        customer_message: privacy ? '' : message,
+        customer_message_hash: createHash('sha256').update(message).digest('hex'),
+        privacy_mode: privacy,
+        ai_reply: String(aiReply || '').slice(0, 6000),
+        channel: validChannel,
         tags: tags || [],
+        reply_status: claimsConfirmed === true && needsReview !== true ? 'generated' : 'needs_review',
+        reply_tone: String(tone || '').slice(0, 40),
+        reply_language: String(language || '').slice(0, 40),
+        reply_sources: Array.isArray(sources) ? sources.slice(0, 30) : [],
+        claims_confirmed: claimsConfirmed === true,
       })
       .select('*')
       .single()
@@ -166,11 +186,17 @@ export async function POST(request: Request) {
           conversation: {
             id: `mock-${Math.random().toString(36).substr(2, 9)}`,
             user_id: user.id,
-            customer_name: customerName || 'Unknown customer',
-            customer_message: customerMessage,
+            customer_name: privacy ? 'Customer' : customerName || 'Unknown customer',
             ai_reply: aiReply || '',
             channel: channel || 'manual',
             tags: tags || [],
+            reply_status: claimsConfirmed === true && needsReview !== true ? 'generated' : 'needs_review',
+            reply_tone: tone || '',
+            reply_language: language || '',
+            reply_sources: Array.isArray(sources) ? sources : [],
+            privacy_mode: privacy,
+            customer_message: privacy ? '' : message,
+            customer_message_hash: createHash('sha256').update(message).digest('hex'),
             created_at: new Date().toISOString(),
             updated_at: new Date().toISOString(),
           },
@@ -186,7 +212,7 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json({ conversation })
-  } catch (error) {
+  } catch {
     return apiError(ApiErrorCode.SAVE_CONVERSATION_FAILED, 500)
   }
 }

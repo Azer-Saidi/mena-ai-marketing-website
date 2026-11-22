@@ -126,6 +126,8 @@ export async function saveBusinessProfile(
 
   const primaryLanguage =
     optionalEnum<PrimaryLanguage>(value(formData, 'primary_language'), ['ar', 'en', 'fr']) ?? 'ar'
+  const retentionValue = Number(value(formData, 'customer_message_retention_days') || 30)
+  const messageRetentionDays = Number.isFinite(retentionValue) ? Math.min(365, Math.max(1, retentionValue)) : 30
 
   const whatsappResult = resolveWhatsAppNumber(formData)
   if (whatsappResult.error) {
@@ -138,6 +140,7 @@ export async function saveBusinessProfile(
     industry: value(formData, 'industry'),
     country: value(formData, 'country'),
     first_day_of_week: (value(formData, 'first_day_of_week') === '0' ? 0 : 1) as 0 | 1,
+    customer_message_retention_days: messageRetentionDays,
     city: value(formData, 'city'),
     target_customers: value(formData, 'target_customers'),
     brand_tone: value(formData, 'brand_tone'),

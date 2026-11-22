@@ -44,6 +44,19 @@ create table if not exists public.conversations (
   ai_reply text,
   channel text not null default 'manual',
   tags text[] not null default '{}',
+  reply_status text not null default 'generated' check (reply_status in ('generated', 'approved', 'sent', 'needs_review')),
+  reply_tone text,
+  reply_language text,
+  reply_sources jsonb not null default '[]'::jsonb,
+  reply_warnings jsonb not null default '{}'::jsonb,
+  customer_message_hash text,
+  privacy_mode boolean not null default false,
+  generated_by uuid references auth.users(id) on delete set null,
+  claims_confirmed boolean not null default false,
+  approved_at timestamptz,
+  approved_by uuid references auth.users(id) on delete set null,
+  sent_at timestamptz,
+  sent_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -55,6 +68,7 @@ create table if not exists public.business_profiles (
   industry text,
   country text,
   first_day_of_week smallint not null default 1 check (first_day_of_week in (0, 1)),
+  customer_message_retention_days integer not null default 30 check (customer_message_retention_days between 1 and 365),
   city text,
   target_customers text,
   brand_tone text,
@@ -78,6 +92,28 @@ create table if not exists public.business_profiles (
   business_description text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
+);
+
+create table if not exists public.approved_offers (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  name text not null,
+  discount text,
+  start_date timestamptz not null,
+  end_date timestamptz not null,
+  is_approved boolean not null default false,
+  created_at timestamptz not null default now(),
+  check (end_date >= start_date)
+);
+
+create table if not exists public.reply_audit_events (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  conversation_id uuid references public.conversations(id) on delete set null,
+  event_type text not null check (event_type in ('approved', 'edited', 'sent', 'deleted')),
+  actor_id uuid not null references auth.users(id) on delete cascade,
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
 );
 
 create table if not exists public.usage_logs (
@@ -125,6 +161,8 @@ create unique index if not exists products_user_id_name_no_sku_key
 alter table public.profiles enable row level security;
 alter table public.posts enable row level security;
 alter table public.conversations enable row level security;
+alter table public.approved_offers enable row level security;
+alter table public.reply_audit_events enable row level security;
 alter table public.business_profiles enable row level security;
 alter table public.usage_logs enable row level security;
 
@@ -170,6 +208,13 @@ create policy "conversations_update_own"
 create policy "conversations_delete_own"
   on public.conversations for delete
   using (auth.uid() = user_id);
+
+create policy "approved_offers_select_own" on public.approved_offers for select using (auth.uid() = user_id);
+create policy "approved_offers_insert_own" on public.approved_offers for insert with check (auth.uid() = user_id);
+create policy "approved_offers_update_own" on public.approved_offers for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "approved_offers_delete_own" on public.approved_offers for delete using (auth.uid() = user_id);
+create policy "reply_audit_events_select_own" on public.reply_audit_events for select using (auth.uid() = user_id);
+create policy "reply_audit_events_insert_own" on public.reply_audit_events for insert with check (auth.uid() = user_id and auth.uid() = actor_id);
 
 create policy "business_profiles_select_own"
   on public.business_profiles for select
