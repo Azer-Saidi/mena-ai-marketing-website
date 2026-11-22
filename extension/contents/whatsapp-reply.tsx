@@ -75,14 +75,39 @@ function generateRepliesViaBackground({
   serverUrl: string
   customerMessage: string
 }): Promise<GenerateReplyResponse> {
+  const detected = detectReplyLanguage(customerMessage)
   return chrome.runtime.sendMessage({
     type: "MENA_AI_GENERATE_REPLY",
     serverUrl,
     customerMessage,
     tone: "Friendly",
-    language: "Arabic",
+    language: detected.language,
+    customerLanguage: detected.customerLanguage,
+    darijaScript: detected.darijaScript,
+    channel: "whatsapp",
     count: 3,
   })
+}
+
+function detectReplyLanguage(message: string) {
+  const arabicScript = /[\u0600-\u06ff]/u.test(message)
+  const tunisianArabic = /(?:شنوة|شنو|قداش|بقداش|وين|توا|عسلامة|باهي|نحب|عندكم|كيفاش|برشا)/u.test(message)
+  const tunisianLatin = /\b(?:chneya|chnowa|chnou|barcha|brcha|win|wa9tech|we9tech|nheb|n7eb|3andkom|3andek|b9adech|b9addech|9adech|tawa|taw|behi|behy|mta3|ena|kifech)\b/i.test(message)
+  if (arabicScript) {
+    return {
+      language: "Arabic",
+      customerLanguage: tunisianArabic ? "darija-ar" : "ar",
+      darijaScript: "arabic",
+    }
+  }
+  if (tunisianLatin) {
+    return { language: "Arabic", customerLanguage: "darija-latn", darijaScript: "latin" }
+  }
+
+  const french = /\b(?:bonjour|bonsoir|merci|combien|prix|livraison|disponible|vous|votre|est-ce|commande|produit|je|nous|avec|pour|une|des)\b/i.test(message) || /[àâçéèêëîïôûùüÿœæ]/i.test(message)
+  return french
+    ? { language: "French", customerLanguage: "fr", darijaScript: "arabic" }
+    : { language: "English", customerLanguage: "en", darijaScript: "arabic" }
 }
 
 // ──── Helper: type text into the WhatsApp compose box ────

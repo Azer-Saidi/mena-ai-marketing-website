@@ -4,6 +4,9 @@ type GenerateReplyMessage = {
   customerMessage: string
   tone: string
   language: string
+  customerLanguage: string
+  darijaScript: "latin" | "arabic"
+  channel: string
   count: number
 }
 
@@ -49,6 +52,9 @@ async function generateReply(message: GenerateReplyMessage) {
       customerMessage: message.customerMessage,
       tone: message.tone,
       language: message.language,
+      customerLanguage: message.customerLanguage,
+      darijaScript: message.darijaScript,
+      channel: message.channel,
       count: message.count,
     }),
   })

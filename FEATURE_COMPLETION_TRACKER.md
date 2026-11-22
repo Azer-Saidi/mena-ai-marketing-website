@@ -227,3 +227,10 @@ Start only after Step 4. Follow the staged direction in [FEATURE_GAP_AND_CONVERS
 - Added the required default React component and moved the WhatsApp DOM setup into its mount effect. This preserves the existing button/panel implementation while letting Plasmo mount the content entry correctly.
 - Extension TypeScript and Chrome production build: **PASS**. Owner must reload the rebuilt unpacked extension and refresh WhatsApp Web to verify rendering and reply flow.
 - Next: confirm the React error is gone and the extension can suggest/copy/insert a reply, then finish public site, profile/auth, and cross-account verification.
+
+### 22 November 2026 — Extension reply language matching
+
+- Owner asked whether extension replies follow the customer's language. Review confirmed the extension hard-coded Arabic for every message, even though the Reply Bot API supports Arabic, French, English, and Darija script preferences.
+- The extension now detects Arabic script, common Tunisian Arabic/Darija markers, French words/diacritics, and defaults to English. It sends the detected reply language, customer-language label, Darija script, and WhatsApp channel to the existing API.
+- Extension TypeScript and Chrome production build: **PASS**. Language detection is heuristic for short or mixed-language messages and should be owner-checked with Arabic/Darija, French, and English examples.
+- Next: reload the extension and verify language matching with one customer message in each supported language/script; then finish public site, profile/auth, and tenant-isolation checks.
