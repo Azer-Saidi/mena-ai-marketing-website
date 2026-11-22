@@ -1,5 +1,13 @@
 # MENA AI feature completion tracker
 
+### 22 November 2026 — Campaign to Visual AI Studio handoff
+
+- Campaign cards now offer “Create campaign visual.” Visual AI Studio loads the selected brief and pre-fills a scene prompt with campaign goal, audience, market, tone, and available product/approved-offer facts.
+- The studio clearly explains that its browser-only library is not account-synced. Sending a finished visual to the Post Generator preserves the campaign ID; saving that post stores the visual with the campaign-linked post. Campaign cards show a visual-attached indicator.
+- No additional schema change was required; this uses the campaign-linked posts and image fields already in the migrations.
+- TypeScript, targeted ESLint, localization, and diff checks: **PASS**. Signed-in image generation, post save, and campaign reload still need manual verification.
+- Next: from a campaign choose Create campaign visual, generate an image, send it to the Post Generator, save the post, then return to Campaigns and confirm it shows a visual-attached marker.
+
 ### 22 November 2026 — Campaign brief to Post Generator handoff
 
 - Campaign cards now link to the Post Generator with the brief's goal, audience, channel, tone, and language prefilled. Owners can adjust fields before generating.

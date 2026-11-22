@@ -56,7 +56,7 @@ export function PostGeneratorForm() {
           const platforms: Record<string, string> = { instagram: 'Instagram', facebook: 'Facebook', whatsapp_status: 'WhatsApp Status' }
           const tones: Record<string, string> = { friendly: 'Friendly', professional: 'Professional', persuasive: 'Persuasive', luxury: 'Promotional' }
           const languages: Record<string, string> = { ar: 'Arabic', en: 'English', fr: 'French' }
-          setTopic(campaign.goal)
+          if (searchParams.get('from') !== 'visual-studio') setTopic(campaign.goal)
           setAudience(campaign.audience)
           setPlatform(platforms[postPlatform] || 'Instagram')
           setTone(tones[campaign.tone] || 'Friendly')

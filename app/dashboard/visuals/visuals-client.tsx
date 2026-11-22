@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import NextImage from 'next/image'
+import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -126,6 +127,7 @@ export default function VisualsClient({ accountKey }: { accountKey: string }) {
   const [logoLocked, setLogoLocked] = React.useState(false)
   const [history, setHistory] = React.useState<Design[]>([])
   const [future, setFuture] = React.useState<Design[]>([])
+  const [campaignHandoff, setCampaignHandoff] = React.useState<{ id: string; name: string } | null>(null)
   const [makeFour, setMakeFour] = React.useState(false)
   const [exportFormat, setExportFormat] = React.useState<'png' | 'jpeg'>('png')
   const [savedVisuals, setSavedVisuals] = React.useState<Array<{ image: string; alt: string; savedAt: string; width: number; height: number }>>([])
@@ -148,6 +150,30 @@ export default function VisualsClient({ accountKey }: { accountKey: string }) {
       window.setTimeout(() => setPrompt([parsed.topic, parsed.content].filter(Boolean).join('. ')), 0)
       sessionStorage.removeItem('mena-ai-calendar-visual')
     } catch { /* ignore invalid handoff data */ }
+  }, [searchParams])
+
+  React.useEffect(() => {
+    const campaignId = searchParams.get('campaignId')
+    if (!campaignId) return
+    let cancelled = false
+    const request = window.setTimeout(() => {
+      void fetch(`/api/campaigns/${encodeURIComponent(campaignId)}`)
+        .then(async (response) => {
+          const data = await response.json()
+          if (!response.ok) throw new Error(data.error || 'Could not load this campaign.')
+          return data as { campaign: { id: string; name: string; goal: string; audience: string; market: string; tone: string }; product: { name: string; price: number | null; currency: string | null } | null; offer: { name: string; discount: string | null; start_date: string; end_date: string } | null }
+        })
+        .then(({ campaign, product, offer }) => {
+          if (cancelled) return
+          const productHint = product ? `Product focus: ${product.name}${product.price != null ? `, listed at ${product.price} ${product.currency || ''}` : ''}.` : ''
+          const offerHint = offer ? `Campaign offer: ${offer.name}${offer.discount ? `, ${offer.discount}` : ''}; owner-approved dates ${offer.start_date} to ${offer.end_date}. Keep all text, labels, and logos out of the generated image.` : ''
+          setPrompt(`Create a polished social media campaign scene for ${campaign.name}. Goal: ${campaign.goal}. Audience: ${campaign.audience}. Market: ${campaign.market}. Brand direction: ${campaign.tone}. ${productHint} ${offerHint} Leave clear space for text to be added in the editor.`.slice(0, 1600))
+          setAltText(`Campaign visual for ${campaign.name}`)
+          setCampaignHandoff({ id: campaign.id, name: campaign.name })
+        })
+        .catch((cause) => { if (!cancelled) setWarning(cause instanceof Error ? cause.message : 'Could not load this campaign.') })
+    }, 0)
+    return () => { cancelled = true; window.clearTimeout(request) }
   }, [searchParams])
 
   React.useEffect(() => {
@@ -424,7 +450,8 @@ export default function VisualsClient({ accountKey }: { accountKey: string }) {
     const image = canvas.toDataURL('image/jpeg', 0.88)
     drawCanvas()
     sessionStorage.setItem('mena-ai-visual-handoff', JSON.stringify({ topic: offerText || prompt, altText, image, ratio }))
-    window.location.assign('/dashboard/post-generator?from=visual-studio')
+    const campaignParam = campaignHandoff ? `&campaignId=${encodeURIComponent(campaignHandoff.id)}` : ''
+    window.location.assign(`/dashboard/post-generator?from=visual-studio${campaignParam}`)
   }
 
   const removeBrandLogo = () => {
@@ -483,6 +510,8 @@ export default function VisualsClient({ accountKey }: { accountKey: string }) {
           {t('form.page.visuals.desc')}
         </p>
       </section>
+
+      {campaignHandoff && <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm"><div><p className="font-medium">{local(`Creating a visual for ${campaignHandoff.name}`, `إنشاء صورة لحملة ${campaignHandoff.name}`, `Création d’un visuel pour ${campaignHandoff.name}`)}</p><p className="mt-1 text-xs text-muted-foreground">{local('To link the image to this campaign, send it to the Post Generator and save the generated post. Saving to this browser library alone does not sync it.', 'لربط الصورة بهذه الحملة، أرسلها إلى منشئ المنشورات واحفظ المنشور. حفظها في مكتبة المتصفح وحده لا يزامنها.', 'Pour lier le visuel à cette campagne, envoyez-le au générateur de posts puis enregistrez le post. La bibliothèque du navigateur seule ne le synchronise pas.')}</p></div><Link href="/dashboard/campaigns" className="min-h-10 rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-muted">{local('Back to campaigns', 'العودة إلى الحملات', 'Retour aux campagnes')}</Link></section>}
 
       {warning && (
         <section className="flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm">

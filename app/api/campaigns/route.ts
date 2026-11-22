@@ -25,7 +25,7 @@ export async function GET() {
   if (error) return NextResponse.json({ error: isMissingCampaignTable(error) ? migrationNotice : 'Could not load campaigns.' }, { status: isMissingCampaignTable(error) ? 503 : 500 })
   const campaigns = data ?? []
   if (!campaigns.length) return NextResponse.json({ campaigns })
-  const { data: posts, error: postsError } = await context.supabase.from('posts').select('id, campaign_id, topic, platform, status, created_at').eq('user_id', context.user.id).in('campaign_id', campaigns.map((campaign) => campaign.id)).order('created_at', { ascending: false })
+  const { data: posts, error: postsError } = await context.supabase.from('posts').select('id, campaign_id, topic, platform, status, image_alt, created_at').eq('user_id', context.user.id).in('campaign_id', campaigns.map((campaign) => campaign.id)).order('created_at', { ascending: false })
   if (postsError) return NextResponse.json({ error: postsError.code === 'PGRST204' || postsError.code === '42703' ? postLinkMigrationNotice : 'Could not load campaign posts.' }, { status: postsError.code === 'PGRST204' || postsError.code === '42703' ? 503 : 500 })
   return NextResponse.json({ campaigns: campaigns.map((campaign) => ({ ...campaign, posts: (posts ?? []).filter((post) => post.campaign_id === campaign.id) })) })
 }
