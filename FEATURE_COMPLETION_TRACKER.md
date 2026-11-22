@@ -197,3 +197,11 @@ Start only after Step 4. Follow the staged direction in [FEATURE_GAP_AND_CONVERS
 - Image generation now fails closed when quota data cannot be read. The Visual Studio shows the quota lookup error and keeps scene generation disabled until the quota is loaded; API quota responses also refresh the displayed remaining count.
 - Targeted ESLint, TypeScript, and `git diff --check`: **PASS**. Image provider generation, save/download, and quota-limit behavior still need a signed-in visual test with Supabase and Cloudflare available.
 - Next: verify Visual Studio generation and quota behavior using the owner's account, then continue the remaining authenticated workflows.
+
+### 22 November 2026 — Visual Studio owner verification and Inbox safeguards
+
+- Owner confirmed Visual Studio generation and image saving work.
+- Inbox review found retention-setting lookup and expired-message deletion errors were ignored, allowing the UI to return messages without confirming that the configured retention policy had been applied. The Inbox now fails closed with a clear service error if it cannot check or enforce retention.
+- Inbox create/edit API bodies now reject malformed JSON/object shapes and invalid field types with HTTP 400 instead of reaching database code and returning a generic 500.
+- Targeted ESLint, TypeScript, and `git diff --check`: **PASS**. Remaining Inbox list, approval/edit/sent audit, and deletion persistence still need end-to-end owner verification.
+- Next: verify Inbox conversation creation, Reply Bot handoff, approval, manual sent status, editing, and deletion with the owner's account; then proceed to Product Catalog.

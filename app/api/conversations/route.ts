@@ -63,10 +63,18 @@ export async function GET(request: Request) {
   const channel = searchParams.get('channel')?.trim()
 
   try {
-    const { data: profile } = await supabase.from('business_profiles').select('customer_message_retention_days').eq('user_id', user.id).maybeSingle()
+    const { data: profile, error: profileError } = await supabase.from('business_profiles').select('customer_message_retention_days').eq('user_id', user.id).maybeSingle()
+    if (profileError) {
+      console.error('[Inbox] customer retention setting lookup failed:', profileError.code)
+      return NextResponse.json({ error: 'Could not verify the customer message retention setting. Please retry.' }, { status: 503 })
+    }
     const retentionDays = Math.min(365, Math.max(1, Number(profile?.customer_message_retention_days ?? 30)))
     const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000).toISOString()
-    await supabase.from('conversations').delete().eq('user_id', user.id).lt('created_at', cutoff)
+    const { error: retentionError } = await supabase.from('conversations').delete().eq('user_id', user.id).lt('created_at', cutoff)
+    if (retentionError) {
+      console.error('[Inbox] expired customer messages could not be removed:', retentionError.code)
+      return NextResponse.json({ error: 'Could not enforce customer message retention. Please retry.' }, { status: 503 })
+    }
     let selectQuery = supabase
       .from('conversations')
       .select('*')
@@ -146,30 +154,47 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = await request.json()
-    const { customerName, customerMessage, aiReply, channel, tags, tone, language, sources, privacyMode, claimsConfirmed, needsReview } = body
+    const body: unknown = await request.json().catch(() => null)
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return apiError(ApiErrorCode.INVALID_JSON, 400)
+    }
+    const { customerName, customerMessage, aiReply, channel, tags, tone, language, sources, privacyMode, claimsConfirmed, needsReview } = body as Record<string, unknown>
 
-    if (!customerMessage) {
+    if (typeof customerMessage !== 'string' || !customerMessage.trim()) {
       return apiError(ApiErrorCode.CUSTOMER_MESSAGE_REQUIRED, 400)
     }
+    if (
+      (customerName !== undefined && typeof customerName !== 'string') ||
+      (aiReply !== undefined && typeof aiReply !== 'string') ||
+      (channel !== undefined && typeof channel !== 'string') ||
+      (tags !== undefined && (!Array.isArray(tags) || tags.some((tag) => typeof tag !== 'string'))) ||
+      (tone !== undefined && typeof tone !== 'string') ||
+      (language !== undefined && typeof language !== 'string') ||
+      (sources !== undefined && !Array.isArray(sources)) ||
+      (privacyMode !== undefined && typeof privacyMode !== 'boolean') ||
+      (claimsConfirmed !== undefined && typeof claimsConfirmed !== 'boolean') ||
+      (needsReview !== undefined && typeof needsReview !== 'boolean')
+    ) {
+      return apiError(ApiErrorCode.INVALID_JSON, 400)
+    }
 
-    const message = String(customerMessage).slice(0, 2000)
+    const message = customerMessage.trim().slice(0, 2000)
     const privacy = privacyMode === true
-    const validChannel = ['whatsapp', 'instagram', 'facebook', 'email', 'manual'].includes(channel) ? channel : 'manual'
+    const validChannel = typeof channel === 'string' && ['whatsapp', 'instagram', 'facebook', 'email', 'manual'].includes(channel) ? channel : 'manual'
     const { data: conversation, error } = await supabase
       .from('conversations')
       .insert({
         user_id: user.id,
-        customer_name: privacy ? 'Customer' : String(customerName || 'Customer').slice(0, 160),
+        customer_name: privacy ? 'Customer' : (customerName || 'Customer').slice(0, 160),
         customer_message: privacy ? '' : message,
         customer_message_hash: createHash('sha256').update(message).digest('hex'),
         privacy_mode: privacy,
-        ai_reply: String(aiReply || '').slice(0, 6000),
+        ai_reply: (aiReply || '').slice(0, 6000),
         channel: validChannel,
-        tags: tags || [],
+        tags: Array.isArray(tags) ? tags.filter((tag): tag is string => typeof tag === 'string').slice(0, 30) : [],
         reply_status: claimsConfirmed === true && needsReview !== true ? 'generated' : 'needs_review',
-        reply_tone: String(tone || '').slice(0, 40),
-        reply_language: String(language || '').slice(0, 40),
+        reply_tone: (tone || '').slice(0, 40),
+        reply_language: (language || '').slice(0, 40),
         reply_sources: Array.isArray(sources) ? sources.slice(0, 30) : [],
         claims_confirmed: claimsConfirmed === true,
       })

@@ -47,7 +47,11 @@ export async function PATCH(request: Request, { params }: RouteContext) {
   const { id } = await params
 
   try {
-    const body = await request.json()
+    const parsedBody: unknown = await request.json().catch(() => null)
+    if (!parsedBody || typeof parsedBody !== 'object' || Array.isArray(parsedBody)) {
+      return apiError(ApiErrorCode.INVALID_JSON, 400)
+    }
+    const body = parsedBody as { action?: unknown; aiReply?: unknown; claimsReviewed?: unknown; channel?: unknown }
     const { data: existing, error: fetchError } = await context.supabase.from('conversations').select('*').eq('id', id).eq('user_id', context.user.id).single()
     if (fetchError || !existing) return apiError(ApiErrorCode.UPDATE_CONVERSATION_FAILED, 404)
 
@@ -85,7 +89,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       event = 'approved'
     } else if (body.action === 'mark-sent') {
       if (existing.reply_status !== 'approved') return NextResponse.json({ error: 'Approve this reply before marking it as sent.' }, { status: 409 })
-      const channel = ['whatsapp', 'instagram', 'facebook', 'email'].includes(body.channel) ? body.channel : null
+      const channel = typeof body.channel === 'string' && ['whatsapp', 'instagram', 'facebook', 'email'].includes(body.channel) ? body.channel : null
       if (!channel) return NextResponse.json({ error: 'Choose a supported channel.' }, { status: 400 })
       updates.channel = channel
       updates.reply_status = 'sent'
