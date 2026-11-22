@@ -1,4 +1,5 @@
 import type { PlasmoCSConfig } from "plasmo"
+import { useEffect } from "react"
 import { createRoot } from "react-dom/client"
 
 // Only run on WhatsApp Web
@@ -448,4 +449,10 @@ styleTag.textContent = `
 document.head.appendChild(styleTag)
 
 // ──── Start ────
-main()
+export default function WhatsAppReplyContent() {
+  useEffect(() => {
+    main()
+  }, [])
+
+  return null
+}

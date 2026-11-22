@@ -220,3 +220,10 @@ Start only after Step 4. Follow the staged direction in [FEATURE_GAP_AND_CONVERS
 - The connection popup now distinguishes an authenticated connection from a development demo response. Updated extension setup instructions explain local/deployed installation and permissions.
 - Chrome extension production build, extension TypeScript, and `git diff --check`: **PASS**. WhatsApp Web interaction with the owner's deployed account remains to be verified in Chrome.
 - Next: install/reload the extension build and test the deployed server connection plus the WhatsApp suggest/copy/insert workflow. Then complete the public site, profile/auth, and cross-account checks.
+
+### 22 November 2026 — WhatsApp extension React entry fix
+
+- Owner's first WhatsApp Web test exposed minified React error 130 from the extension content script. The `.tsx` entry was being treated as a Plasmo React content-script UI but did not export a default component.
+- Added the required default React component and moved the WhatsApp DOM setup into its mount effect. This preserves the existing button/panel implementation while letting Plasmo mount the content entry correctly.
+- Extension TypeScript and Chrome production build: **PASS**. Owner must reload the rebuilt unpacked extension and refresh WhatsApp Web to verify rendering and reply flow.
+- Next: confirm the React error is gone and the extension can suggest/copy/insert a reply, then finish public site, profile/auth, and cross-account verification.
