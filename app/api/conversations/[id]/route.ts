@@ -89,7 +89,9 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       event = 'approved'
     } else if (body.action === 'mark-sent') {
       if (existing.reply_status !== 'approved') return NextResponse.json({ error: 'Approve this reply before marking it as sent.' }, { status: 409 })
-      const channel = typeof body.channel === 'string' && ['whatsapp', 'instagram', 'facebook', 'email'].includes(body.channel) ? body.channel : null
+      const requestedChannel = typeof body.channel === 'string' ? body.channel.trim().toLowerCase() : ''
+      const channelAliases: Record<string, string> = { whatsapp: 'whatsapp', 'whatsapp web': 'whatsapp', instagram: 'instagram', facebook: 'facebook', email: 'email' }
+      const channel = channelAliases[requestedChannel] ?? null
       if (!channel) return NextResponse.json({ error: 'Choose a supported channel.' }, { status: 400 })
       updates.channel = channel
       updates.reply_status = 'sent'

@@ -1,5 +1,11 @@
 # MENA AI feature completion tracker
 
+### 22 November 2026 — Reply Bot channel status correction
+
+- Owner reported that marking a WhatsApp reply as sent still returned “Choose a supported channel” even with WhatsApp selected.
+- Reply cards now normalize stored channel values before displaying and submitting; the API trims and normalizes channel values and accepts the WhatsApp Web label as WhatsApp. Changing the channel clears any stale action warning.
+- Verify by approving a reply, selecting WhatsApp, and clicking the send icon. This records the manual handoff only; it does not send a WhatsApp message.
+
 ### 22 November 2026 — Product catalog spreadsheet import/export
 
 - Added CSV and XLSX import/export to the Product Catalog. Files carry name, price, currency, stock, category, SKU, and active status.
