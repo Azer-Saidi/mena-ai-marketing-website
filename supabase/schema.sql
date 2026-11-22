@@ -41,8 +41,11 @@ create table if not exists public.conversations (
   user_id uuid not null references auth.users(id) on delete cascade,
   customer_name text not null,
   customer_message text not null,
+  customer_handle text,
+  source text not null default 'manual' check (source in ('live', 'test', 'manual')),
   ai_reply text,
   channel text not null default 'manual',
+  channel_sent_via text check (channel_sent_via is null or channel_sent_via in ('whatsapp', 'instagram', 'facebook', 'messenger', 'email', 'manual')),
   tags text[] not null default '{}',
   reply_status text not null default 'generated' check (reply_status in ('generated', 'approved', 'sent', 'needs_review')),
   reply_tone text,
@@ -53,6 +56,8 @@ create table if not exists public.conversations (
   privacy_mode boolean not null default false,
   generated_by uuid references auth.users(id) on delete set null,
   claims_confirmed boolean not null default false,
+  claims_confirmed_at timestamptz,
+  claims_confirmed_by uuid references auth.users(id) on delete set null,
   approved_at timestamptz,
   approved_by uuid references auth.users(id) on delete set null,
   sent_at timestamptz,
@@ -60,6 +65,19 @@ create table if not exists public.conversations (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.conversations
+  add column if not exists customer_handle text,
+  add column if not exists source text not null default 'manual',
+  add column if not exists channel_sent_via text,
+  add column if not exists claims_confirmed_at timestamptz,
+  add column if not exists claims_confirmed_by uuid references auth.users(id) on delete set null;
+alter table public.conversations drop constraint if exists conversations_source_check;
+alter table public.conversations add constraint conversations_source_check
+  check (source in ('live', 'test', 'manual'));
+alter table public.conversations drop constraint if exists conversations_channel_sent_via_check;
+alter table public.conversations add constraint conversations_channel_sent_via_check
+  check (channel_sent_via is null or channel_sent_via in ('whatsapp', 'instagram', 'facebook', 'messenger', 'email', 'manual'));
 
 create table if not exists public.business_profiles (
   id uuid primary key default gen_random_uuid(),
@@ -110,11 +128,14 @@ create table if not exists public.reply_audit_events (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   conversation_id uuid references public.conversations(id) on delete set null,
-  event_type text not null check (event_type in ('approved', 'edited', 'sent', 'deleted')),
+  event_type text not null check (event_type in ('approved', 'edited', 'sent', 'deleted', 'claims_confirmed', 'bulk_deleted_test_data')),
   actor_id uuid not null references auth.users(id) on delete cascade,
   metadata jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now()
 );
+alter table public.reply_audit_events drop constraint if exists reply_audit_events_event_type_check;
+alter table public.reply_audit_events add constraint reply_audit_events_event_type_check
+  check (event_type in ('approved', 'edited', 'sent', 'deleted', 'claims_confirmed', 'bulk_deleted_test_data'));
 
 create table if not exists public.usage_logs (
   id uuid primary key default gen_random_uuid(),

@@ -17,21 +17,41 @@ import {
   FolderMinus,
   MessageCircle,
   Hash,
+  ArrowLeft,
+  Send,
+  Sparkles,
+  AlertTriangle,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
-import { FormFeedback } from '@/components/dashboard/form-feedback'
 import { useApp } from '@/components/providers'
 import { formatDate, formatDateTime } from '@/lib/format'
 import { resolveApiError, resolveApiWarning } from '@/lib/resolve-api-message'
 import type { TranslationKey } from '@/lib/i18n'
+import { canApproveInboxReply, canCopyInboxReply, shouldDeleteTestData, shouldShowConversation, updateInboxQuery } from '@/lib/inbox/rules.mjs'
 
 type Conversation = {
   id: string
   customer_name: string
+  customer_handle?: string | null
   customer_message: string
   ai_reply: string | null
   channel: string
+  channel_sent_via?: string | null
+  source?: 'live' | 'test' | 'manual'
+  reply_status?: 'generated' | 'needs_review' | 'approved' | 'sent'
+  reply_language?: string | null
+  reply_tone?: string | null
+  reply_sources?: Array<Record<string, unknown>> | null
+  reply_warnings?: Record<string, boolean> | null
+  claims_confirmed?: boolean
+  claims_confirmed_at?: string | null
+  approved_at?: string | null
+  sent_at?: string | null
+  sent_by?: string | null
+  privacy_mode?: boolean
+  expired_offer_warning?: string | null
+  expired_offer?: { name: string; end_date: string } | null
   tags: string[]
   created_at: string
 }
@@ -42,16 +62,32 @@ const channelOptions: { id: string; labelKey: TranslationKey }[] = [
   { id: 'whatsapp', labelKey: 'form.inbox.channel.whatsapp' },
   { id: 'instagram', labelKey: 'form.inbox.channel.instagram' },
   { id: 'facebook', labelKey: 'form.inbox.channel.facebook' },
+  { id: 'messenger', labelKey: 'form.inbox.channel.messenger' },
+  { id: 'email', labelKey: 'form.inbox.channel.email' },
 ]
+
+function StatusIcon({ status }: { status: string }) {
+  if (status === 'sent') return <Send className="size-3.5" aria-hidden="true" />
+  if (status === 'approved') return <Check className="size-3.5" aria-hidden="true" />
+  if (status === 'needs_review') return <AlertTriangle className="size-3.5" aria-hidden="true" />
+  return <MessageSquare className="size-3.5" aria-hidden="true" />
+}
 
 export function InboxView({ initialFilter }: { initialFilter?: string }) {
   const { t, lang } = useApp()
   const router = useRouter()
   const pathname = usePathname()
   const [conversations, setConversations] = React.useState<Conversation[]>([])
+  const [availableChannels, setAvailableChannels] = React.useState<string[]>([])
+  const [testCount, setTestCount] = React.useState(0)
   const [selectedId, setSelectedId] = React.useState<string | null>(null)
   const [searchQuery, setSearchQuery] = React.useState('')
   const [selectedChannel, setSelectedChannel] = React.useState('all')
+  const [statusFilter, setStatusFilter] = React.useState('all')
+  const [showTestData, setShowTestData] = React.useState(false)
+  const [showMobileDetail, setShowMobileDetail] = React.useState(false)
+  const [sentChannel, setSentChannel] = React.useState('manual')
+  const [retentionDays, setRetentionDays] = React.useState<number | null>(null)
   const [onlyWithoutReply, setOnlyWithoutReply] = React.useState(initialFilter === 'no-reply')
   const [isLoading, setIsLoading] = React.useState(true)
   const [isSaving, setIsSaving] = React.useState(false)
@@ -62,6 +98,8 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
   const [isAddOpen, setIsAddOpen] = React.useState(false)
   const [isEditOpen, setIsEditOpen] = React.useState(false)
   const [newCustomerName, setNewCustomerName] = React.useState('')
+  const [newCustomerHandle, setNewCustomerHandle] = React.useState('')
+  const [newSource, setNewSource] = React.useState<'manual' | 'test'>('manual')
   const [newCustomerMessage, setNewCustomerMessage] = React.useState('')
   const [newAiReply, setNewAiReply] = React.useState('')
   const [newChannel, setNewChannel] = React.useState('manual')
@@ -71,6 +109,23 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
   const [copiedReply, setCopiedReply] = React.useState(false)
   const dialogRef = React.useRef<HTMLDivElement>(null)
   const returnFocusRef = React.useRef<HTMLElement | null>(null)
+  const listRef = React.useRef<HTMLDivElement>(null)
+  const detailRef = React.useRef<HTMLDivElement>(null)
+
+  React.useEffect(() => {
+    const request = window.setTimeout(() => {
+      const params = new URLSearchParams(window.location.search)
+      const channel = params.get('channel')
+      const status = params.get('status')
+      const query = params.get('q')
+      const testData = params.get('showTest') === 'true'
+      if (channel) setSelectedChannel(channel)
+      if (status) setStatusFilter(status)
+      if (query) setSearchQuery(query)
+      if (testData) setShowTestData(true)
+    }, 0)
+    return () => window.clearTimeout(request)
+  }, [])
 
   const fetchConversations = React.useCallback(async () => {
     setIsLoading(true)
@@ -79,11 +134,15 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
       const params = new URLSearchParams()
       if (searchQuery) params.append('q', searchQuery)
       if (selectedChannel && selectedChannel !== 'all') params.append('channel', selectedChannel)
+      if (showTestData) params.set('showTest', 'true')
 
       const response = await fetch(`/api/conversations?${params.toString()}`)
       const data = await response.json()
       if (response.ok) {
         const nextConversations: Conversation[] = data.conversations || []
+        setAvailableChannels(Array.isArray(data.availableChannels) ? data.availableChannels : [...new Set(nextConversations.map((item) => item.channel))])
+        if (typeof data.testCount === 'number') setTestCount(data.testCount)
+        if (typeof data.retentionDays === 'number') setRetentionDays(data.retentionDays)
         const nextVisible = onlyWithoutReply
           ? nextConversations.filter((conversation) => !conversation.ai_reply?.trim())
           : nextConversations
@@ -104,7 +163,7 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
     } finally {
       setIsLoading(false)
     }
-  }, [searchQuery, selectedChannel, onlyWithoutReply, t])
+  }, [searchQuery, selectedChannel, onlyWithoutReply, showTestData, t])
 
   React.useEffect(() => {
     const request = window.setTimeout(() => {
@@ -144,10 +203,30 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
     }
   }, [isAddOpen, isEditOpen])
 
-  const visibleConversations = onlyWithoutReply
-    ? conversations.filter((conversation) => !conversation.ai_reply?.trim())
-    : conversations
-  const selectedConversation = visibleConversations.find((c) => c.id === selectedId)
+  const visibleConversations = conversations.filter((conversation) => {
+    if (!shouldShowConversation(conversation.source, showTestData)) return false
+    if (onlyWithoutReply && conversation.ai_reply?.trim()) return false
+    const state = statusFor(conversation)
+    if (statusFilter !== 'all' && statusFilter !== state) return false
+    return true
+  })
+  const selectedConversation = visibleConversations.find((c) => c.id === selectedId) ?? visibleConversations[0]
+  const dateGroup = (value: string) => {
+    const date = new Date(value)
+    const today = new Date(); today.setHours(0, 0, 0, 0)
+    const yesterday = new Date(today); yesterday.setDate(today.getDate() - 1)
+    const day = new Date(date); day.setHours(0, 0, 0, 0)
+    if (day.getTime() === today.getTime()) return lang === 'ar' ? 'اليوم' : lang === 'fr' ? "Aujourd’hui" : 'Today'
+    if (day.getTime() === yesterday.getTime()) return lang === 'ar' ? 'أمس' : lang === 'fr' ? 'Hier' : 'Yesterday'
+    return formatDate(date, lang, { dateStyle: 'medium' })
+  }
+  const groupedConversations = visibleConversations.reduce<Array<{ heading: string; items: Conversation[] }>>((groups, item) => {
+    const heading = dateGroup(item.created_at)
+    const last = groups.at(-1)
+    if (last?.heading === heading) last.items.push(item)
+    else groups.push({ heading, items: [item] })
+    return groups
+  }, [])
 
   const toggleReplyFilter = () => {
     const nextFilter = !onlyWithoutReply
@@ -156,7 +235,57 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
       : conversations
     setOnlyWithoutReply(nextFilter)
     setSelectedId(nextVisible[0]?.id ?? null)
-    router.replace(nextFilter ? `${pathname}?filter=no-reply` : pathname, { scroll: false })
+    updateQuery({ filter: nextFilter ? 'no-reply' : null })
+  }
+
+  function updateQuery(values: Record<string, string | null>) {
+    const query = updateInboxQuery(typeof window === 'undefined' ? '' : window.location.search, values)
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
+  }
+
+  function setChannelFilter(channel: string) { setSelectedChannel(channel); updateQuery({ channel: channel === 'all' ? null : channel }) }
+  function setStatusFilterInUrl(status: string) { setStatusFilter(status); updateQuery({ status: status === 'all' ? null : status }) }
+
+  function statusFor(conversation: Conversation) {
+    if (!conversation.ai_reply?.trim()) return 'new'
+    if (conversation.reply_status === 'sent') return 'sent'
+    if (conversation.reply_status === 'approved') return 'approved'
+    if (conversation.reply_status === 'needs_review' || (conversation.reply_warnings && Object.values(conversation.reply_warnings).some(Boolean) && !conversation.claims_confirmed)) return 'needs_review'
+    return 'needs_review'
+  }
+
+  function statusLabel(status: string) {
+    const keys: Record<string, TranslationKey> = { new: 'form.inbox.status.new', needs_review: 'form.inbox.status.review', approved: 'form.inbox.status.approved', sent: 'form.inbox.status.sent', replied: 'form.inbox.status.replied' }
+    return t(keys[status] || 'form.inbox.status.new')
+  }
+
+  function channelLabel(channel: string) {
+    const keys: Record<string, TranslationKey> = { manual: 'form.inbox.channel.manual', whatsapp: 'form.inbox.channel.whatsapp', instagram: 'form.inbox.channel.instagram', facebook: 'form.inbox.channel.facebook', messenger: 'form.inbox.channel.messenger', email: 'form.inbox.channel.email' }
+    return t(keys[channel] || 'form.inbox.channel.manual')
+  }
+
+  async function replyAction(conversation: Conversation, action: 'approve' | 'claims-confirm' | 'mark-sent') {
+    const body = { action, ...(action === 'approve' ? { claimsReviewed: conversation.claims_confirmed === true } : {}), ...(action === 'mark-sent' ? { channel: sentChannel } : {}) }
+    try {
+      const response = await fetch(`/api/conversations/${conversation.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Could not update this reply.')
+      setConversations((current) => current.map((item) => item.id === conversation.id ? data.conversation : item))
+      toast.success(action === 'approve' ? t('form.inbox.replyApprovedToast') : action === 'mark-sent' ? t('form.inbox.sentToast') : t('form.inbox.claimsConfirmedToast'))
+    } catch (cause) { toast.error(cause instanceof Error ? cause.message : 'Could not update this reply.') }
+  }
+
+  async function deleteTestData() {
+    if (!confirm(t('form.inbox.deleteTestConfirm'))) return
+    if (!shouldDeleteTestData(true, testCount)) return
+    try {
+      const response = await fetch('/api/conversations?source=test', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: true }) })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Could not delete test conversations.')
+      setConversations((current) => current.filter((item) => item.source !== 'test'))
+      setTestCount(0)
+      toast.success(`Deleted ${data.deleted || 0} test conversations.`)
+    } catch (cause) { toast.error(cause instanceof Error ? cause.message : 'Could not delete test conversations.') }
   }
 
   // Actions
@@ -171,10 +300,12 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          customerName: newCustomerName.trim() || t('form.inbox.unknownCustomer'),
+          customerName: newCustomerName.trim(),
+          customerHandle: newCustomerHandle,
           customerMessage: newCustomerMessage,
           aiReply: newAiReply,
           channel: newChannel,
+          source: newSource,
           tags: newTags ? newTags.split(',').map((t) => t.trim()) : [],
         }),
       })
@@ -185,6 +316,8 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
       setSelectedId(data.conversation.id)
       setIsAddOpen(false)
       setNewCustomerName('')
+      setNewCustomerHandle('')
+      setNewSource('manual')
       setNewCustomerMessage('')
       setNewAiReply('')
       setNewChannel('manual')
@@ -210,7 +343,9 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          action: 'edit-conversation',
           customerName: newCustomerName,
+          customerHandle: newCustomerHandle,
           customerMessage: newCustomerMessage,
           aiReply: newAiReply,
           tags: newTags ? newTags.split(',').map((t) => t.trim()) : [],
@@ -234,7 +369,7 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
   }
 
   const handleDeleteConversation = async (id: string) => {
-    if (!confirm(t('form.inbox.confirmDelete'))) return
+    if (!confirm(t('form.inbox.deleteConfirm'))) return
     try {
       const response = await fetch(`/api/conversations/${id}`, {
         method: 'DELETE',
@@ -250,6 +385,7 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
           const remaining = conversations.filter((c) => c.id !== id)
           setSelectedId(remaining.length > 0 ? remaining[0].id : null)
         }
+        toast.success('Conversation deleted.')
       }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t('form.inbox.error.deleteFailed'))
@@ -275,6 +411,7 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
     if (!selectedConversation) return
     returnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setNewCustomerName(selectedConversation.customer_name)
+    setNewCustomerHandle(selectedConversation.customer_handle || '')
     setNewCustomerMessage(selectedConversation.customer_message)
     setNewAiReply(selectedConversation.ai_reply || '')
     setNewTags(selectedConversation.tags?.join(', ') || '')
@@ -283,7 +420,7 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
 
   return (
     <div className="grid gap-6">
-      {fetchError && <FormFeedback>{fetchError}</FormFeedback>}
+      {fetchError && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive"><span>{fetchError}</span><button type="button" onClick={() => void fetchConversations()} className="min-h-11 rounded-lg border border-destructive/30 px-3 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">{t('campaigns.retry')}</button></div>}
       {/* Warning Banner */}
       {warning && (
         <div className="flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/8 p-4 text-sm">
@@ -301,15 +438,15 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
           </div>
         </div>
       )}
-      <div className="grid gap-6 lg:grid-cols-[380px_1fr]">
+      <div className="grid gap-4 xl:grid-cols-[360px_minmax(0,1fr)] xl:gap-5">
       {/* Sidebar List */}
-      <div className="flex flex-col rounded-2xl border border-border/50 bg-card shadow-sm overflow-hidden h-[680px]">
+      <div ref={listRef} className={cn('h-[calc(100dvh-7rem)] min-h-[500px] flex-col rounded-2xl border border-border/50 bg-card shadow-sm overflow-hidden xl:flex xl:h-[680px]', showMobileDetail ? 'hidden md:flex' : 'flex')}>
         {/* Search & Actions Header */}
         <div className="p-4 border-b border-border/50 space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="font-heading font-semibold text-foreground text-sm">{t('form.inbox.title')}</h3>
             <button
-              onClick={(event) => { returnFocusRef.current = event.currentTarget; setIsAddOpen(true) }}
+              aria-label={t('form.inbox.addConversation')} onClick={(event) => { returnFocusRef.current = event.currentTarget; setIsAddOpen(true) }}
               className="inline-flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary transition-all hover:bg-primary/20 hover:scale-105"
             >
               <Plus className="size-4" />
@@ -323,25 +460,25 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
               type="text"
               placeholder={t('form.inbox.search')}
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => { setSearchQuery(e.target.value); updateQuery({ q: e.target.value || null }) }}
               className="h-10 w-full rounded-xl border border-border bg-muted/30 ps-10 pe-4 text-sm outline-none transition-all placeholder:text-muted-foreground/50 focus:border-primary focus:ring-3 focus:ring-primary/10"
             />
           </div>
 
           {/* Channel Tabs */}
-          <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-            {channelOptions.map((chan) => (
+          <div className="hidden flex-wrap gap-1.5 pb-1 lg:flex">
+            {channelOptions.filter((chan) => chan.id === 'all' || availableChannels.includes(chan.id)).map((chan) => (
               <button
                 key={chan.id}
-                onClick={() => setSelectedChannel(chan.id)}
+                onClick={() => setChannelFilter(chan.id)}
                 className={cn(
-                  'shrink-0 h-7 rounded-lg px-2.5 text-xs font-medium transition-all',
+                  'min-h-9 rounded-lg px-2.5 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
                   selectedChannel === chan.id
                     ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/20'
                     : 'bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground',
                 )}
               >
-                {t(chan.labelKey)}
+                {chan.id === 'all' ? t(chan.labelKey) : channelLabel(chan.id)}
               </button>
             ))}
             <button
@@ -349,7 +486,7 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
               aria-pressed={onlyWithoutReply}
               onClick={toggleReplyFilter}
               className={cn(
-                'shrink-0 h-7 rounded-lg px-2.5 text-xs font-medium transition-all',
+                'min-h-9 rounded-lg px-2.5 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
                 onlyWithoutReply
                   ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/20'
                   : 'bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground',
@@ -359,72 +496,56 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
               {t('dash.home.attention.unanswered')}
             </button>
           </div>
+          <div className="grid grid-cols-2 gap-2 lg:hidden">
+            <label className="grid gap-1 text-[11px] text-muted-foreground">{t('form.inbox.channelFilter')}<select value={selectedChannel} onChange={(event) => setChannelFilter(event.target.value)} className="min-h-11 rounded-lg border border-border bg-background px-2 text-xs text-foreground">{channelOptions.filter((channel) => channel.id === 'all' || availableChannels.includes(channel.id)).map((channel) => <option key={channel.id} value={channel.id}>{channel.id === 'all' ? t(channel.labelKey) : channelLabel(channel.id)}</option>)}</select></label>
+            <label className="grid gap-1 text-[11px] text-muted-foreground">Status<select value={statusFilter} onChange={(event) => setStatusFilterInUrl(event.target.value)} className="min-h-11 rounded-lg border border-border bg-background px-2 text-xs text-foreground"><option value="all">{t('form.inbox.allStatuses')}</option>{['new', 'needs_review', 'approved', 'sent'].map((status) => <option key={status} value={status}>{statusLabel(status)}</option>)}</select></label>
+          </div>
+          <div className="hidden flex-wrap items-center gap-2 lg:flex">
+            <span className="text-[11px] text-muted-foreground">Status:</span>
+            {['all', 'new', 'needs_review', 'approved', 'sent'].map((status) => <button type="button" key={status} onClick={() => setStatusFilterInUrl(status)} aria-pressed={statusFilter === status} className={cn('min-h-9 rounded-full border px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary', statusFilter === status ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-background hover:bg-muted')}>{status === 'all' ? t('form.inbox.allStatuses') : statusLabel(status)}</button>)}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-2">
+            <label className="flex min-h-10 items-center gap-2 text-xs"><input type="checkbox" checked={showTestData} onChange={(event) => { setShowTestData(event.target.checked); updateQuery({ showTest: event.target.checked ? 'true' : null }) }} className="size-4 accent-primary" />{t('form.inbox.showTest')}</label>
+            {showTestData && <button type="button" onClick={() => void deleteTestData()} className="min-h-10 rounded-lg border border-destructive/40 px-3 text-xs font-medium text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">{t('form.inbox.deleteTest')}</button>}
+          </div>
         </div>
 
         {/* Conversation List */}
-        <div className="flex-1 overflow-y-auto p-2 space-y-1 scrollbar-none">
+        <div className="flex-1 overflow-y-auto p-2 space-y-1 scrollbar-none" onKeyDown={(event) => { if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return; const rows = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[data-inbox-row]')); const index = rows.indexOf(document.activeElement as HTMLButtonElement); const next = event.key === 'ArrowDown' ? Math.min(rows.length - 1, index + 1) : Math.max(0, index - 1); if (rows[next]) { event.preventDefault(); rows[next].focus() } }}>
           {isLoading ? (
-            <div className="flex flex-col items-center justify-center py-20 gap-3">
-              <div className="size-8 rounded-full border-2 border-primary/20 border-t-primary animate-spin" />
-              <p className="text-xs text-muted-foreground">{t('form.inbox.loading')}</p>
-            </div>
+            <div aria-label={t('form.inbox.loading')} className="grid gap-2 p-2">{Array.from({ length: 6 }, (_, index) => <div key={index} className="grid h-24 animate-pulse gap-2 rounded-xl bg-muted/50 p-3"><div className="h-3 w-2/3 rounded bg-muted"/><div className="h-3 w-full rounded bg-muted"/><div className="h-3 w-1/3 rounded bg-muted"/></div>)}</div>
           ) : visibleConversations.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-20 text-center px-4">
               <FolderMinus className="size-8 text-muted-foreground/45 mb-2" />
-              <p className="text-sm font-medium text-foreground">{onlyWithoutReply && conversations.length > 0 ? t('form.inbox.noSavedReplies') : t('form.inbox.empty')}</p>
+              <p className="text-sm font-medium text-foreground">{conversations.length ? t('form.inbox.noMatches') : t('form.inbox.sample')}</p>
               <p className="text-xs text-muted-foreground mt-1 max-w-[200px]">
-                {t('form.inbox.emptyHintAdjust')}
+                {conversations.length ? t('form.inbox.emptyHintAdjust') : t('form.inbox.sampleMessage')}
               </p>
+              {conversations.length === 0 && <div className="mt-3 flex flex-wrap justify-center gap-2"><span className="rounded-full bg-primary/10 px-2 py-1 text-[10px] text-primary">{t('form.inbox.productCatalog')}</span><span className="rounded-full bg-muted px-2 py-1 text-[10px]">{t('form.inbox.businessContext')}</span></div>}
+              {conversations.length > 0 && <button type="button" onClick={() => { setChannelFilter('all'); setStatusFilterInUrl('all'); setSearchQuery(''); setOnlyWithoutReply(false); setShowTestData(false); updateQuery({ q: null, channel: null, status: null, filter: null, showTest: null }) }} className="mt-3 min-h-11 rounded-lg border border-border px-3 text-xs font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">{t('form.inbox.clearFilters')}</button>}
               {onlyWithoutReply && <button type="button" onClick={toggleReplyFilter} className="mt-3 min-h-11 rounded-lg border border-border px-3 text-xs font-medium hover:bg-muted">{t('form.inbox.showAll')}</button>}
             </div>
           ) : (
-            visibleConversations.map((convo) => (
-              <button
-                key={convo.id}
-                onClick={() => setSelectedId(convo.id)}
-                className={cn(
-                  'w-full text-start rounded-xl p-3.5 transition-all flex flex-col gap-1.5 relative border border-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-                  selectedId === convo.id
-                    ? 'bg-primary/5 border-primary/20 shadow-sm'
-                    : 'hover:bg-muted/30 hover:border-border/30',
-                )}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-sm text-foreground truncate max-w-[150px]">
-                    {convo.customer_name}
-                  </span>
-                  <span className="text-[10px] text-muted-foreground">
-                    {formatDate(convo.created_at, lang, { month: 'short', day: 'numeric' })}
-                  </span>
-                </div>
-                <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
-                  {convo.customer_message}
-                </p>
-                <div className="flex items-center justify-between mt-1">
-                  <span className="inline-flex items-center rounded-full bg-muted/65 px-2 py-0.5 text-[9px] font-semibold text-muted-foreground uppercase tracking-wider">
-                    {convo.channel}
-                  </span>
-                  {convo.tags && convo.tags.length > 0 && (
-                    <span className="text-[9px] text-primary/70 font-semibold truncate max-w-[120px]">
-                      #{convo.tags[0]}
-                    </span>
-                  )}
-                </div>
-              </button>
-            ))
+            groupedConversations.map((group) => <section key={group.heading} className="grid gap-1"><h4 className="sticky top-0 z-[1] bg-card px-2 py-1 text-[10px] font-semibold text-muted-foreground">{group.heading}</h4>{group.items.map((convo) => <button data-inbox-row key={convo.id} onClick={() => { setSelectedId(convo.id); setShowMobileDetail(true); if (window.innerWidth < 1280) window.setTimeout(() => detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0) }} className={cn('w-full rounded-xl border border-transparent p-3.5 text-start flex flex-col gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary', selectedId === convo.id ? 'bg-primary/5 border-primary/20 shadow-sm' : 'hover:bg-muted/30 hover:border-border/30')}>
+              <div className="flex items-center justify-between gap-2"><span className="truncate font-semibold text-sm">{convo.customer_name?.trim() || t('form.inbox.unknownCustomer')}</span><span className="shrink-0 text-[10px] text-muted-foreground">{formatDateTime(convo.created_at, lang, { timeStyle: 'short' })}</span></div>
+              {convo.customer_handle && <span className="truncate text-[11px] text-muted-foreground">{convo.customer_handle}</span>}
+              <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">{convo.privacy_mode ? 'Message hidden by privacy mode' : convo.customer_message}</p>
+              <div className="mt-1 flex flex-wrap items-center gap-1.5"><span className="rounded-full bg-muted px-2 py-1 text-[10px] font-semibold">{channelLabel(convo.channel)}</span><span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-1 text-[10px] font-semibold"><StatusIcon status={statusFor(convo)} />{statusLabel(statusFor(convo))}</span>{convo.source === 'live' && <span className="rounded-full border border-border px-2 py-1 text-[10px]">{t('form.inbox.source.live')}</span>}{convo.source === 'test' && <span className="rounded-full border border-amber-500/40 px-2 py-1 text-[10px]">{t('form.inbox.source.test')}</span>}</div>
+            </button>)}</section>)
           )}
         </div>
       </div>
 
       {/* Detail Pane */}
-      <div className="rounded-2xl border border-border/50 bg-card shadow-sm overflow-hidden h-[680px] flex flex-col">
-        {selectedConversation ? (
+      <div ref={detailRef} className={cn('h-[calc(100dvh-7rem)] min-h-[500px] flex-col rounded-2xl border border-border/50 bg-card shadow-sm overflow-hidden xl:flex xl:h-[680px]', showMobileDetail ? 'flex' : 'hidden md:flex xl:flex')}>
+        {isLoading ? <div aria-busy="true" className="grid flex-1 content-start gap-4 p-5"><div className="h-14 animate-pulse rounded-xl bg-muted"/><div className="h-40 animate-pulse rounded-xl bg-muted"/><div className="h-32 animate-pulse rounded-xl bg-muted"/></div> : selectedConversation ? (
           <>
             {/* Detail Header */}
-            <div className="p-5 border-b border-border/50 flex items-center justify-between bg-muted/10">
+            <div className="sticky top-0 z-10 p-4 sm:p-5 border-b border-border/50 flex items-center justify-between bg-card/95 backdrop-blur">
+              <button type="button" onClick={() => { setShowMobileDetail(false); if (window.innerWidth < 1280) listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }} className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm xl:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><ArrowLeft className="size-4" />{t('form.inbox.back')}</button>
               <div className="flex items-center gap-3">
                 <div className="flex size-10 items-center justify-center rounded-full bg-gradient-to-br from-primary/20 to-accent/20 font-bold text-primary text-sm">
-                  {selectedConversation.customer_name.charAt(0).toUpperCase()}
+                  {(selectedConversation.customer_name || 'U').charAt(0).toUpperCase()}
                 </div>
                 <div>
                   <h3 className="font-heading font-semibold text-foreground text-base">
@@ -441,17 +562,17 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
               <div className="flex items-center gap-2">
                 <button
                   onClick={openEditModal}
-                  className="flex size-9 items-center justify-center rounded-xl border border-border hover:bg-muted text-muted-foreground hover:text-foreground transition-all"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 text-xs font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   title={t('form.inbox.editDetails')}
                 >
-                  <Edit2 className="size-4" />
+                  <Edit2 className="size-4" />Edit
                 </button>
                 <button
                   onClick={() => handleDeleteConversation(selectedConversation.id)}
-                  className="flex size-9 items-center justify-center rounded-xl border border-border hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-all"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-destructive/30 px-3 text-xs font-medium text-destructive hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   title={t('form.inbox.deleteLog')}
                 >
-                  <Trash2 className="size-4" />
+                  <Trash2 className="size-4" />Delete
                 </button>
               </div>
             </div>
@@ -464,7 +585,8 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
                   <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
                     <User className="size-3.5" /> {t('form.inbox.customerInquiry')}
                   </span>
-                  <button
+                  <span className="text-[11px] text-muted-foreground">{formatDateTime(selectedConversation.created_at, lang)}</span>
+                  {/* Customer messages may be copied for review; AI replies remain gated below. */}<button
                     onClick={() => copyToClipboard(selectedConversation.customer_message, 'msg')}
                     className="text-xs text-muted-foreground/60 hover:text-foreground flex items-center gap-1 transition-all"
                   >
@@ -474,7 +596,7 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
                 </div>
                 <div className="bg-muted/30 rounded-2xl border border-border/40 p-4">
                   <p className="text-sm leading-relaxed text-foreground whitespace-pre-wrap">
-                    {selectedConversation.customer_message}
+                    {selectedConversation.privacy_mode ? (lang === 'ar' ? 'الرسالة مخفية بسبب وضع الخصوصية' : lang === 'fr' ? 'Message masqué par le mode confidentialité' : 'Message hidden by privacy mode') : selectedConversation.customer_message}
                   </p>
                 </div>
               </div>
@@ -482,26 +604,33 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
               {/* AI reply block */}
               {selectedConversation.ai_reply ? (
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-primary uppercase tracking-wider flex items-center gap-1.5">
-                      <MessageSquare className="size-3.5" /> {t('form.inbox.aiResponse')}
+                      <Sparkles className="size-3.5" />{t('form.inbox.aiGenerated')} · {t('form.inbox.aiResponse')}
                     </span>
                     <button
                       onClick={() => copyToClipboard(selectedConversation.ai_reply!, 'reply')}
-                      className="text-xs text-muted-foreground/60 hover:text-primary flex items-center gap-1 transition-all"
+                      disabled={!canCopyInboxReply(selectedConversation.reply_status)}
+                      title={!canCopyInboxReply(selectedConversation.reply_status) ? t('form.inbox.copyBeforeApprove') : t('form.inbox.copyApproved')}
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium transition-all hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {copiedReply ? <Check className="size-3 text-emerald-600" /> : <Copy className="size-3" />}
-                      {copiedReply ? t('form.common.copied') : t('form.common.copy')}
+                      {copiedReply ? t('form.common.copied') : t('form.inbox.copyApproved')}
                     </button>
                   </div>
                   <div className="bg-primary/5 rounded-2xl border border-primary/10 p-4">
                     <p
-                      className="text-sm leading-relaxed text-foreground whitespace-pre-wrap font-arabic text-right"
-                      dir="rtl"
+                      className={cn('text-sm leading-relaxed text-foreground whitespace-pre-wrap', /[\u0600-\u06ff]/u.test(selectedConversation.ai_reply) && 'font-arabic')}
+                      dir={selectedConversation.reply_language?.startsWith('ar') || selectedConversation.reply_language === 'darija-ar' || /[\u0600-\u06ff]/u.test(selectedConversation.ai_reply) ? 'rtl' : 'auto'}
                     >
                       {selectedConversation.ai_reply}
                     </p>
                   </div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs"><span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1"><StatusIcon status={statusFor(selectedConversation)} />{statusLabel(statusFor(selectedConversation))}</span>{selectedConversation.reply_language && <span className="rounded-full bg-muted px-2.5 py-1">{selectedConversation.reply_language}</span>}{selectedConversation.reply_tone && <span className="rounded-full bg-muted px-2.5 py-1">{selectedConversation.reply_tone}</span>}</div>
+                  {selectedConversation.expired_offer_warning && <p role="alert" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200"><AlertTriangle className="me-1 inline size-4" />{selectedConversation.expired_offer ? t('form.inbox.expiredOfferWarning', { name: selectedConversation.expired_offer.name, date: formatDate(selectedConversation.expired_offer.end_date, lang) }) : selectedConversation.expired_offer_warning}</p>}
+                  {selectedConversation.reply_warnings && Object.values(selectedConversation.reply_warnings).some(Boolean) && <div role="alert" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200"><AlertTriangle className="me-1 inline size-4" />Not found in your catalog. Check before sending.{selectedConversation.claims_confirmed && selectedConversation.claims_confirmed_at && <span className="ms-1">Confirmed {formatDateTime(selectedConversation.claims_confirmed_at, lang)}</span>}{!selectedConversation.claims_confirmed && <button type="button" onClick={() => void replyAction(selectedConversation, 'claims-confirm')} className="ms-2 min-h-10 rounded-md border border-amber-600/40 px-2 font-semibold underline">I checked and confirm</button>}</div>}
+                  <section className="grid gap-2"><h4 className="text-xs font-semibold">{t('form.inbox.sourcesWarnings')}</h4><div className="flex flex-wrap gap-1.5">{(selectedConversation.reply_sources || []).map((source, index) => <span key={`${String(source.id || source.name || source.type)}-${index}`} className="rounded-full border border-border bg-background px-2.5 py-1 text-[11px]">{source.type === 'product' ? t('form.inbox.productSource', { name: String(source.name || 'catalog') }) : source.type === 'offer' ? t('form.inbox.offerSource', { name: String(source.name || ''), date: source.end_date ? formatDate(String(source.end_date), lang) : '' }) : source.name === 'Owner-provided context' ? t('form.inbox.businessContext') : t('form.inbox.genericSource', { name: String(source.name || source.type || '') })}</span>)}{selectedConversation.reply_sources?.some((source) => source.type === 'product' && source.price != null) && <span className="rounded-full border border-border bg-background px-2.5 py-1 text-[11px]">{t('form.inbox.priceCatalog')}</span>}{!selectedConversation.reply_sources?.length && <span className="text-xs text-muted-foreground">{t('form.inbox.noSources')}</span>}</div></section>
+                  <div className="grid gap-2 sm:grid-cols-3"><button type="button" onClick={() => openEditModal()} className="min-h-11 rounded-lg border border-border px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><Edit2 className="me-1 inline size-3.5"/>{t('form.inbox.editReply')}</button><button type="button" onClick={() => void replyAction(selectedConversation, 'approve')} disabled={selectedConversation.reply_status === 'sent' || selectedConversation.reply_status === 'approved' || !canApproveInboxReply(selectedConversation.reply_warnings || {}, selectedConversation.claims_confirmed === true, Boolean(selectedConversation.expired_offer_warning))} className="min-h-11 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"><Check className="me-1 inline size-3.5"/>{t('form.inbox.approve')}</button><div className="grid grid-cols-[minmax(0,1fr)_auto] gap-1"><select aria-label={t('form.inbox.markSent')} value={sentChannel} onChange={(event) => setSentChannel(event.target.value)} className="min-h-11 min-w-0 rounded-lg border border-border bg-background px-2 text-xs">{['manual', 'whatsapp', 'instagram', 'facebook', 'messenger', 'email'].map((channel) => <option key={channel} value={channel}>{channelLabel(channel)}</option>)}</select><button type="button" onClick={() => void replyAction(selectedConversation, 'mark-sent')} disabled={selectedConversation.reply_status !== 'approved'} title={t('form.inbox.manualSendTooltip')} className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-border px-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"><Send className="size-3.5"/><span className="sr-only">{t('form.inbox.markSent')}</span></button></div></div>
                 </div>
               ) : (
                 <div className="rounded-2xl border border-dashed border-border/80 bg-muted/15 p-6 text-center">
@@ -510,16 +639,16 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
                 </div>
               )}
 
-              {/* Tags Section */}
+              {/* Tags and channel */}
               <div className="pt-2 border-t border-border/40">
                 <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5 mb-2">
                   <Hash className="size-3.5" /> {t('form.inbox.tagsChannels')}
                 </span>
                 <div className="flex flex-wrap gap-2">
                   <span className="inline-flex items-center rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-                    {t('form.inbox.channelPrefix', { name: selectedConversation.channel })}
+                    {channelLabel(selectedConversation.channel)}
                   </span>
-                  {selectedConversation.tags?.map((tag) => (
+                  {selectedConversation.tags?.filter((tag) => tag !== 'reply_bot').map((tag) => (
                     <span
                       key={tag}
                       className="inline-flex items-center rounded-full bg-muted/80 px-3 py-1 text-xs font-semibold text-muted-foreground"
@@ -529,6 +658,7 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
                   ))}
                 </div>
               </div>
+              <section className="border-t border-border/40 pt-4"><h4 className="mb-2 text-xs font-semibold text-muted-foreground">{t('form.inbox.activity')}</h4><div className="grid gap-1 text-xs text-muted-foreground"><span>{t('form.inbox.savedAt', { date: formatDateTime(selectedConversation.created_at, lang) })}</span>{selectedConversation.approved_at && <span>{t('form.inbox.replyApprovedAt', { date: formatDateTime(selectedConversation.approved_at, lang) })}</span>}{selectedConversation.sent_at && <span>{t('form.inbox.markedSentAt', { date: formatDateTime(selectedConversation.sent_at, lang) })}{selectedConversation.channel_sent_via ? ` via ${channelLabel(selectedConversation.channel_sent_via)}` : ''}</span>}{retentionDays && <span>{t('form.inbox.retention', { days: String(retentionDays) })}</span>}</div></section>
             </div>
           </>
         ) : (
@@ -544,7 +674,7 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
 
       {/* Add Conversation Modal */}
       {isAddOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-in fade-in duration-200 motion-reduce:animate-none">
           <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="add-conversation-title" className="max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-border/50 bg-card p-6 shadow-lg relative animate-in zoom-in-95 duration-200">
             <button
               type="button"
@@ -568,6 +698,7 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
                   className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none transition-all focus:border-primary focus:ring-3 focus:ring-primary/10"
                 />
               </div>
+              <div className="grid gap-2"><label htmlFor="new-customer-handle" className="text-sm font-medium">{t('form.inbox.handlePhone')} <span className="font-normal text-muted-foreground">(optional)</span></label><input id="new-customer-handle" value={newCustomerHandle} onChange={(event) => setNewCustomerHandle(event.target.value)} className="min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" placeholder="@handle or +216…" /></div>
 
               <div className="grid gap-2">
                 <label htmlFor="new-customer-message" className="text-sm font-medium text-foreground">{t('form.inbox.customerMessageLabel')}</label>
@@ -602,7 +733,8 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
                     <option value="manual">{t('form.inbox.channel.manual')}</option>
                     <option value="whatsapp">{t('form.inbox.channel.whatsapp')}</option>
                     <option value="instagram">{t('form.inbox.channel.instagram')}</option>
-                    <option value="facebook">{t('form.inbox.channel.facebook')}</option>
+                    <option value="messenger">{t('form.inbox.channel.messenger')}</option>
+                    <option value="email">Email</option>
                   </select>
                 </div>
                 <div className="grid gap-2">
@@ -616,6 +748,7 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
                   />
                 </div>
               </div>
+              <label className="grid gap-2 text-sm font-medium">{t('form.inbox.source')}<select value={newSource} onChange={(event) => setNewSource(event.target.value as 'manual' | 'test')} className="min-h-11 rounded-xl border border-border bg-background px-3 text-sm"><option value="manual">{t('form.inbox.source.manual')}</option><option value="test">{t('form.inbox.source.test')}</option></select></label>
 
               <div className="flex gap-2 justify-end pt-3">
                 <button
@@ -640,7 +773,7 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
 
       {/* Edit Conversation Modal */}
       {isEditOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-in fade-in duration-200 motion-reduce:animate-none">
               <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="edit-conversation-title" className="max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-border/50 bg-card p-6 shadow-lg relative animate-in zoom-in-95 duration-200">
             <button
               type="button"
@@ -663,6 +796,7 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
                   className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none transition-all focus:border-primary focus:ring-3 focus:ring-primary/10"
                 />
               </div>
+              <div className="grid gap-2"><label htmlFor="edit-customer-handle" className="text-sm font-medium">{t('form.inbox.handlePhone')}</label><input id="edit-customer-handle" value={newCustomerHandle} onChange={(event) => setNewCustomerHandle(event.target.value)} className="min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" /></div>
 
               <div className="grid gap-2">
                 <label htmlFor="edit-customer-message" className="text-sm font-medium text-foreground">{t('form.inbox.customerMessageLabel')}</label>

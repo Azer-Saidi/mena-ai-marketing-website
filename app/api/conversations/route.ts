@@ -4,11 +4,14 @@ import { ApiErrorCode, ApiWarningCode, apiError, apiWarningFields } from '@/lib/
 import { isDevMockDataAllowed } from '@/lib/ai-config'
 import { createClient } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
+import { expiredOfferWarning } from '@/lib/inbox/rules.mjs'
 
-const mockConversations = [
+const mockConversations: Array<{ id: string; customer_name: string; customer_handle?: string | null; source?: string; customer_message: string; ai_reply: string; channel: string; tags: string[]; created_at: string }> = [
   {
     id: 'mock-1',
     customer_name: 'Amina Mansour',
+    customer_handle: null,
+    source: 'test',
     customer_message: 'السلام عليكم، هل الكيكة متوفرة اليوم؟ وكم السعر؟',
     ai_reply: 'وعليكم السلام يا فندم! نعم، كيكة الشوكولاتة متوفرة اليوم بسعر 250 جنيه. للتوصيل السريع يرجى إرسال العنوان ورقم الهاتف.',
     channel: 'whatsapp',
@@ -18,6 +21,8 @@ const mockConversations = [
   {
     id: 'mock-2',
     customer_name: 'Tariq Khalid',
+    customer_handle: null,
+    source: 'test',
     customer_message: 'Hello, do you offer shipping to Riyadh?',
     ai_reply: 'Hello Tariq! Yes, we ship to Riyadh via Aramex (takes 3-4 business days). Shipping fee is 35 SAR.',
     channel: 'instagram',
@@ -27,6 +32,8 @@ const mockConversations = [
   {
     id: 'mock-3',
     customer_name: 'Youssef Slimane',
+    customer_handle: null,
+    source: 'test',
     customer_message: 'Bonjour, est-ce que vous êtes ouverts le dimanche?',
     ai_reply: 'Bonjour Youssef! Oui, nous sommes ouverts le dimanche de 10h à 22h. Au plaisir de vous recevoir!',
     channel: 'manual',
@@ -38,13 +45,16 @@ const mockConversations = [
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
   const replyBotMode = searchParams.get('mode') === 'reply-bot'
+  const showTestData = searchParams.get('showTest') === 'true'
   if (!isSupabaseConfigured) {
     if (replyBotMode) return NextResponse.json({ conversations: [], isDemo: false })
     if (!isDevMockDataAllowed()) {
       return apiError(ApiErrorCode.SUPABASE_NOT_CONFIGURED, 503)
     }
     return NextResponse.json({
-      conversations: mockConversations,
+      conversations: showTestData ? mockConversations : [],
+      testCount: mockConversations.length,
+      availableChannels: [...new Set(mockConversations.map((conversation) => conversation.channel))],
       ...apiWarningFields(ApiWarningCode.DEMO_CONVERSATIONS),
       isDemo: true,
     })
@@ -75,12 +85,17 @@ export async function GET(request: Request) {
       console.error('[Inbox] expired customer messages could not be removed:', retentionError.code)
       return NextResponse.json({ error: 'Could not enforce customer message retention. Please retry.' }, { status: 503 })
     }
+    const channelsQuery = supabase.from('conversations').select('channel, source').eq('user_id', user.id)
+    const { data: channelRows } = await channelsQuery
+    const availableChannels = [...new Set((channelRows || []).filter((row) => showTestData || row.source !== 'test').map((row) => row.channel).filter(Boolean))]
+    const testCount = (channelRows || []).filter((row) => row.source === 'test').length
     let selectQuery = supabase
       .from('conversations')
       .select('*')
       .eq('user_id', user.id)
       .order('created_at', { ascending: false })
 
+    if (!showTestData) selectQuery = selectQuery.neq('source', 'test')
     if (replyBotMode) selectQuery = selectQuery.contains('tags', ['reply_bot']).limit(10)
 
     if (channel && channel !== 'all') {
@@ -90,6 +105,9 @@ export async function GET(request: Request) {
     const { data: conversations, error } = await selectQuery
 
     if (error) {
+      if (error.code === '42703' || error.code === 'PGRST204') {
+        return NextResponse.json({ error: 'Client Inbox workflow fields are not configured yet. Apply supabase/migrations/20261122_z_client_inbox_workflow.sql in Supabase, then retry.' }, { status: 503 })
+      }
       // Fallback to mock data if the table doesn't exist
       if (error.code === 'PGRST205') {
         if (replyBotMode) return NextResponse.json({ conversations: [], isDemo: false })
@@ -105,6 +123,7 @@ export async function GET(request: Request) {
           filtered = filtered.filter(
             (c) =>
               c.customer_name?.toLowerCase().includes(lowerQuery) ||
+              c.customer_handle?.toLowerCase().includes(lowerQuery) ||
               c.customer_message?.toLowerCase().includes(lowerQuery) ||
               c.ai_reply?.toLowerCase().includes(lowerQuery),
           )
@@ -123,17 +142,23 @@ export async function GET(request: Request) {
     }
 
     let filtered = conversations || []
+    const { data: expiredOffers } = await supabase.from('approved_offers').select('name, discount, end_date').eq('user_id', user.id).eq('is_approved', true).lt('end_date', new Date().toISOString()).limit(100)
+    filtered = filtered.map((conversation) => {
+      const expired = expiredOfferWarning(conversation.customer_message || '', conversation.ai_reply || '', expiredOffers || [])
+      return { ...conversation, expired_offer: expired, expired_offer_warning: expired ? `This conversation mentions expired offer “${expired.name}” (expired ${expired.end_date}). Verify before replying.` : null }
+    })
     if (query) {
       const lowerQuery = query.toLowerCase()
       filtered = filtered.filter(
         (c) =>
           c.customer_name?.toLowerCase().includes(lowerQuery) ||
+          c.customer_handle?.toLowerCase().includes(lowerQuery) ||
           c.customer_message?.toLowerCase().includes(lowerQuery) ||
           c.ai_reply?.toLowerCase().includes(lowerQuery),
       )
     }
 
-    return NextResponse.json({ conversations: filtered })
+    return NextResponse.json({ conversations: filtered, retentionDays, availableChannels, testCount })
   } catch {
     return apiError(ApiErrorCode.FETCH_CONVERSATIONS_FAILED, 500)
   }
@@ -158,15 +183,17 @@ export async function POST(request: Request) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       return apiError(ApiErrorCode.INVALID_JSON, 400)
     }
-    const { customerName, customerMessage, aiReply, channel, tags, tone, language, sources, privacyMode, claimsConfirmed, needsReview } = body as Record<string, unknown>
+    const { customerName, customerHandle, customerMessage, aiReply, channel, source, tags, tone, language, sources, privacyMode, claimsConfirmed, needsReview } = body as Record<string, unknown>
 
     if (typeof customerMessage !== 'string' || !customerMessage.trim()) {
       return apiError(ApiErrorCode.CUSTOMER_MESSAGE_REQUIRED, 400)
     }
     if (
       (customerName !== undefined && typeof customerName !== 'string') ||
+      (customerHandle !== undefined && typeof customerHandle !== 'string') ||
       (aiReply !== undefined && typeof aiReply !== 'string') ||
       (channel !== undefined && typeof channel !== 'string') ||
+      (source !== undefined && !['manual', 'test'].includes(String(source))) ||
       (tags !== undefined && (!Array.isArray(tags) || tags.some((tag) => typeof tag !== 'string'))) ||
       (tone !== undefined && typeof tone !== 'string') ||
       (language !== undefined && typeof language !== 'string') ||
@@ -180,12 +207,14 @@ export async function POST(request: Request) {
 
     const message = customerMessage.trim().slice(0, 2000)
     const privacy = privacyMode === true
-    const validChannel = typeof channel === 'string' && ['whatsapp', 'instagram', 'facebook', 'email', 'manual'].includes(channel) ? channel : 'manual'
+    const validChannel = typeof channel === 'string' && ['whatsapp', 'instagram', 'facebook', 'messenger', 'email', 'manual'].includes(channel) ? channel : 'manual'
     const { data: conversation, error } = await supabase
       .from('conversations')
       .insert({
         user_id: user.id,
-        customer_name: privacy ? 'Customer' : (customerName || 'Customer').slice(0, 160),
+        customer_name: privacy ? 'Customer' : String(customerName ?? '').slice(0, 160),
+        customer_handle: privacy ? null : (typeof customerHandle === 'string' ? customerHandle.trim().slice(0, 160) || null : null),
+        source: source === 'test' ? 'test' : 'manual',
         customer_message: privacy ? '' : message,
         customer_message_hash: createHash('sha256').update(message).digest('hex'),
         privacy_mode: privacy,
@@ -211,7 +240,9 @@ export async function POST(request: Request) {
           conversation: {
             id: `mock-${Math.random().toString(36).substr(2, 9)}`,
             user_id: user.id,
-            customer_name: privacy ? 'Customer' : customerName || 'Unknown customer',
+            customer_name: privacy ? 'Customer' : String(customerName ?? ''),
+            customer_handle: privacy ? null : customerHandle || null,
+            source: source === 'test' ? 'test' : 'manual',
             ai_reply: aiReply || '',
             channel: channel || 'manual',
             tags: tags || [],
@@ -239,5 +270,34 @@ export async function POST(request: Request) {
     return NextResponse.json({ conversation })
   } catch {
     return apiError(ApiErrorCode.SAVE_CONVERSATION_FAILED, 500)
+  }
+}
+
+export async function DELETE(request: Request) {
+  if (!isSupabaseConfigured) return apiError(ApiErrorCode.SUPABASE_NOT_CONFIGURED, 503)
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return apiError(ApiErrorCode.AUTH_REQUIRED, 401)
+  if (new URL(request.url).searchParams.get('source') !== 'test') return apiError(ApiErrorCode.INVALID_JSON, 400)
+  const body: unknown = await request.json().catch(() => null)
+  if (!body || typeof body !== 'object' || (body as { confirm?: unknown }).confirm !== true) return apiError(ApiErrorCode.INVALID_JSON, 400)
+
+  try {
+    const { data: testRows, error: selectError } = await supabase.from('conversations').select('id').eq('user_id', user.id).eq('source', 'test')
+    if (selectError) throw selectError
+    if (!testRows?.length) return NextResponse.json({ deleted: 0 })
+    const { error: auditError } = await supabase.from('reply_audit_events').insert({
+      user_id: user.id,
+      conversation_id: null,
+      event_type: 'bulk_deleted_test_data',
+      actor_id: user.id,
+      metadata: { count: testRows.length },
+    })
+    if (auditError) throw auditError
+    const { error: deleteError } = await supabase.from('conversations').delete().eq('user_id', user.id).eq('source', 'test')
+    if (deleteError) throw deleteError
+    return NextResponse.json({ deleted: testRows.length })
+  } catch {
+    return apiError(ApiErrorCode.DELETE_CONVERSATION_FAILED, 500)
   }
 }

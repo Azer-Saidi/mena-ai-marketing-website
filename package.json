@@ -10,6 +10,7 @@
     "lint": "eslint .",
     "test:visuals": "node --test tests/visuals-rules.test.mjs",
     "test:calendar": "node --test tests/calendar-rules.test.mjs",
+    "test:inbox": "node --test tests/inbox-rules.test.mjs",
     "test:reply-bot": "node --test tests/reply-bot-rules.test.mjs",
     "validate:i18n": "node scripts/validate-i18n.mjs"
   },
