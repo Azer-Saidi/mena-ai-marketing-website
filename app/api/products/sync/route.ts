@@ -30,12 +30,16 @@ export async function POST(request: Request) {
 
   let body: ProductSyncRequest
   try {
-    body = (await request.json()) as ProductSyncRequest
+    const parsedBody: unknown = await request.json()
+    if (!parsedBody || typeof parsedBody !== 'object' || Array.isArray(parsedBody)) {
+      return apiError(ApiErrorCode.INVALID_JSON, 400)
+    }
+    body = parsedBody as ProductSyncRequest
   } catch {
     return apiError(ApiErrorCode.INVALID_JSON, 400)
   }
 
-  const syncToken = body.sync_token?.trim()
+  const syncToken = typeof body.sync_token === 'string' ? body.sync_token.trim() : ''
   if (!syncToken) {
     return apiError(ApiErrorCode.SYNC_TOKEN_REQUIRED, 401)
   }

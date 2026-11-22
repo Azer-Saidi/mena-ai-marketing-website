@@ -23,15 +23,15 @@ function parseOptionalInteger(value: number | string | null | undefined): number
 }
 
 export function normalizeSyncProduct(row: ProductSyncInput): NormalizedProduct | null {
-  const name = row.name?.trim()
+  const name = typeof row.name === 'string' ? row.name.trim() : ''
   if (!name) return null
 
-  const sku = row.sku?.trim() || null
+  const sku = typeof row.sku === 'string' ? row.sku.trim() || null : null
 
   return {
     name,
     price: parseOptionalNumber(row.price),
-    currency: row.currency?.trim() || null,
+    currency: typeof row.currency === 'string' ? row.currency.trim().toUpperCase() || null : null,
     stock_count: parseOptionalInteger(row.stock_count),
     category: row.category?.trim() || null,
     sku,
@@ -50,8 +50,34 @@ export function validateSyncPayload(products: unknown): {
   const rows: NormalizedProduct[] = []
   for (let index = 0; index < products.length; index += 1) {
     const item = products[index]
-    if (!item || typeof item !== 'object') {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
       return { valid: false, error: `products[${index}] must be an object.`, rows: [] }
+    }
+
+    const row = item as Record<string, unknown>
+    if (typeof row.name !== 'string' || row.name.trim().length < 2 || row.name.trim().length > 120) {
+      return { valid: false, error: `products[${index}].name must be between 2 and 120 characters.`, rows: [] }
+    }
+
+    for (const field of ['price', 'stock_count'] as const) {
+      const value = row[field]
+      if (value === undefined || value === null || value === '') continue
+      if (typeof value !== 'string' && typeof value !== 'number') {
+        return { valid: false, error: `products[${index}].${field} must be numeric.`, rows: [] }
+      }
+      const numericValue = Number(value)
+      if (!Number.isFinite(numericValue) || numericValue < 0 || (field === 'stock_count' && !Number.isInteger(numericValue))) {
+        return { valid: false, error: `products[${index}].${field} must be a non-negative ${field === 'stock_count' ? 'whole number' : 'number'}.`, rows: [] }
+      }
+    }
+
+    for (const field of ['currency', 'category', 'sku'] as const) {
+      if (row[field] !== undefined && row[field] !== null && typeof row[field] !== 'string') {
+        return { valid: false, error: `products[${index}].${field} must be text.`, rows: [] }
+      }
+    }
+    if (typeof row.currency === 'string' && row.currency.trim() && !/^[A-Za-z]{3}$/.test(row.currency.trim())) {
+      return { valid: false, error: `products[${index}].currency must be a three-letter code.`, rows: [] }
     }
 
     const normalized = normalizeSyncProduct(item as ProductSyncInput)

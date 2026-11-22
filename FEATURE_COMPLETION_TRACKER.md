@@ -205,3 +205,10 @@ Start only after Step 4. Follow the staged direction in [FEATURE_GAP_AND_CONVERS
 - Inbox create/edit API bodies now reject malformed JSON/object shapes and invalid field types with HTTP 400 instead of reaching database code and returning a generic 500.
 - Targeted ESLint, TypeScript, and `git diff --check`: **PASS**. Remaining Inbox list, approval/edit/sent audit, and deletion persistence still need end-to-end owner verification.
 - Next: verify Inbox conversation creation, Reply Bot handoff, approval, manual sent status, editing, and deletion with the owner's account; then proceed to Product Catalog.
+
+### 22 November 2026 — Product catalog input validation
+
+- Product API review found manual product creation and external catalog sync could throw on non-string values. Sync rows also accepted negative prices/stock, fractional stock, and malformed currency codes.
+- Product creation and sync-token bodies now validate JSON object shape and field types. Imported rows now require valid names, non-negative numeric prices, whole-number stock quantities, text metadata, and three-letter currency codes; currency codes are normalized to uppercase.
+- Targeted ESLint, TypeScript, and `git diff --check`: **PASS**. Product create/edit/deactivate and actual extension/catalog synchronization still need authenticated end-to-end verification.
+- Next: verify the Inbox approval flow and Product Catalog CRUD/sync with the owner's account; then continue the remaining feature inventory.

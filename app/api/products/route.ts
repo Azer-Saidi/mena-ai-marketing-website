@@ -106,14 +106,7 @@ export async function POST(request: Request) {
   const userRateLimit = await enforceUserRateLimit(user.id, 'productsSync')
   if (userRateLimit) return userRateLimit
 
-  let body: {
-    name?: string
-    price?: number | string | null
-    currency?: string | null
-    stock_count?: number | string | null
-    category?: string | null
-    sku?: string | null
-  }
+  let body: unknown
 
   try {
     body = await request.json()
@@ -121,14 +114,28 @@ export async function POST(request: Request) {
     return apiError(ApiErrorCode.INVALID_JSON, 400)
   }
 
-  const name = body.name?.trim()
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return apiError(ApiErrorCode.INVALID_JSON, 400)
+  }
+  const fields = body as Record<string, unknown>
+  if (
+    (fields.price !== undefined && fields.price !== null && fields.price !== '' && typeof fields.price !== 'string' && typeof fields.price !== 'number') ||
+    (fields.stock_count !== undefined && fields.stock_count !== null && fields.stock_count !== '' && typeof fields.stock_count !== 'string' && typeof fields.stock_count !== 'number') ||
+    (fields.currency !== undefined && fields.currency !== null && typeof fields.currency !== 'string') ||
+    (fields.category !== undefined && fields.category !== null && typeof fields.category !== 'string') ||
+    (fields.sku !== undefined && fields.sku !== null && typeof fields.sku !== 'string')
+  ) {
+    return apiError(ApiErrorCode.GENERIC, 400, undefined, 'Product fields have invalid types.')
+  }
+
+  const name = typeof fields.name === 'string' ? fields.name.trim() : ''
   if (!name || name.length < 2 || name.length > 120) {
     return apiError(ApiErrorCode.GENERIC, 400, undefined, 'Product name must be between 2 and 120 characters.')
   }
 
-  const parsedPrice = body.price != null && body.price !== '' ? Number(body.price) : null
-  const parsedStock = body.stock_count != null && body.stock_count !== '' ? Number(body.stock_count) : null
-  const currency = body.currency?.trim().toUpperCase() || null
+  const parsedPrice = fields.price != null && fields.price !== '' ? Number(fields.price) : null
+  const parsedStock = fields.stock_count != null && fields.stock_count !== '' ? Number(fields.stock_count) : null
+  const currency = typeof fields.currency === 'string' ? fields.currency.trim().toUpperCase() || null : null
   if (parsedPrice !== null && (!Number.isFinite(parsedPrice) || parsedPrice < 0)) {
     return apiError(ApiErrorCode.GENERIC, 400, undefined, 'Price must be zero or greater.')
   }
@@ -150,8 +157,8 @@ export async function POST(request: Request) {
       price: parsedPrice,
       currency,
       stock_count: parsedStock,
-      category: body.category?.trim() || null,
-      sku: body.sku?.trim() || null,
+      category: typeof fields.category === 'string' ? fields.category.trim() || null : null,
+      sku: typeof fields.sku === 'string' ? fields.sku.trim() || null : null,
       is_active: true,
       last_synced_at: new Date().toISOString(),
     })
