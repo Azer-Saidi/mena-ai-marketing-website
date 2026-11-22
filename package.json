@@ -9,6 +9,7 @@
     "start": "next start",
     "lint": "eslint .",
     "test:visuals": "node --test tests/visuals-rules.test.mjs",
+    "test:calendar": "node --test tests/calendar-rules.test.mjs",
     "validate:i18n": "node scripts/validate-i18n.mjs"
   },
   "dependencies": {

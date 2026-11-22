@@ -149,7 +149,18 @@ export async function GET(request: Request) {
       .not('scheduled_for', 'is', null)
       .order('scheduled_for', { ascending: true })
 
-    if (year && month) {
+    const rangeStart = searchParams.get('from')
+    const rangeEnd = searchParams.get('to')
+    if (rangeStart && rangeEnd) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(rangeStart) || !/^\d{4}-\d{2}-\d{2}$/.test(rangeEnd) || rangeEnd <= rangeStart) {
+        return apiError(ApiErrorCode.FETCH_CALENDAR_FAILED, 400)
+      }
+      const startDate = new Date(`${rangeStart}T00:00:00.000Z`)
+      const endDate = new Date(`${rangeEnd}T00:00:00.000Z`)
+      startDate.setUTCDate(startDate.getUTCDate() - 1)
+      endDate.setUTCDate(endDate.getUTCDate() + 1)
+      query = query.gte('scheduled_for', startDate.toISOString()).lt('scheduled_for', endDate.toISOString())
+    } else if (year && month) {
       const yearNum = Number(year)
       const monthNum = Number(month)
       const offsetParam = Number(searchParams.get('timezoneOffset'))

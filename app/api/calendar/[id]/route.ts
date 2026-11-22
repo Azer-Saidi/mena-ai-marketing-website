@@ -9,7 +9,8 @@ type CalendarPatchBody = {
   content?: string
   platform?: 'instagram' | 'facebook' | 'whatsapp_status'
   scheduledFor?: string | null
-  status?: 'draft' | 'scheduled' | 'published' | 'failed'
+  status?: 'draft' | 'scheduled' | 'published' | 'failed' | 'approved' | 'handed_off'
+  markedPosted?: boolean
 }
 
 export async function PATCH(
@@ -50,12 +51,20 @@ export async function PATCH(
 
   try {
     const body = (await request.json()) as CalendarPatchBody
+    if (body.scheduledFor && (!Number.isFinite(new Date(body.scheduledFor).getTime()) || new Date(body.scheduledFor).getTime() < Date.now())) {
+      return NextResponse.json({ error: 'Posts cannot be scheduled or moved to a past date.' }, { status: 400 })
+    }
     const updatePayload: Record<string, string | null> = {}
     if (body.title !== undefined) updatePayload.topic = body.title.trim()
     if (body.content !== undefined) updatePayload.generated_text = body.content.trim()
     if (body.platform !== undefined) updatePayload.platform = body.platform
     if (body.scheduledFor !== undefined) updatePayload.scheduled_for = body.scheduledFor
     if (body.status !== undefined) updatePayload.status = body.status
+    if (body.markedPosted) {
+      updatePayload.status = 'published'
+      updatePayload.posted_at = new Date().toISOString()
+      updatePayload.posted_by = user.id
+    }
     updatePayload.updated_at = new Date().toISOString()
 
     const { data: item, error } = await supabase
@@ -63,7 +72,7 @@ export async function PATCH(
       .update(updatePayload)
       .eq('id', id)
       .eq('user_id', user.id)
-      .select('id, topic, generated_text, platform, scheduled_for, status, created_at, updated_at')
+      .select('id, topic, generated_text, platform, scheduled_for, status, posted_at, posted_by, created_at, updated_at')
       .single()
 
     if (error) {
@@ -92,6 +101,8 @@ export async function PATCH(
         platform: item.platform,
         scheduled_for: item.scheduled_for,
         status: item.status,
+        posted_at: item.posted_at,
+        posted_by: item.posted_by,
         created_at: item.created_at,
         updated_at: item.updated_at,
       },

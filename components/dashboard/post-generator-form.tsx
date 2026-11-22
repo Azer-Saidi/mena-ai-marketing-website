@@ -35,17 +35,25 @@ export function PostGeneratorForm() {
   const [copied, setCopied] = React.useState(false)
   const [scheduledFor, setScheduledFor] = React.useState(() => searchParams.get('scheduledFor') ?? '')
   const [visualHandoff, setVisualHandoff] = React.useState<{ topic: string; altText: string; image: string | null; ratio: string } | null>(null)
+  const [calendarHandoffTitle, setCalendarHandoffTitle] = React.useState('')
 
   React.useEffect(() => {
-    if (searchParams.get('from') !== 'visual-studio') return
+    const source = searchParams.get('from')
+    if (source !== 'visual-studio' && source !== 'calendar') return
     const handoffTimer = window.setTimeout(() => {
       try {
-        const handoff = sessionStorage.getItem('mena-ai-visual-handoff')
+        const handoff = sessionStorage.getItem(source === 'calendar' ? 'mena-ai-calendar-handoff' : 'mena-ai-visual-handoff')
         if (!handoff) return
-        const parsed = JSON.parse(handoff) as { topic?: string; altText?: string; image?: string | null; ratio?: string }
+        const parsed = JSON.parse(handoff) as { topic?: string; content?: string; postId?: string; altText?: string; image?: string | null; ratio?: string }
         setTopic(parsed.topic ?? '')
-        setVisualHandoff({ topic: parsed.topic ?? '', altText: parsed.altText ?? '', image: parsed.image ?? null, ratio: parsed.ratio ?? 'square' })
-        sessionStorage.removeItem('mena-ai-visual-handoff')
+        if (source === 'calendar') {
+          setDraft(parsed.content ?? '')
+          setPostId(parsed.postId ?? null)
+          setCalendarHandoffTitle(parsed.topic ?? '')
+        } else {
+          setVisualHandoff({ topic: parsed.topic ?? '', altText: parsed.altText ?? '', image: parsed.image ?? null, ratio: parsed.ratio ?? 'square' })
+        }
+        sessionStorage.removeItem(source === 'calendar' ? 'mena-ai-calendar-handoff' : 'mena-ai-visual-handoff')
       } catch { /* ignore invalid handoff data */ }
     }, 0)
     return () => window.clearTimeout(handoffTimer)
@@ -179,6 +187,7 @@ export function PostGeneratorForm() {
       </div>
 
       <div className="grid items-stretch gap-5 md:grid-cols-[minmax(0,1.08fr)_minmax(290px,0.92fr)]">
+        {calendarHandoffTitle && <div className="md:col-span-2 rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm"><p className="font-medium">Post handed off from Content Calendar</p><p className="mt-1 text-muted-foreground">Edit its caption here and save the existing post. No publishing happens automatically.</p></div>}
         {visualHandoff && <div className="md:col-span-2 rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm"><p className="font-medium">Visual draft sent from Visual AI Studio</p><p className="mt-1 text-muted-foreground">The image will be saved with this post when you generate the caption. Your topic has been filled in from the visual brief.</p><div className="mt-3 flex items-center gap-3">{visualHandoff.image && <Image src={visualHandoff.image} alt={visualHandoff.altText} width={80} height={80} unoptimized className="size-20 rounded-lg object-cover" />}<span className="text-xs text-muted-foreground">{visualHandoff.ratio} · {visualHandoff.altText}</span></div></div>}
         <div className="overflow-hidden rounded-[1.75rem] border border-border/70 border-t-4 border-t-primary bg-card shadow-sm">
           <div className="flex items-center justify-between border-b border-border/60 bg-muted/20 px-5 py-4 sm:px-7">

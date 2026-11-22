@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import NextImage from 'next/image'
+import { useSearchParams } from 'next/navigation'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -94,6 +95,7 @@ const TEXT_COLORS = [
 
 export default function VisualsClient({ accountKey }: { accountKey: string }) {
   const { t, lang } = useApp()
+  const searchParams = useSearchParams()
   const local = (en: string, ar: string, fr: string) => lang === 'ar' ? ar : lang === 'fr' ? fr : en
   const [prompt, setPrompt] = React.useState('')
   const [style, setStyle] = React.useState('modern')
@@ -135,6 +137,17 @@ export default function VisualsClient({ accountKey }: { accountKey: string }) {
   const [overlayFontSize, setOverlayFontSize] = React.useState(40)
   const [overlayColor, setOverlayColor] = React.useState('#ffffff')
   const [overlayPosition, setOverlayPosition] = React.useState({ x: 50, y: 18 })
+
+  React.useEffect(() => {
+    if (searchParams.get('from') !== 'calendar') return
+    try {
+      const handoff = sessionStorage.getItem('mena-ai-calendar-visual')
+      if (!handoff) return
+      const parsed = JSON.parse(handoff) as { topic?: string; content?: string }
+      window.setTimeout(() => setPrompt([parsed.topic, parsed.content].filter(Boolean).join('. ')), 0)
+      sessionStorage.removeItem('mena-ai-calendar-visual')
+    } catch { /* ignore invalid handoff data */ }
+  }, [searchParams])
 
   React.useEffect(() => {
     fetch('/api/generate-image').then((res) => res.ok ? res.json() : null).then((data) => {

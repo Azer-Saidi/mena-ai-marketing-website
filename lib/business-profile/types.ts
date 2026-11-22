@@ -8,6 +8,7 @@ export type BusinessProfile = {
   business_name: string | null
   industry: string | null
   country: string | null
+  first_day_of_week: 0 | 1 | null
   city: string | null
   target_customers: string | null
   brand_tone: string | null
@@ -35,4 +36,4 @@ export type BusinessProfileFormState = {
 }
 
 export const BUSINESS_PROFILE_SELECT =
-  'business_name, industry, country, city, target_customers, brand_tone, primary_language, arabic_dialect, whatsapp_number, instagram_handle, facebook_page, tiktok_handle, logo_url, currency, price_range, posting_frequency, operating_hours, avoid_mentioning, sheet_url, last_synced_at, business_description'
+  'business_name, industry, country, first_day_of_week, city, target_customers, brand_tone, primary_language, arabic_dialect, whatsapp_number, instagram_handle, facebook_page, tiktok_handle, logo_url, currency, price_range, posting_frequency, operating_hours, avoid_mentioning, sheet_url, last_synced_at, business_description'

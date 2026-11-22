@@ -137,6 +137,7 @@ export async function saveBusinessProfile(
     business_name: value(formData, 'business_name'),
     industry: value(formData, 'industry'),
     country: value(formData, 'country'),
+    first_day_of_week: (value(formData, 'first_day_of_week') === '0' ? 0 : 1) as 0 | 1,
     city: value(formData, 'city'),
     target_customers: value(formData, 'target_customers'),
     brand_tone: value(formData, 'brand_tone'),

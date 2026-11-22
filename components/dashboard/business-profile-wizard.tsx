@@ -144,6 +144,9 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
     fd.set('business_name', draft.business_name ?? '')
     fd.set('industry', draft.industry ?? '')
     fd.set('country', draft.country ?? '')
+    const countryCode = (draft.country ?? '').trim().toLowerCase()
+    const suggestedWeekStart = ['saudi arabia', 'saudi', 'bahrain', 'qatar'].includes(countryCode) ? 0 : 1
+    fd.set('first_day_of_week', String(draft.first_day_of_week ?? suggestedWeekStart))
     fd.set('city', draft.city ?? '')
     fd.set('whatsapp_number', draft.whatsapp_number ?? '')
     fd.set('instagram_handle', draft.instagram_handle ?? '')
@@ -336,6 +339,17 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
                         onChange={(e) => patchField('city', e.target.value)}
                         placeholder={t('form.wizard.placeholder.city')}
                       />
+                    </FormField>
+                    <FormField label={t('form.wizard.field.weekStart')} htmlFor="first_day_of_week">
+                      <select
+                        id="first_day_of_week"
+                        value={draft.first_day_of_week ?? (['saudi arabia', 'bahrain', 'qatar'].includes((draft.country ?? '').trim().toLowerCase()) ? 0 : 1)}
+                        onChange={(e) => patchField('first_day_of_week', Number(e.target.value) as 0 | 1)}
+                        className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <option value={0}>{t('form.wizard.weekStart.sunday')}</option>
+                        <option value={1}>{t('form.wizard.weekStart.monday')}</option>
+                      </select>
                     </FormField>
                   </div>
                 </>

@@ -1,0 +1,30 @@
+{
+  "SA": [
+    { "id": "ramadan", "label": "Ramadan", "kind": "hijri", "month": 9, "day": 1 },
+    { "id": "eid-al-fitr", "label": "Eid al-Fitr", "kind": "hijri", "month": 10, "day": 1 },
+    { "id": "eid-al-adha", "label": "Eid al-Adha", "kind": "hijri", "month": 12, "day": 10 },
+    { "id": "back-to-school", "label": "Back to school", "kind": "fixed", "month": 8, "day": 25 },
+    { "id": "black-friday", "label": "Black Friday", "kind": "black-friday" }
+  ],
+  "BH": [
+    { "id": "ramadan", "label": "Ramadan", "kind": "hijri", "month": 9, "day": 1 },
+    { "id": "eid-al-fitr", "label": "Eid al-Fitr", "kind": "hijri", "month": 10, "day": 1 },
+    { "id": "eid-al-adha", "label": "Eid al-Adha", "kind": "hijri", "month": 12, "day": 10 },
+    { "id": "back-to-school", "label": "Back to school", "kind": "fixed", "month": 8, "day": 1 },
+    { "id": "black-friday", "label": "Black Friday", "kind": "black-friday" }
+  ],
+  "QA": [
+    { "id": "ramadan", "label": "Ramadan", "kind": "hijri", "month": 9, "day": 1 },
+    { "id": "eid-al-fitr", "label": "Eid al-Fitr", "kind": "hijri", "month": 10, "day": 1 },
+    { "id": "eid-al-adha", "label": "Eid al-Adha", "kind": "hijri", "month": 12, "day": 10 },
+    { "id": "back-to-school", "label": "Back to school", "kind": "fixed", "month": 8, "day": 25 },
+    { "id": "black-friday", "label": "Black Friday", "kind": "black-friday" }
+  ],
+  "TN": [
+    { "id": "ramadan", "label": "Ramadan", "kind": "hijri", "month": 9, "day": 1 },
+    { "id": "eid-al-fitr", "label": "Eid al-Fitr", "kind": "hijri", "month": 10, "day": 1 },
+    { "id": "eid-al-adha", "label": "Eid al-Adha", "kind": "hijri", "month": 12, "day": 10 },
+    { "id": "back-to-school", "label": "Back to school", "kind": "fixed", "month": 8, "day": 15 },
+    { "id": "black-friday", "label": "Black Friday", "kind": "black-friday" }
+  ]
+}
