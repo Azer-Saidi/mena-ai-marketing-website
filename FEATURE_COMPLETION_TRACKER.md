@@ -234,3 +234,10 @@ Start only after Step 4. Follow the staged direction in [FEATURE_GAP_AND_CONVERS
 - The extension now detects Arabic script, common Tunisian Arabic/Darija markers, French words/diacritics, and defaults to English. It sends the detected reply language, customer-language label, Darija script, and WhatsApp channel to the existing API.
 - Extension TypeScript and Chrome production build: **PASS**. Language detection is heuristic for short or mixed-language messages and should be owner-checked with Arabic/Darija, French, and English examples.
 - Next: reload the extension and verify language matching with one customer message in each supported language/script; then finish public site, profile/auth, and tenant-isolation checks.
+
+### 22 November 2026 — Public site claim alignment
+
+- Public-site review found the hero headline called MENA AI a "digital workforce," which implies an autonomous marketing agent that is not part of the current product.
+- Replaced the English, Arabic, and French hero/features headlines with current, supportable capabilities: localized posts and visuals, customer reply drafts, and content planning in one workspace. Existing copy already identifies the WhatsApp workflow as manual and paid plans/analytics as coming soon.
+- Localization validation (**759 keys per language**), targeted ESLint, TypeScript, and `git diff --check`: **PASS**.
+- Next: reload the extension and verify Arabic/Darija, French, and English reply matching; then finish public-site navigation/mobile, profile/auth, and tenant-isolation verification.

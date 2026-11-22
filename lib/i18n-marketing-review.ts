@@ -1,6 +1,10 @@
 /** Marketing copy overrides for availability, examples, and product claims. */
 export const marketingReviewDictionaries = {
   en: {
+    'hero.title': 'Localized AI marketing tools for MENA businesses',
+    'hero.subtitle': 'Create localized posts and visuals, draft customer replies, and plan content in one workspace.',
+    'features.title': 'Create, plan, and reply in one workspace',
+    'features.subtitle': 'Make localized content and visuals, draft customer replies, and organize posts with practical tools for MENA businesses.',
     'mockup.sampleLabel': 'Illustrative conversation',
     'mockup.reply': 'Thanks for reaching out! The sample catalog lists chocolate fudge cake at 250 EGP (8 in stock). Please confirm delivery details with the business.',
     'demo.modalSubtitle': 'Explore sample scenarios with illustrative product and policy details.',
@@ -27,6 +31,10 @@ export const marketingReviewDictionaries = {
     'features.channel.manual': 'Manual copy and paste',
   },
   ar: {
+    'hero.title': 'أدوات تسويق بالذكاء الاصطناعي لأعمال المنطقة',
+    'hero.subtitle': 'أنشئ منشورات وصورًا محلية، وصغ ردود العملاء، وخطط محتواك في مساحة عمل واحدة.',
+    'features.title': 'أنشئ المحتوى وخطط له ورد على العملاء من مساحة واحدة',
+    'features.subtitle': 'أنشئ محتوى وصورًا محلية، وصغ ردود العملاء، ونظّم منشوراتك بأدوات عملية لأعمال المنطقة.',
     'mockup.sampleLabel': 'محادثة توضيحية',
     'mockup.reply': 'شكراً لتواصلك! يذكر الكتالوج التجريبي كعكة الشوكولاتة بسعر 250 جنيهاً، والمتوفر 8 قطع. يرجى تأكيد تفاصيل التوصيل مع النشاط التجاري.',
     'demo.modalSubtitle': 'استكشف سيناريوهات تجريبية تتضمن معلومات توضيحية عن المنتجات والسياسات.',
@@ -53,6 +61,10 @@ export const marketingReviewDictionaries = {
     'features.channel.manual': 'نسخ ولصق يدوي',
   },
   fr: {
+    'hero.title': 'Des outils marketing IA localisés pour les entreprises MENA',
+    'hero.subtitle': 'Créez des publications et des visuels localisés, rédigez des réponses clients et planifiez votre contenu dans un seul espace.',
+    'features.title': 'Créez, planifiez et répondez depuis un seul espace',
+    'features.subtitle': 'Créez du contenu et des visuels localisés, rédigez des réponses clients et organisez vos publications avec des outils pratiques pour les entreprises MENA.',
     'mockup.sampleLabel': 'Conversation illustrative',
     'mockup.reply': 'Merci pour votre message ! Le catalogue exemple indique le gâteau au chocolat à 250 EGP (8 en stock). Veuillez confirmer les modalités de livraison auprès du commerce.',
     'demo.modalSubtitle': 'Découvrez des scénarios exemples avec des informations illustratives sur les produits et les politiques.',
