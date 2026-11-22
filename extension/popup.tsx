@@ -2,13 +2,28 @@ import { useState, useEffect } from "react"
 
 const DEFAULT_SERVER = "http://127.0.0.1:3000"
 
+function normalizeServerUrl(value: string) {
+  const url = new URL(value.trim())
+  const isLocalHttp = url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname)
+  if ((url.protocol !== "https:" && !isLocalHttp) || url.username || url.password) {
+    throw new Error("Use an HTTPS server URL. HTTP is allowed only for localhost.")
+  }
+  return url.origin
+}
+
+function requestServerPermission(origin: string) {
+  return new Promise<boolean>((resolve) => {
+    chrome.permissions.request({ origins: [`${origin}/*`] }, resolve)
+  })
+}
+
 interface MenaAiStorage {
   menaAiServer?: string
 }
 
 function IndexPopup() {
   const [serverUrl, setServerUrl] = useState(DEFAULT_SERVER)
-  const [status, setStatus] = useState<"idle" | "checking" | "ok" | "auth" | "error">("idle")
+  const [status, setStatus] = useState<"idle" | "checking" | "ok" | "auth" | "error" | "permission" | "demo" | "invalid">("idle")
   const [saved, setSaved] = useState(false)
 
   useEffect(() => {
@@ -20,8 +35,15 @@ function IndexPopup() {
   }, [])
 
   const saveSettings = () => {
-    const url = serverUrl.trim().replace(/\/+$/, "")
+    let url: string
+    try {
+      url = normalizeServerUrl(serverUrl)
+    } catch {
+      setStatus("invalid")
+      return
+    }
     chrome.storage.sync.set({ menaAiServer: url }, () => {
+      setServerUrl(url)
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)
     })
@@ -29,15 +51,33 @@ function IndexPopup() {
 
   const checkConnection = async () => {
     setStatus("checking")
+    let url: string
     try {
-      const url = serverUrl.trim().replace(/\/+$/, "")
+      url = normalizeServerUrl(serverUrl)
+    } catch {
+      setStatus("invalid")
+      return
+    }
+    try {
+      const permitted = await requestServerPermission(url)
+      if (!permitted) {
+        setStatus("permission")
+        return
+      }
       const res = await fetch(`${url}/api/extension/connect`, {
         method: "POST",
         credentials: "include",
       })
 
       if (res.ok) {
-        setStatus("ok")
+        const data = await res.json().catch(() => ({}))
+        if (data.isDemo === true) {
+          setStatus("demo")
+        } else {
+          setStatus("ok")
+          chrome.storage.sync.set({ menaAiServer: url })
+          setServerUrl(url)
+        }
       } else if (res.status === 401) {
         setStatus("auth")
       } else {
@@ -95,6 +135,21 @@ function IndexPopup() {
       {status === "error" && (
         <div style={{ ...styles.statusBar, background: "#fef2f2", color: "#991b1b" }}>
           ✗ Could not reach server — make sure it is running
+        </div>
+      )}
+      {status === "permission" && (
+        <div style={{ ...styles.statusBar, background: "#fffbeb", color: "#92400e" }}>
+          Allow access to this MENA AI server in Chrome, then test the connection again.
+        </div>
+      )}
+      {status === "demo" && (
+        <div style={{ ...styles.statusBar, background: "#fffbeb", color: "#92400e" }}>
+          Server reached in demo mode. Sign in and configure Supabase before using real replies.
+        </div>
+      )}
+      {status === "invalid" && (
+        <div style={{ ...styles.statusBar, background: "#fef2f2", color: "#991b1b" }}>
+          Enter a valid HTTPS server URL. HTTP is allowed only for localhost.
         </div>
       )}
 

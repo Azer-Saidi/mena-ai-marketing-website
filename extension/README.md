@@ -1,33 +1,18 @@
-This is a [Plasmo extension](https://docs.plasmo.com/) project bootstrapped with [`plasmo init`](https://www.npmjs.com/package/plasmo).
+# MENA AI WhatsApp Reply Extension
 
-## Getting Started
+The extension reads the latest incoming message in the open WhatsApp Web chat, asks the signed-in MENA AI app for reply suggestions, and lets the owner copy or insert a chosen draft. It does not send messages automatically.
 
-First, run the development server:
+## Install for local development
 
-```bash
-pnpm dev
-# or
-npm run dev
-```
+1. Start the MENA AI website locally.
+2. In this directory, run `npm install` once and then `npm run build`.
+3. In Chrome, open `chrome://extensions`, enable Developer mode, and choose **Load unpacked**.
+4. Select the generated `build/chrome-mv3-prod` directory.
+5. Open the extension popup, leave the local server URL or enter your deployed HTTPS URL, then choose **Test Connection**.
+6. Allow access to that specific MENA AI server when Chrome asks. Sign in to that same server in Chrome, then open WhatsApp Web and use **Suggest Reply**.
 
-Open your browser and load the appropriate development build. For example, if you are developing for the chrome browser, using manifest v3, use: `build/chrome-mv3-dev`.
+HTTP is accepted only for localhost development. A deployed server must use HTTPS. The extension requests optional access to the configured server only when the owner tests the connection; that permission is needed for the extension to call the MENA AI API. A demo-mode response is labeled as demo and does not count as an authenticated connection.
 
-You can start editing the popup by modifying `popup.tsx`. It should auto-update as you make changes. To add an options page, simply add a `options.tsx` file to the root of the project, with a react component default exported. Likewise to add a content page, add a `content.ts` file to the root of the project, importing some module and do some logic, then reload the extension on your browser.
+## Production build
 
-For further guidance, [visit our Documentation](https://docs.plasmo.com/)
-
-## Making production build
-
-Run the following:
-
-```bash
-pnpm build
-# or
-npm run build
-```
-
-This should create a production bundle for your extension, ready to be zipped and published to the stores.
-
-## Submit to the webstores
-
-The easiest way to deploy your Plasmo extension is to use the built-in [bpp](https://bpp.browser.market) GitHub action. Prior to using this action however, make sure to build your extension and upload the first version to the store to establish the basic credentials. Then, simply follow [this setup instruction](https://docs.plasmo.com/framework/workflows/submit) and you should be on your way for automated submission!
+Run `npm run build` and load or package the generated Chrome build from `build/chrome-mv3-prod`.

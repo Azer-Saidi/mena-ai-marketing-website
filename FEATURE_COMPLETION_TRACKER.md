@@ -212,3 +212,11 @@ Start only after Step 4. Follow the staged direction in [FEATURE_GAP_AND_CONVERS
 - Product creation and sync-token bodies now validate JSON object shape and field types. Imported rows now require valid names, non-negative numeric prices, whole-number stock quantities, text metadata, and three-letter currency codes; currency codes are normalized to uppercase.
 - Targeted ESLint, TypeScript, and `git diff --check`: **PASS**. Product create/edit/deactivate and actual extension/catalog synchronization still need authenticated end-to-end verification.
 - Next: verify the Inbox approval flow and Product Catalog CRUD/sync with the owner's account; then continue the remaining feature inventory.
+
+### 22 November 2026 — Owner verification and extension server access
+
+- Owner confirmed Inbox and Product Catalog workflows work.
+- Extension review found the popup accepted an arbitrary deployment URL, but the manifest only granted network access to localhost. A deployed MENA AI server could therefore fail even with a valid URL. The extension now requests optional access to the specific HTTPS server when the owner tests the connection, validates the URL, and checks that permission before sending reply requests.
+- The connection popup now distinguishes an authenticated connection from a development demo response. Updated extension setup instructions explain local/deployed installation and permissions.
+- Chrome extension production build, extension TypeScript, and `git diff --check`: **PASS**. WhatsApp Web interaction with the owner's deployed account remains to be verified in Chrome.
+- Next: install/reload the extension build and test the deployed server connection plus the WhatsApp suggest/copy/insert workflow. Then complete the public site, profile/auth, and cross-account checks.

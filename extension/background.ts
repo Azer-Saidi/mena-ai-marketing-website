@@ -23,7 +23,24 @@ chrome.runtime.onMessage.addListener((message: GenerateReplyMessage, _sender, se
 })
 
 async function generateReply(message: GenerateReplyMessage) {
-  const server = message.serverUrl.trim().replace(/\/+$/, "")
+  let parsedServer: URL
+  try {
+    parsedServer = new URL(message.serverUrl.trim())
+  } catch {
+    return { ok: false, error: "Enter a valid MENA AI server URL in the extension settings." }
+  }
+  const isLocalHttp = parsedServer.protocol === "http:" && ["localhost", "127.0.0.1"].includes(parsedServer.hostname)
+  if ((parsedServer.protocol !== "https:" && !isLocalHttp) || parsedServer.username || parsedServer.password) {
+    return { ok: false, error: "Use an HTTPS MENA AI server. HTTP is allowed only for localhost." }
+  }
+  const server = parsedServer.origin
+  const hasHostPermission = await new Promise<boolean>((resolve) => {
+    chrome.permissions.contains({ origins: [`${server}/*`] }, resolve)
+  })
+  if (!hasHostPermission) {
+    return { ok: false, error: "Open the extension settings and test this server to grant access first." }
+  }
+
   const response = await fetch(`${server}/api/generate-reply`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
