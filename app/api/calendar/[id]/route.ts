@@ -50,8 +50,27 @@ export async function PATCH(
   const { id } = await params
 
   try {
-    const body = (await request.json()) as CalendarPatchBody
-    if (body.scheduledFor && (!Number.isFinite(new Date(body.scheduledFor).getTime()) || new Date(body.scheduledFor).getTime() < Date.now())) {
+    const parsedBody: unknown = await request.json().catch(() => null)
+    if (!parsedBody || typeof parsedBody !== 'object' || Array.isArray(parsedBody)) {
+      return apiError(ApiErrorCode.INVALID_JSON, 400)
+    }
+    const body = parsedBody as CalendarPatchBody
+    const validPlatforms = ['instagram', 'facebook', 'whatsapp_status']
+    const validStatuses = ['draft', 'scheduled', 'published', 'failed', 'approved', 'handed_off']
+    if (
+      (body.title !== undefined && typeof body.title !== 'string') ||
+      (body.content !== undefined && typeof body.content !== 'string') ||
+      (body.platform !== undefined && !validPlatforms.includes(body.platform)) ||
+      (body.status !== undefined && !validStatuses.includes(body.status)) ||
+      (body.scheduledFor !== undefined && body.scheduledFor !== null && typeof body.scheduledFor !== 'string') ||
+      (body.markedPosted !== undefined && typeof body.markedPosted !== 'boolean')
+    ) {
+      return apiError(ApiErrorCode.INVALID_JSON, 400)
+    }
+    if (
+      typeof body.scheduledFor === 'string' &&
+      (!body.scheduledFor.trim() || !Number.isFinite(new Date(body.scheduledFor).getTime()) || new Date(body.scheduledFor).getTime() < Date.now())
+    ) {
       return NextResponse.json({ error: 'Posts cannot be scheduled or moved to a past date.' }, { status: 400 })
     }
     const updatePayload: Record<string, string | null> = {}

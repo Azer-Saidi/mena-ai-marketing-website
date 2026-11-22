@@ -182,3 +182,10 @@ Start only after Step 4. Follow the staged direction in [FEATURE_GAP_AND_CONVERS
 - Added runtime string checks for topic, audience, tone, dialect, platform, language, and length before normalization. Invalid optional values now use the documented defaults, and a missing/non-string topic returns the normal topic-required response.
 - Targeted ESLint and TypeScript checks: **PASS**. The authenticated generation → save → calendar flow still needs a signed-in test session with reachable Supabase and an AI provider.
 - Next: verify post generation, saved-draft persistence, edits, and calendar handoff with the owner's test account; continue Step 2 only after recording actual outcomes.
+
+### 22 November 2026 — Calendar mutation validation
+
+- Continued review of the post-to-calendar workflow. Calendar scheduling accepted malformed JSON and unchecked date values, while post updates assumed the submitted fields had valid types; these cases could surface as server errors.
+- Calendar schedule requests now validate object shape, post ID, and a valid future date. Calendar edits validate object shape, text fields, platform/status values, date types, and the manual-post flag before updating.
+- Targeted ESLint: **0 errors** (5 existing unused-variable warnings in the touched routes). TypeScript: **PASS**. Real save/reschedule/delete persistence and timezone behavior still require the owner's signed-in account and Supabase.
+- Next: verify the full Post Generator → Latest Posts → Calendar flow with the owner's test account.

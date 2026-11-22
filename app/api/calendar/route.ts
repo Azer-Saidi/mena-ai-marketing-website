@@ -247,17 +247,24 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = await request.json()
-    const { postId, scheduledFor } = body
+    const body: unknown = await request.json().catch(() => null)
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return apiError(ApiErrorCode.INVALID_JSON, 400)
+    }
+    const { postId, scheduledFor } = body as { postId?: unknown; scheduledFor?: unknown }
 
-    if (!postId || !scheduledFor) {
+    if (typeof postId !== 'string' || !postId.trim() || typeof scheduledFor !== 'string' || !scheduledFor.trim()) {
       return apiError(ApiErrorCode.POST_ID_SCHEDULE_REQUIRED, 400)
+    }
+    const scheduledTime = new Date(scheduledFor)
+    if (!Number.isFinite(scheduledTime.getTime()) || scheduledTime.getTime() < Date.now()) {
+      return NextResponse.json({ error: 'Choose a valid future date and time.' }, { status: 400 })
     }
 
     const { data: item, error } = await supabase
       .from('posts')
       .update({
-        scheduled_for: scheduledFor,
+        scheduled_for: scheduledTime.toISOString(),
         status: 'scheduled',
         updated_at: new Date().toISOString(),
       })
