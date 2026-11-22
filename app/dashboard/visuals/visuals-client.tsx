@@ -21,6 +21,7 @@ import {
   Palette,
   Sparkles,
   RotateCcw,
+  Trash2,
 } from 'lucide-react'
 import { useApp } from '@/components/providers'
 import { resolveApiError, resolveApiWarning } from '@/lib/resolve-api-message'
@@ -156,6 +157,7 @@ export default function VisualsClient({ accountKey }: { accountKey: string }) {
   const canvasRef = React.useRef<HTMLCanvasElement>(null)
   const imageRef = React.useRef<HTMLImageElement | null>(null)
   const logoRef = React.useRef<HTMLImageElement | null>(null)
+  const logoInputRef = React.useRef<HTMLInputElement>(null)
   const isDragging = React.useRef(false)
 
   const currentDesign = React.useCallback((): Design => ({ text: overlayText, font: overlayFont, size: overlayFontSize, color: overlayColor, x: overlayPosition.x, y: overlayPosition.y, background: backgroundStyle }), [overlayText, overlayFont, overlayFontSize, overlayColor, overlayPosition, backgroundStyle])
@@ -390,10 +392,18 @@ export default function VisualsClient({ accountKey }: { accountKey: string }) {
     const canvas = canvasRef.current
     if (!canvas) return
     drawCanvas(false)
-    const image = canvas.toDataURL('image/png')
+    const image = canvas.toDataURL('image/jpeg', 0.88)
     drawCanvas()
     sessionStorage.setItem('mena-ai-visual-handoff', JSON.stringify({ topic: offerText || prompt, altText, image, ratio }))
     window.location.assign('/dashboard/post-generator?from=visual-studio')
+  }
+
+  const removeBrandLogo = () => {
+    logoRef.current = null
+    setLogo(null)
+    if (logoInputRef.current) logoInputRef.current.value = ''
+    localStorage.setItem(brandKitStorageKey, JSON.stringify({ logo: null, color: brandColor, fonts: approvedFonts, logoPosition, logoLocked }))
+    if (imageRef.current) drawCanvas()
   }
 
   const chooseTemplate = (selected: typeof TEMPLATES[number]) => { setTemplate(selected.id); saveHistory(); setOverlayPosition(selected.positions[ratio]) }
@@ -547,7 +557,7 @@ export default function VisualsClient({ accountKey }: { accountKey: string }) {
               <details className="rounded-xl border border-border/70 bg-background/30 p-3">
                 <summary className="flex min-h-10 cursor-pointer items-center justify-between gap-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><span>Brand kit</span><span className="text-xs text-muted-foreground">Browser saved</span></summary>
                 <div className="mt-3 grid min-w-0 gap-3">
-                  <div className="flex min-w-0 items-center gap-3"><input id="brand-color" type="color" value={brandColor} aria-label="Primary brand color" onChange={(e) => { setBrandColor(e.target.value); localStorage.setItem(brandKitStorageKey, JSON.stringify({ logo, color: e.target.value, fonts: approvedFonts, logoPosition, logoLocked })) }} className="size-10 shrink-0 rounded border border-border bg-transparent" /><label className="min-w-0 flex-1 text-xs text-muted-foreground">Logo<input type="file" accept="image/*" className="mt-1 block w-full min-w-0 text-xs text-foreground file:me-2 file:rounded-md file:border-0 file:bg-muted file:px-2 file:py-2" onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = () => { const nextLogo = String(reader.result); setLogo(nextLogo); localStorage.setItem(brandKitStorageKey, JSON.stringify({ logo: nextLogo, color: brandColor, fonts: approvedFonts, logoPosition, logoLocked })) }; reader.readAsDataURL(file) }} /></label></div>
+                  <div className="flex min-w-0 flex-wrap items-center gap-3"><input id="brand-color" type="color" value={brandColor} aria-label="Primary brand color" onChange={(e) => { setBrandColor(e.target.value); localStorage.setItem(brandKitStorageKey, JSON.stringify({ logo, color: e.target.value, fonts: approvedFonts, logoPosition, logoLocked })) }} className="size-10 shrink-0 rounded border border-border bg-transparent" /><label className="min-w-0 flex-1 text-xs text-muted-foreground">Logo<input ref={logoInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="mt-1 block w-full min-w-0 text-xs text-foreground file:me-2 file:rounded-md file:border-0 file:bg-muted file:px-2 file:py-2" onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = () => { const nextLogo = String(reader.result); setLogo(nextLogo); localStorage.setItem(brandKitStorageKey, JSON.stringify({ logo: nextLogo, color: brandColor, fonts: approvedFonts, logoPosition, logoLocked })) }; reader.readAsDataURL(file) }} /></label>{logo && <><NextImage src={logo} alt="Brand logo preview" width={48} height={48} unoptimized className="size-12 rounded-lg border border-border bg-background object-contain p-1" /><Button type="button" variant="outline" size="sm" onClick={removeBrandLogo} className="min-h-10 gap-2 text-destructive"><Trash2 className="size-4" />Remove logo</Button></>}</div>
                   <div className="grid min-w-0 grid-cols-2 gap-2"><select aria-label="Logo position" disabled={logoLocked} value={logoPosition} onChange={(e) => { setLogoPosition(e.target.value); localStorage.setItem(brandKitStorageKey, JSON.stringify({ logo, color: brandColor, fonts: approvedFonts, logoPosition: e.target.value, logoLocked })) }} className="h-10 min-w-0 rounded-lg border border-border bg-background px-2 text-xs disabled:opacity-60"><option value="top-left">Top left</option><option value="top-right">Top right</option><option value="bottom-left">Bottom left</option><option value="bottom-right">Bottom right</option></select><label className="flex min-h-10 min-w-0 items-center gap-2 text-xs"><input type="checkbox" checked={logoLocked} onChange={(e) => { setLogoLocked(e.target.checked); localStorage.setItem(brandKitStorageKey, JSON.stringify({ logo, color: brandColor, fonts: approvedFonts, logoPosition, logoLocked: e.target.checked })) }} className="size-4 shrink-0 accent-primary" />Lock position</label></div>
                   <fieldset className="grid gap-2"><legend className="text-xs font-medium">Approved fonts</legend>{FONTS.map((font) => <label key={font.id} className="flex min-h-8 items-center gap-2 text-xs"><input type="checkbox" checked={approvedFonts.includes(font.id)} disabled={approvedFonts.includes(font.id) && approvedFonts.length === 1} onChange={(e) => { const fonts = e.target.checked ? [...approvedFonts, font.id] : approvedFonts.filter((id) => id !== font.id); setApprovedFonts(fonts); localStorage.setItem(brandKitStorageKey, JSON.stringify({ logo, color: brandColor, fonts, logoPosition, logoLocked })) }} className="size-4 accent-primary" />{font.label}</label>)}</fieldset>
                 </div>

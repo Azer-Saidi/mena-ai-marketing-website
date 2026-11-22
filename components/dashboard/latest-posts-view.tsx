@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import Link from 'next/link'
+import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { Copy, FileText, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
@@ -12,6 +13,8 @@ type SavedPost = {
   id: string
   title: string
   content: string
+  has_image: boolean
+  image_alt: string
   platform: string
   scheduled_for: string | null
   status: 'draft' | 'scheduled' | 'published' | 'failed'
@@ -224,6 +227,7 @@ export function LatestPostsView() {
                   {t(`form.calendar.status.${post.status}`)}
                 </span>
               </div>
+              {post.has_image && <Image src={`/api/calendar/${encodeURIComponent(post.id)}/image`} alt={post.image_alt || post.title} width={1080} height={1080} unoptimized loading="lazy" className="max-h-[520px] w-full rounded-xl border border-border/70 bg-muted/20 object-contain" />}
               {editingPostId === post.id && editDraft ? (
                 <form className="grid gap-4 rounded-xl border border-border bg-muted/20 p-4" onSubmit={(event) => void savePost(event, post)}>
                   <label className="grid gap-1.5 text-sm font-medium">

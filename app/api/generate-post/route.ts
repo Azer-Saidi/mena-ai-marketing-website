@@ -14,6 +14,8 @@ type GeneratePostRequest = {
   language?: string
   length?: string
   dialect?: string
+  imageData?: string | null
+  imageAlt?: string | null
 }
 
 const platformMap: Record<string, string> = {
@@ -48,6 +50,8 @@ export async function POST(request: Request) {
   }
 
   const topic = body.topic?.trim()
+  const imageData = typeof body.imageData === 'string' ? body.imageData : null
+  const imageAlt = typeof body.imageAlt === 'string' ? body.imageAlt.trim().slice(0, 250) : ''
   const audience = body.audience?.trim() || 'local MENA customers'
   const tone = body.tone?.trim() || 'Friendly'
   const platform = normalizeValue(body.platform, platformMap, 'instagram')
@@ -57,6 +61,10 @@ export async function POST(request: Request) {
 
   if (!topic) {
     return apiError(ApiErrorCode.TOPIC_REQUIRED, 400)
+  }
+
+  if (imageData && (imageData.length > 8_000_000 || !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(imageData))) {
+    return NextResponse.json({ error: 'The attached image is invalid or too large. Please download it and try again.' }, { status: 400 })
   }
 
   const ipRateLimit = await enforceIpRateLimit(request, 'generatePost')
@@ -153,6 +161,7 @@ export async function POST(request: Request) {
       language,
       length,
       generated_text: generatedText,
+      ...(imageData ? { image_data: imageData, image_alt: imageAlt || topic } : {}),
       status: 'draft',
     })
     .select('id')
@@ -175,7 +184,9 @@ export async function POST(request: Request) {
       ? apiWarningFields(
           ApiWarningCode.POST_SAVE_FAILED,
           undefined,
-          'The draft was generated, but it could not be saved. Run supabase/schema.sql if tables are missing.',
+          imageData
+            ? 'The draft was generated, but it could not be saved with its image. Apply supabase/migrations/20261122_attach_visuals_to_posts.sql in Supabase and retry.'
+            : 'The draft was generated, but it could not be saved. Run supabase/schema.sql if tables are missing.',
         )
       : { warning: null }),
   })

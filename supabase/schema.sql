@@ -24,6 +24,8 @@ create table if not exists public.posts (
   language text not null check (language in ('ar', 'en', 'fr')),
   length text not null check (length in ('short', 'medium', 'long')),
   generated_text text not null,
+  image_data text constraint posts_image_data_size_check check (image_data is null or length(image_data) <= 8000000),
+  image_alt text,
   status text not null default 'draft' check (status in ('draft', 'scheduled', 'published', 'failed')),
   scheduled_for timestamptz,
   publish_method text not null default 'manual',

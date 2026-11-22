@@ -68,7 +68,7 @@ export async function GET(request: Request) {
     if (mode === 'library') {
       const { data: posts, error } = await supabase
         .from('posts')
-        .select('id, topic, generated_text, platform, scheduled_for, status, created_at, updated_at')
+        .select('id, topic, generated_text, image_alt, platform, scheduled_for, status, created_at, updated_at')
         .eq('user_id', user.id)
         .order('created_at', { ascending: false })
         .limit(50)
@@ -80,6 +80,8 @@ export async function GET(request: Request) {
             id: post.id,
             title: post.topic || 'Untitled post',
             content: post.generated_text || '',
+            has_image: Boolean(post.image_alt),
+            image_alt: post.image_alt || post.topic || 'Saved post image',
             platform: post.platform,
             scheduled_for: post.scheduled_for,
             status: post.status,

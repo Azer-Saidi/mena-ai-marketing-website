@@ -61,7 +61,16 @@ export function PostGeneratorForm() {
       const response = await fetch('/api/generate-post', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ platform, tone, length, language, dialect, topic, audience }),
+        body: JSON.stringify({
+          platform,
+          tone,
+          length,
+          language,
+          dialect,
+          topic,
+          audience,
+          ...(visualHandoff?.image ? { imageData: visualHandoff.image, imageAlt: visualHandoff.altText } : {}),
+        }),
       })
 
       const data = await response.json()
@@ -92,7 +101,7 @@ export function PostGeneratorForm() {
     } finally {
       setIsGenerating(false)
     }
-  }, [audience, dialect, language, length, platform, t, tone, topic])
+  }, [audience, dialect, language, length, platform, t, tone, topic, visualHandoff])
 
   const copyDraft = React.useCallback(async () => {
     if (!draft) return
@@ -170,7 +179,7 @@ export function PostGeneratorForm() {
       </div>
 
       <div className="grid items-stretch gap-5 md:grid-cols-[minmax(0,1.08fr)_minmax(290px,0.92fr)]">
-        {visualHandoff && <div className="md:col-span-2 rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm"><p className="font-medium">Visual draft sent from Visual AI Studio</p><p className="mt-1 text-muted-foreground">The image is shown here for reference and your caption topic has been filled in. The current post database saves caption drafts only; it does not attach image files yet.</p><div className="mt-3 flex items-center gap-3">{visualHandoff.image && <Image src={visualHandoff.image} alt={visualHandoff.altText} width={80} height={80} unoptimized className="size-20 rounded-lg object-cover" />}<span className="text-xs text-muted-foreground">{visualHandoff.ratio} · {visualHandoff.altText}</span></div></div>}
+        {visualHandoff && <div className="md:col-span-2 rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm"><p className="font-medium">Visual draft sent from Visual AI Studio</p><p className="mt-1 text-muted-foreground">The image will be saved with this post when you generate the caption. Your topic has been filled in from the visual brief.</p><div className="mt-3 flex items-center gap-3">{visualHandoff.image && <Image src={visualHandoff.image} alt={visualHandoff.altText} width={80} height={80} unoptimized className="size-20 rounded-lg object-cover" />}<span className="text-xs text-muted-foreground">{visualHandoff.ratio} · {visualHandoff.altText}</span></div></div>}
         <div className="overflow-hidden rounded-[1.75rem] border border-border/70 border-t-4 border-t-primary bg-card shadow-sm">
           <div className="flex items-center justify-between border-b border-border/60 bg-muted/20 px-5 py-4 sm:px-7">
             <div className="flex items-center gap-3">
