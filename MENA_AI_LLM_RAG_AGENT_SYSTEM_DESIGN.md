@@ -172,4 +172,3 @@ These are choices for the next planning conversation, not implementation decisio
 2. Choose one first build candidate and one measurable owner outcome.
 3. Define the input/output contract, source records, approval point, failure states, and evaluation examples for that candidate.
 4. Implement only that slice, then verify it with the real signed-in workflow before expanding it into RAG or agent actions.
-
