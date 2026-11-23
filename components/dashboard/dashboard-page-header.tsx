@@ -35,7 +35,7 @@ export function DashboardPageHeader({
         <div className="flex flex-wrap items-center gap-2">
           {badges.map((badge) => (
             <span
-              key={badge.labelKey}
+              key={String(badge.labelKey)}
               className={
                 badge.variant === 'secondary'
                   ? 'inline-flex items-center rounded-md border border-transparent bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground'
