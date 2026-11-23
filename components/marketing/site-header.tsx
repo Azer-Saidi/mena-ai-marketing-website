@@ -11,7 +11,7 @@ import { ThemeToggle } from '@/components/theme-toggle'
 import { useApp } from '@/components/providers'
 
 export function SiteHeader() {
-  const { t } = useApp()
+  const { t, lang } = useApp()
   const [open, setOpen] = React.useState(false)
 
   const links = [
@@ -32,7 +32,7 @@ export function SiteHeader() {
             <a
               key={link.href}
               href={link.href}
-              className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+              className="rounded-sm text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
             >
               {link.label}
             </a>
@@ -59,13 +59,13 @@ export function SiteHeader() {
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger
               render={
-                <Button variant="outline" size="icon" className="md:hidden" aria-label="Open menu">
+                <Button variant="outline" size="icon" className="md:hidden" aria-label={t('common.openMenu')}>
                   <Menu />
                 </Button>
               }
             />
-            <SheetContent side="right" className="w-72">
-              <SheetTitle className="sr-only">Navigation</SheetTitle>
+            <SheetContent side={lang === 'ar' ? 'left' : 'right'} className="w-72">
+              <SheetTitle className="sr-only">{t('nav.menuLabel')}</SheetTitle>
               <div className="flex flex-col gap-6 px-4 py-6">
                 <Logo />
                 <nav className="flex flex-col gap-1">
@@ -74,7 +74,7 @@ export function SiteHeader() {
                       key={link.href}
                       href={link.href}
                       onClick={() => setOpen(false)}
-                      className="rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                      className="rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
                       {link.label}
                     </a>

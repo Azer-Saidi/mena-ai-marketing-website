@@ -2,6 +2,7 @@
 export const marketingReviewDictionaries = {
   en: {
     'footer.account': 'Account',
+    'nav.menuLabel': 'Main navigation',
     'hero.badge': 'Draft content in Arabic, French, and English',
     'hero.title': 'Localized AI marketing tools for MENA businesses',
     'hero.subtitle': 'Create localized posts and visuals, draft customer replies, and plan content in one workspace.',
@@ -42,6 +43,7 @@ export const marketingReviewDictionaries = {
     'features.channel.manual': 'Manual copy and paste',
   },
   ar: {
+    'nav.menuLabel': '\u0627\u0644\u0642\u0627\u0626\u0645\u0629',
     'hero.badge': '\u0627\u0643\u062a\u0628 \u0645\u062d\u062a\u0648\u0649 \u0628\u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u0648\u0627\u0644\u0641\u0631\u0646\u0633\u064a\u0629 \u0648\u0627\u0644\u0625\u0646\u062c\u0644\u064a\u0632\u064a\u0629',
     'features.f1.desc': '\u0627\u0643\u062a\u0628 \u0645\u0646\u0634\u0648\u0631\u0627\u062a \u0648\u0631\u062f\u0648\u062f \u0639\u0645\u0644\u0627\u0621 \u0628\u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u0648\u0627\u0644\u0641\u0631\u0646\u0633\u064a\u0629 \u0648\u0627\u0644\u0625\u0646\u062c\u0644\u064a\u0632\u064a\u0629\u060c \u0645\u0639 \u062e\u064a\u0627\u0631\u0627\u062a \u0644\u0628\u0639\u0636 \u0627\u0644\u0644\u0647\u062c\u0627\u062a \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u062d\u0633\u0628 \u0627\u0644\u0645\u064a\u0632\u0629.',
     'problem.title': '\u0642\u062f \u064a\u0643\u0648\u0646 \u062a\u0646\u0633\u064a\u0642 \u0627\u0644\u062a\u0633\u0648\u064a\u0642 \u0627\u0644\u064a\u0648\u0645\u064a \u0635\u0639\u0628\u064b\u0627',
@@ -84,6 +86,7 @@ export const marketingReviewDictionaries = {
   },
   fr: {
     'footer.account': 'Compte',
+    'nav.menuLabel': 'Navigation principale',
     'hero.badge': 'Rédigez en arabe, français et anglais',
     'hero.title': 'Des outils marketing IA localisés pour les entreprises MENA',
     'hero.subtitle': 'Créez des publications et des visuels localisés, rédigez des réponses clients et planifiez votre contenu dans un seul espace.',
