@@ -1,4 +1,6 @@
 type BusinessProfileFact = {
+  id?: string
+  updated_at?: string | null
   business_name?: string | null
   industry?: string | null
   country?: string | null
@@ -15,6 +17,7 @@ type BusinessProfileFact = {
 
 type ProductFact = {
   id?: string
+  updated_at?: string | null
   name: string
   price?: number | null
   currency?: string | null
@@ -24,6 +27,7 @@ type ProductFact = {
 
 type OfferFact = {
   id?: string
+  created_at?: string | null
   name: string
   discount?: string | null
   start_date: string
@@ -68,10 +72,18 @@ export function formatGroundedBusinessContext(
 
   return JSON.stringify(
     {
-      profile: profile ? { source: 'business_profile', fields: profile } : null,
+      profile: profile
+        ? {
+            source: 'business_profiles',
+            source_id: input.profile?.id ?? null,
+            source_updated_at: input.profile?.updated_at ?? null,
+            fields: profile,
+          }
+        : null,
       products: (input.products ?? []).map((product) => ({
         source: 'product_catalog',
         id: product.id ?? null,
+        source_updated_at: product.updated_at ?? null,
         name: product.name,
         price: product.price ?? null,
         currency: product.currency || input.currency || null,
@@ -87,6 +99,7 @@ export function formatGroundedBusinessContext(
       offers: (input.offers ?? []).filter((offer) => offer.is_approved).map((offer) => ({
         source: 'approved_offers',
         id: offer.id ?? null,
+        source_recorded_at: offer.created_at ?? null,
         name: offer.name,
         discount: offer.discount ?? null,
         starts_at: offer.start_date,

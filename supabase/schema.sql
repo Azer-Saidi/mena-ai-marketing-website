@@ -24,6 +24,7 @@ create table if not exists public.posts (
   language text not null check (language in ('ar', 'en', 'fr')),
   length text not null check (length in ('short', 'medium', 'long')),
   generated_text text not null,
+  source_snapshot jsonb not null default '[]'::jsonb,
   image_data text constraint posts_image_data_size_check check (image_data is null or length(image_data) <= 8000000),
   image_alt text,
   status text not null default 'draft' check (status in ('draft', 'scheduled', 'published', 'failed', 'approved', 'handed_off')),
@@ -35,6 +36,13 @@ create table if not exists public.posts (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.posts
+  add column if not exists source_snapshot jsonb not null default '[]'::jsonb;
+
+alter table public.posts drop constraint if exists posts_source_snapshot_is_array;
+alter table public.posts add constraint posts_source_snapshot_is_array
+  check (jsonb_typeof(source_snapshot) = 'array');
 
 create table if not exists public.conversations (
   id uuid primary key default gen_random_uuid(),

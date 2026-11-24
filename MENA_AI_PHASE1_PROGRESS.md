@@ -23,7 +23,9 @@ These features are present, but their coverage and quality still need evaluation
 - [x] Fail closed when Reply Bot cannot load the user's products or approved offers. It now returns 503 before calling the model, rather than treating a database query error as an empty catalog or offer list.
 - [x] Extract a shared, allowlisted business-context formatter used by Reply Bot and Post Generator. It labels profile, catalog, and approved-offer sources and includes unknown stock and offer active dates explicitly.
 - [x] Fail closed when Post Generator cannot load the user's business profile.
-- [ ] Define source freshness and exact source references for drafts.
+- [x] Save source table/record IDs, source revision or recorded timestamps, and capture time with Post drafts and Reply Bot records.
+- [x] Add owner-scoped source snapshots to saved Post drafts through `posts.source_snapshot`.
+- [ ] Define freshness windows and claim-level source references. Current snapshots explicitly say `not_evaluated`; no cutoff is invented because v4 does not specify product, offer, or profile freshness windows.
 - [ ] Design `ai_runs` and draft-claim migrations with owner-scoped RLS and retention.
 - [ ] Add a small multilingual factual evaluation set and measurable release checks.
 - [ ] Review whether test inbox records are excluded by default in all production views.
@@ -37,4 +39,4 @@ These features are present, but their coverage and quality still need evaluation
 
 ## Next implementation slice
 
-Define freshness and draft-level source references, then design the `ai_runs` and claim migrations around the now-shared context contract. This keeps persistence changes tied to real workflows rather than speculative fields.
+Apply `supabase/migrations/20261124_add_post_source_snapshot.sql` to the Supabase project before expecting Post drafts to save their source snapshots. Then agree freshness windows and claim-level source mapping, and design the `ai_runs` and claim migrations around the shared context contract.

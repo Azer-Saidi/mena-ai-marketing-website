@@ -130,7 +130,7 @@ export async function POST(request: Request) {
     )
   }
   const products = productResult.data
-  const allOffers = offerResult.data as Array<{ id: string; name: string; discount: string | null; start_date: string; end_date: string; is_approved: boolean }>
+  const allOffers = offerResult.data as Array<{ id: string; name: string; discount: string | null; start_date: string; end_date: string; is_approved: boolean; created_at: string }>
   const now = new Date()
   const selectedOffer = offerId === 'none' ? null : allOffers.find((offer) => offer.id === offerId)
   const consideredOffers = offerId === 'relevant' ? allOffers : selectedOffer ? [selectedOffer] : []
@@ -138,6 +138,7 @@ export async function POST(request: Request) {
   const selectedExpiredOffer = selectedOffer && new Date(selectedOffer.end_date).getTime() < now.getTime() ? selectedOffer : null
   const expiredOffer = selectedExpiredOffer || findExpiredOfferMention(customerMessage, allOffers, now)
   const workspaceCurrency = businessProfile?.currency || suggestCurrencyForCountry(businessProfile?.country || '') || ''
+  const contextCapturedAt = new Date().toISOString()
 
   const prompt = buildReplyPrompt({
     customerMessage,
@@ -200,10 +201,10 @@ export async function POST(request: Request) {
   replies = replies.map((reply) => enforceReplySafety(reply, { tone, language, activeOffers, allOffers, now }))
 
   const replySources = [
-    ...products.map((product) => ({ type: 'product', id: product.id, name: product.name, price: product.price, currency: product.currency || workspaceCurrency, stock_count: product.stock_count })),
-    ...(businessProfile ? [{ type: 'business_context', name: 'Business profile' }] : []),
-    ...(businessContext ? [{ type: 'business_context', name: 'Owner-provided context', content: businessContext }] : []),
-    ...activeOffers.map((offer) => ({ type: 'offer', id: offer.id, name: offer.name, discount: offer.discount, end_date: offer.end_date, is_approved: true })),
+    ...products.map((product) => ({ type: 'product', source_table: 'products', source_id: product.id, source_revision_at: product.updated_at, captured_at: contextCapturedAt, freshness_status: 'not_evaluated', id: product.id, name: product.name, price: product.price, currency: product.currency || workspaceCurrency, stock_count: product.stock_count })),
+    ...(businessProfile ? [{ type: 'business_context', source_table: 'business_profiles', source_id: businessProfile.id, source_revision_at: businessProfile.updated_at, captured_at: contextCapturedAt, freshness_status: 'not_evaluated', name: 'Business profile' }] : []),
+    ...(businessContext ? [{ type: 'business_context', source_table: null, source_id: null, captured_at: contextCapturedAt, freshness_status: 'owner_input', name: 'Owner-provided context', content: businessContext }] : []),
+    ...activeOffers.map((offer) => ({ type: 'offer', source_table: 'approved_offers', source_id: offer.id, source_recorded_at: offer.created_at, captured_at: contextCapturedAt, freshness_status: 'not_evaluated', id: offer.id, name: offer.name, discount: offer.discount, end_date: offer.end_date, is_approved: true })),
   ]
   const replyRows = replies.map((reply) => {
     const warnings = findUncitedClaims(reply, products.map((product) => ({ ...product, currency: product.currency || workspaceCurrency })), activeOffers, businessContext)
@@ -298,7 +299,7 @@ async function getBusinessProfile(
   return await supabase
     .from('business_profiles')
     .select(
-      'business_name, industry, country, city, target_customers, brand_tone, primary_language, arabic_dialect, business_description, operating_hours, avoid_mentioning, currency, customer_message_retention_days',
+      'id, updated_at, business_name, industry, country, city, target_customers, brand_tone, primary_language, arabic_dialect, business_description, operating_hours, avoid_mentioning, currency, customer_message_retention_days',
     )
     .eq('user_id', userId)
     .order('updated_at', { ascending: false })
@@ -309,7 +310,7 @@ async function getBusinessProfile(
 async function getUserApprovedOffers(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
   const { data, error } = await supabase
     .from('approved_offers')
-    .select('id, name, discount, start_date, end_date, is_approved')
+    .select('id, name, discount, start_date, end_date, is_approved, created_at')
     .eq('user_id', userId)
     .eq('is_approved', true)
     .limit(50)
@@ -323,7 +324,7 @@ async function getUserProductsForReply(
 ) {
   let query = supabase
     .from('products')
-    .select('id, name, price, currency, stock_count, category, sku, is_active')
+    .select('id, name, price, currency, stock_count, category, sku, is_active, updated_at')
     .eq('user_id', userId)
     .eq('is_active', true)
 

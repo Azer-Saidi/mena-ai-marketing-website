@@ -99,12 +99,18 @@ export async function POST(request: Request) {
   }
 
   let campaignContext: string | null = null
+  const sourceReferences: Array<{
+    source_table: string
+    source_id: string
+    source_revision_at?: string | null
+    source_recorded_at?: string | null
+  }> = []
   if (campaignId) {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(campaignId)) {
       return NextResponse.json({ error: 'Invalid campaign selection.' }, { status: 400 })
     }
     const { data: campaign, error: campaignError } = await supabase.from('campaigns')
-      .select('id, name, goal, audience, market, channels, success_measure, product_id, offer_id')
+      .select('id, name, goal, audience, market, channels, success_measure, product_id, offer_id, updated_at')
       .eq('id', campaignId).eq('user_id', user.id).maybeSingle()
     if (campaignError) return NextResponse.json({ error: 'Could not load this campaign. Confirm the campaign database migrations are applied.' }, { status: 503 })
     if (!campaign) return NextResponse.json({ error: 'Campaign not found in this account.' }, { status: 404 })
@@ -113,10 +119,13 @@ export async function POST(request: Request) {
     if (linkColumnError) return NextResponse.json({ error: 'Campaign post linking is not configured yet. Apply supabase/migrations/20261122_campaign_post_link.sql and retry.' }, { status: 503 })
 
     const [productResult, offerResult] = await Promise.all([
-      campaign.product_id ? supabase.from('products').select('id, name, price, currency, stock_count').eq('id', campaign.product_id).eq('user_id', user.id).maybeSingle() : Promise.resolve({ data: null, error: null }),
-      campaign.offer_id ? supabase.from('approved_offers').select('id, name, discount, start_date, end_date').eq('id', campaign.offer_id).eq('user_id', user.id).eq('is_approved', true).maybeSingle() : Promise.resolve({ data: null, error: null }),
+      campaign.product_id ? supabase.from('products').select('id, name, price, currency, stock_count, updated_at').eq('id', campaign.product_id).eq('user_id', user.id).maybeSingle() : Promise.resolve({ data: null, error: null }),
+      campaign.offer_id ? supabase.from('approved_offers').select('id, name, discount, start_date, end_date, created_at').eq('id', campaign.offer_id).eq('user_id', user.id).eq('is_approved', true).maybeSingle() : Promise.resolve({ data: null, error: null }),
     ])
     if (productResult.error || offerResult.error) return NextResponse.json({ error: 'Could not load the selected campaign product or approved offer.' }, { status: 503 })
+    sourceReferences.push({ source_table: 'campaigns', source_id: campaign.id, source_revision_at: campaign.updated_at })
+    if (productResult.data) sourceReferences.push({ source_table: 'products', source_id: productResult.data.id, source_revision_at: productResult.data.updated_at })
+    if (offerResult.data) sourceReferences.push({ source_table: 'approved_offers', source_id: offerResult.data.id, source_recorded_at: offerResult.data.created_at })
     const linkedBusinessFacts = formatGroundedBusinessContext({
       products: productResult.data ? [productResult.data] : [],
       offers: offerResult.data ? [{ ...offerResult.data, is_approved: true }] : [],
@@ -167,6 +176,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Could not load your business profile. Check the database setup, then retry.' }, { status: 503 })
   }
   const businessProfile = profileResult.data
+  if (businessProfile) {
+    sourceReferences.push({ source_table: 'business_profiles', source_id: businessProfile.id, source_revision_at: businessProfile.updated_at })
+  }
+  const sourcesCapturedAt = new Date().toISOString()
+  const sourceSnapshot = sourceReferences.map((source) => ({
+    ...source,
+    captured_at: sourcesCapturedAt,
+    freshness_status: 'not_evaluated',
+  }))
   const prompt = buildPrompt({
     platform,
     topic,
@@ -223,6 +241,7 @@ export async function POST(request: Request) {
       language,
       length,
       generated_text: generatedText,
+      source_snapshot: sourceSnapshot,
       ...(imageData ? { image_data: imageData, image_alt: imageAlt || topic } : {}),
       status: 'draft',
     })
@@ -242,13 +261,16 @@ export async function POST(request: Request) {
     id: post?.id ?? null,
     saved: !postError,
     mode,
+    sources: sourceSnapshot,
     ...(postError
       ? apiWarningFields(
           ApiWarningCode.POST_SAVE_FAILED,
           undefined,
           imageData
             ? 'The draft was generated, but it could not be saved with its image. Apply supabase/migrations/20261122_attach_visuals_to_posts.sql in Supabase and retry.'
-            : 'The draft was generated, but it could not be saved. Run supabase/schema.sql if tables are missing.',
+            : postError.code === '42703' || postError.code === 'PGRST204'
+              ? 'The draft was generated, but its source references could not be saved. Apply supabase/migrations/20261124_add_post_source_snapshot.sql in Supabase and retry.'
+              : 'The draft was generated, but it could not be saved. Check the Supabase schema and retry.',
         )
       : { warning: null }),
   })
@@ -275,7 +297,7 @@ async function getBusinessProfile(
   const { data, error } = await supabase
     .from('business_profiles')
     .select(
-      'business_name, industry, country, city, target_customers, brand_tone, primary_language, arabic_dialect, business_description',
+      'id, updated_at, business_name, industry, country, city, target_customers, brand_tone, primary_language, arabic_dialect, business_description',
     )
     .eq('user_id', userId)
     .order('updated_at', { ascending: false })

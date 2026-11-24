@@ -55,7 +55,7 @@ export async function PATCH(
   if (lookupError) return apiError(ApiErrorCode.GENERIC, 500)
   if (!existing) return apiError(ApiErrorCode.GENERIC, 404, undefined, 'Product not found.')
 
-  const update: Record<string, string | number | boolean | null> = {}
+  const update: Record<string, string | number | boolean | null> = { updated_at: new Date().toISOString() }
   if ('name' in body) {
     if (typeof body.name !== 'string' || body.name.trim().length < 2 || body.name.trim().length > 120) {
       return apiError(ApiErrorCode.GENERIC, 400, undefined, 'Product name must be between 2 and 120 characters.')
