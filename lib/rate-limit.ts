@@ -6,7 +6,7 @@ import { isSupabaseConfigured } from '@/lib/supabase/config'
 
 export type RateLimitCheckResult =
   | { allowed: true; remaining: number }
-  | { allowed: false; retryAfter: number }
+  | { allowed: false; retryAfter: number; unavailable?: true }
 
 export function isRateLimitConfigured(): boolean {
   return isSupabaseConfigured && isSupabaseAdminConfigured()
@@ -55,7 +55,7 @@ export async function checkRateLimit(
     if (process.env.NODE_ENV !== 'production') {
       return { allowed: true, remaining: limit }
     }
-    return { allowed: false, retryAfter: 60 }
+    return { allowed: false, retryAfter: 60, unavailable: true }
   }
 }
 
@@ -73,6 +73,21 @@ export function rateLimitResponse(retryAfter: number): NextResponse {
   return rateLimitJson(retryAfter)
 }
 
+function rateLimitUnavailableResponse(): NextResponse {
+  return NextResponse.json(
+    {
+      error: 'Request protection is temporarily unavailable. Please try again shortly.',
+      errorCode: 'GENERIC',
+    },
+    { status: 503, headers: { 'Retry-After': '60' } },
+  )
+}
+
+function responseForLimitResult(result: RateLimitCheckResult): NextResponse | null {
+  if (result.allowed) return null
+  return result.unavailable ? rateLimitUnavailableResponse() : rateLimitResponse(result.retryAfter)
+}
+
 /** IP-layer limit — run before auth to catch unauthenticated abuse. */
 export async function enforceIpRateLimit(
   request: Request,
@@ -80,7 +95,7 @@ export async function enforceIpRateLimit(
 ): Promise<NextResponse | null> {
   const config = RATE_LIMITS[route]
   const result = await checkRateLimit(`ip:${route}:${getClientIp(request)}`, config.ip.limit, config.ip.window)
-  return result.allowed ? null : rateLimitResponse(result.retryAfter)
+  return responseForLimitResult(result)
 }
 
 /** Token-layer limit for product sync webhooks (hashed token identifier). */
@@ -91,7 +106,7 @@ export async function enforceSyncTokenRateLimit(tokenHash: string): Promise<Next
     config.token.limit,
     config.token.window,
   )
-  return result.allowed ? null : rateLimitResponse(result.retryAfter)
+  return responseForLimitResult(result)
 }
 
 /** User-layer limit — run after auth, before quota/AI work. */
@@ -105,5 +120,5 @@ export async function enforceUserRateLimit(
     config.user.limit,
     config.user.window,
   )
-  return result.allowed ? null : rateLimitResponse(result.retryAfter)
+  return responseForLimitResult(result)
 }

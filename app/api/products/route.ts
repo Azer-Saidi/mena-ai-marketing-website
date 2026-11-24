@@ -40,7 +40,7 @@ const DEMO_PRODUCTS: Array<Partial<ProductRow>> = [
 ]
 
 export async function GET(request: Request) {
-  const ipRateLimit = await enforceIpRateLimit(request, 'productsSync')
+  const ipRateLimit = await enforceIpRateLimit(request, 'productsRead')
   if (ipRateLimit) return ipRateLimit
 
   if (!isSupabaseConfigured) {
@@ -61,6 +61,9 @@ export async function GET(request: Request) {
   if (!user) {
     return apiError(ApiErrorCode.AUTH_REQUIRED, 401)
   }
+
+  const userRateLimit = await enforceUserRateLimit(user.id, 'productsRead')
+  if (userRateLimit) return userRateLimit
 
   const status = new URL(request.url).searchParams.get('status') ?? 'active'
   let query = supabase

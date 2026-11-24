@@ -25,6 +25,11 @@ export const RATE_LIMITS = {
     /** Authenticated user — prevents manual API abuse */
     user: { limit: 30, window: '1 m' as const },
   },
+  productsRead: {
+    /** Product lists are loaded by several dashboard workflows and are read-only. */
+    ip: { limit: 240, window: '1 m' as const },
+    user: { limit: 120, window: '1 m' as const },
+  },
   campaigns: {
     user: { limit: 30, window: '1 m' as const },
     ip: { limit: 60, window: '1 m' as const },
