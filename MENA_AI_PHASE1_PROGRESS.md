@@ -21,7 +21,8 @@ These features are present, but their coverage and quality still need evaluation
 ## Work started
 
 - [x] Fail closed when Reply Bot cannot load the user's products or approved offers. It now returns 503 before calling the model, rather than treating a database query error as an empty catalog or offer list.
-- [ ] Extract a shared, allowlisted business-context builder for supported workflows.
+- [x] Extract a shared, allowlisted business-context formatter used by Reply Bot and Post Generator. It labels profile, catalog, and approved-offer sources and includes unknown stock and offer active dates explicitly.
+- [x] Fail closed when Post Generator cannot load the user's business profile.
 - [ ] Define source freshness and exact source references for drafts.
 - [ ] Design `ai_runs` and draft-claim migrations with owner-scoped RLS and retention.
 - [ ] Add a small multilingual factual evaluation set and measurable release checks.
@@ -36,4 +37,4 @@ These features are present, but their coverage and quality still need evaluation
 
 ## Next implementation slice
 
-Specify and implement the shared context contract across Reply Bot and Post Generator before adding persistence tables. This keeps the first architecture change narrow and makes the later `ai_runs`/claim migration support actual workflows rather than speculative fields.
+Define freshness and draft-level source references, then design the `ai_runs` and claim migrations around the now-shared context contract. This keeps persistence changes tied to real workflows rather than speculative fields.
