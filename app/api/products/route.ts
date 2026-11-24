@@ -202,7 +202,7 @@ export async function DELETE(request: Request) {
 
   const { error } = await supabase
     .from('products')
-    .update({ is_active: false })
+    .update({ is_active: false, updated_at: new Date().toISOString() })
     .eq('id', id)
     .eq('user_id', user.id)
 

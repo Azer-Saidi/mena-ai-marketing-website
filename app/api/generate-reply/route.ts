@@ -124,13 +124,16 @@ export async function POST(request: Request) {
       products: productResult.error?.code,
       offers: offerResult.error?.code,
     })
+    const needsOfferRevisionMigration = offerResult.error?.code === '42703' || offerResult.error?.code === 'PGRST204'
     return NextResponse.json(
-      { error: 'Could not load the product catalog and approved offers. Check the database setup, then retry.' },
+      { error: needsOfferRevisionMigration
+        ? 'Apply supabase/migrations/20261124_add_offer_revision_tracking.sql, then retry.'
+        : 'Could not load the product catalog and approved offers. Check the database setup, then retry.' },
       { status: 503 },
     )
   }
   const products = productResult.data
-  const allOffers = offerResult.data as Array<{ id: string; name: string; discount: string | null; start_date: string; end_date: string; is_approved: boolean; created_at: string }>
+  const allOffers = offerResult.data as Array<{ id: string; name: string; discount: string | null; start_date: string; end_date: string; is_approved: boolean; updated_at: string }>
   const now = new Date()
   const selectedOffer = offerId === 'none' ? null : allOffers.find((offer) => offer.id === offerId)
   const consideredOffers = offerId === 'relevant' ? allOffers : selectedOffer ? [selectedOffer] : []
@@ -204,7 +207,7 @@ export async function POST(request: Request) {
     ...products.map((product) => ({ type: 'product', source_table: 'products', source_id: product.id, source_revision_at: product.updated_at, captured_at: contextCapturedAt, freshness_status: 'not_evaluated', id: product.id, name: product.name, price: product.price, currency: product.currency || workspaceCurrency, stock_count: product.stock_count })),
     ...(businessProfile ? [{ type: 'business_context', source_table: 'business_profiles', source_id: businessProfile.id, source_revision_at: businessProfile.updated_at, captured_at: contextCapturedAt, freshness_status: 'not_evaluated', name: 'Business profile' }] : []),
     ...(businessContext ? [{ type: 'business_context', source_table: null, source_id: null, captured_at: contextCapturedAt, freshness_status: 'owner_input', name: 'Owner-provided context', content: businessContext }] : []),
-    ...activeOffers.map((offer) => ({ type: 'offer', source_table: 'approved_offers', source_id: offer.id, source_recorded_at: offer.created_at, captured_at: contextCapturedAt, freshness_status: 'not_evaluated', id: offer.id, name: offer.name, discount: offer.discount, end_date: offer.end_date, is_approved: true })),
+    ...activeOffers.map((offer) => ({ type: 'offer', source_table: 'approved_offers', source_id: offer.id, source_revision_at: offer.updated_at, captured_at: contextCapturedAt, freshness_status: 'not_evaluated', id: offer.id, name: offer.name, discount: offer.discount, end_date: offer.end_date, is_approved: true })),
   ]
   const replyRows = replies.map((reply) => {
     const warnings = findUncitedClaims(reply, products.map((product) => ({ ...product, currency: product.currency || workspaceCurrency })), activeOffers, businessContext)
@@ -310,7 +313,7 @@ async function getBusinessProfile(
 async function getUserApprovedOffers(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
   const { data, error } = await supabase
     .from('approved_offers')
-    .select('id, name, discount, start_date, end_date, is_approved, created_at')
+    .select('id, name, discount, start_date, end_date, is_approved, updated_at')
     .eq('user_id', userId)
     .eq('is_approved', true)
     .limit(50)

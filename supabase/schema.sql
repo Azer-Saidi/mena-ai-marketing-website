@@ -129,8 +129,12 @@ create table if not exists public.approved_offers (
   end_date timestamptz not null,
   is_approved boolean not null default false,
   created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
   check (end_date >= start_date)
 );
+
+alter table public.approved_offers
+  add column if not exists updated_at timestamptz not null default now();
 
 create table if not exists public.reply_audit_events (
   id uuid primary key default gen_random_uuid(),

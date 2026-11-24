@@ -25,6 +25,7 @@ These features are present, but their coverage and quality still need evaluation
 - [x] Fail closed when Post Generator cannot load the user's business profile.
 - [x] Save source table/record IDs, source revision or recorded timestamps, and capture time with Post drafts and Reply Bot records.
 - [x] Add owner-scoped source snapshots to saved Post drafts through `posts.source_snapshot`.
+- [x] Compare source revisions at Inbox approval and Calendar approval/handoff. Changed, deleted, unapproved, or expired sources stop approval.
 - [ ] Define freshness windows and claim-level source references. Current snapshots explicitly say `not_evaluated`; no cutoff is invented because v4 does not specify product, offer, or profile freshness windows.
 - [ ] Design `ai_runs` and draft-claim migrations with owner-scoped RLS and retention.
 - [ ] Add a small multilingual factual evaluation set and measurable release checks.
@@ -39,4 +40,4 @@ These features are present, but their coverage and quality still need evaluation
 
 ## Next implementation slice
 
-Apply `supabase/migrations/20261124_add_post_source_snapshot.sql` to the Supabase project before expecting Post drafts to save their source snapshots. Then agree freshness windows and claim-level source mapping, and design the `ai_runs` and claim migrations around the shared context contract.
+Apply `supabase/migrations/20261124_add_offer_revision_tracking.sql` and `supabase/migrations/20261124_add_post_source_snapshot.sql` to the Supabase project. Then define claim-level source mapping and design the `ai_runs`/`draft_claims` migration around these approval checks.

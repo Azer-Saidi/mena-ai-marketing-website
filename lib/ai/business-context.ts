@@ -27,7 +27,7 @@ type ProductFact = {
 
 type OfferFact = {
   id?: string
-  created_at?: string | null
+  updated_at?: string | null
   name: string
   discount?: string | null
   start_date: string
@@ -99,7 +99,7 @@ export function formatGroundedBusinessContext(
       offers: (input.offers ?? []).filter((offer) => offer.is_approved).map((offer) => ({
         source: 'approved_offers',
         id: offer.id ?? null,
-        source_recorded_at: offer.created_at ?? null,
+        source_updated_at: offer.updated_at ?? null,
         name: offer.name,
         discount: offer.discount ?? null,
         starts_at: offer.start_date,

@@ -3,6 +3,7 @@ import { ApiErrorCode, ApiWarningCode, apiError, apiWarningFields } from '@/lib/
 import { isDevMockDataAllowed } from '@/lib/ai-config'
 import { createClient } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
+import { checkSourceFreshness, type SourceReference } from '@/lib/ai/source-freshness'
 
 type CalendarPatchBody = {
   title?: string
@@ -73,7 +74,28 @@ export async function PATCH(
     ) {
       return NextResponse.json({ error: 'Posts cannot be scheduled or moved to a past date.' }, { status: 400 })
     }
-    const updatePayload: Record<string, string | null> = {}
+    const updatePayload: Record<string, unknown> = {}
+    if (body.status === 'approved' || body.status === 'handed_off' || body.status === 'published' || body.markedPosted === true) {
+      const { data: post, error: sourceSnapshotError } = await supabase
+        .from('posts')
+        .select('source_snapshot')
+        .eq('id', id)
+        .eq('user_id', user.id)
+        .maybeSingle()
+      if (sourceSnapshotError) {
+        const missingColumn = sourceSnapshotError.code === '42703' || sourceSnapshotError.code === 'PGRST204'
+        return NextResponse.json(
+          { error: missingColumn ? 'Apply supabase/migrations/20261124_add_post_source_snapshot.sql before approving generated posts.' : 'Could not verify this post’s business sources.' },
+          { status: 503 },
+        )
+      }
+      if (!post) return apiError(ApiErrorCode.UPDATE_CALENDAR_FAILED, 404)
+      const sources = Array.isArray(post.source_snapshot) ? post.source_snapshot as SourceReference[] : []
+      const freshness = await checkSourceFreshness(supabase, user.id, sources)
+      if (freshness.error) return NextResponse.json({ error: 'Could not verify this post’s business sources. Apply supabase/migrations/20261124_add_offer_revision_tracking.sql and retry.' }, { status: 503 })
+      if (freshness.stale.length) return NextResponse.json({ error: 'A product, offer, profile, or campaign changed after this post was drafted. Review or regenerate it before approval.' }, { status: 409 })
+      updatePayload.source_snapshot = freshness.sources
+    }
     if (body.title !== undefined) updatePayload.topic = body.title.trim()
     if (body.content !== undefined) updatePayload.generated_text = body.content.trim()
     if (body.platform !== undefined) updatePayload.platform = body.platform

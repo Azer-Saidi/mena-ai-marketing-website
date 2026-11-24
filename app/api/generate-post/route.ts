@@ -120,12 +120,17 @@ export async function POST(request: Request) {
 
     const [productResult, offerResult] = await Promise.all([
       campaign.product_id ? supabase.from('products').select('id, name, price, currency, stock_count, updated_at').eq('id', campaign.product_id).eq('user_id', user.id).maybeSingle() : Promise.resolve({ data: null, error: null }),
-      campaign.offer_id ? supabase.from('approved_offers').select('id, name, discount, start_date, end_date, created_at').eq('id', campaign.offer_id).eq('user_id', user.id).eq('is_approved', true).maybeSingle() : Promise.resolve({ data: null, error: null }),
+      campaign.offer_id ? supabase.from('approved_offers').select('id, name, discount, start_date, end_date, updated_at').eq('id', campaign.offer_id).eq('user_id', user.id).eq('is_approved', true).maybeSingle() : Promise.resolve({ data: null, error: null }),
     ])
-    if (productResult.error || offerResult.error) return NextResponse.json({ error: 'Could not load the selected campaign product or approved offer.' }, { status: 503 })
+    if (productResult.error || offerResult.error) {
+      const needsOfferRevisionMigration = offerResult.error?.code === '42703' || offerResult.error?.code === 'PGRST204'
+      return NextResponse.json({ error: needsOfferRevisionMigration
+        ? 'Apply supabase/migrations/20261124_add_offer_revision_tracking.sql, then retry.'
+        : 'Could not load the selected campaign product or approved offer.' }, { status: 503 })
+    }
     sourceReferences.push({ source_table: 'campaigns', source_id: campaign.id, source_revision_at: campaign.updated_at })
     if (productResult.data) sourceReferences.push({ source_table: 'products', source_id: productResult.data.id, source_revision_at: productResult.data.updated_at })
-    if (offerResult.data) sourceReferences.push({ source_table: 'approved_offers', source_id: offerResult.data.id, source_recorded_at: offerResult.data.created_at })
+    if (offerResult.data) sourceReferences.push({ source_table: 'approved_offers', source_id: offerResult.data.id, source_revision_at: offerResult.data.updated_at })
     const linkedBusinessFacts = formatGroundedBusinessContext({
       products: productResult.data ? [productResult.data] : [],
       offers: offerResult.data ? [{ ...offerResult.data, is_approved: true }] : [],

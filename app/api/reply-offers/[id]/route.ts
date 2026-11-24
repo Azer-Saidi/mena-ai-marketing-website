@@ -12,7 +12,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   try {
     const body = await request.json()
     if (body.approved !== true) return NextResponse.json({ error: 'An owner must explicitly approve an offer.' }, { status: 400 })
-    const { data: offer, error } = await supabase.from('approved_offers').update({ is_approved: true }).eq('id', id).eq('user_id', user.id).select('id, name, discount, start_date, end_date, is_approved').single()
+    const { data: offer, error } = await supabase.from('approved_offers').update({ is_approved: true, updated_at: new Date().toISOString() }).eq('id', id).eq('user_id', user.id).select('id, name, discount, start_date, end_date, is_approved, updated_at').single()
     if (error) return NextResponse.json({ error: 'Could not approve this offer.' }, { status: 404 })
     return NextResponse.json({ offer })
   } catch {

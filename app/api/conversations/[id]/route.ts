@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
 import { findUncitedClaims, isPersuasiveClaimAllowed } from '@/lib/reply-bot/rules.mjs'
 import { canApproveInboxReply, expiredOfferWarning } from '@/lib/inbox/rules.mjs'
+import { checkSourceFreshness, type SourceReference } from '@/lib/ai/source-freshness'
 
 type RouteContext = { params: Promise<{ id: string }> }
 
@@ -121,6 +122,13 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       event = 'edited'
     } else if (body.action === 'approve') {
       if (existing.reply_status === 'sent') return NextResponse.json({ error: 'Sent replies cannot be re-approved.' }, { status: 409 })
+      if (existing.generated_by) {
+        const sources = Array.isArray(existing.reply_sources) ? existing.reply_sources as SourceReference[] : []
+        const freshness = await checkSourceFreshness(context.supabase, context.user.id, sources)
+        if (freshness.error) return NextResponse.json({ error: 'Could not verify the source records for this reply. Apply supabase/migrations/20261124_add_offer_revision_tracking.sql and retry.' }, { status: 503 })
+        if (freshness.stale.length) return NextResponse.json({ error: 'A product, offer, profile, or campaign changed after this reply was drafted. Generate a fresh reply before approving it.' }, { status: 409 })
+        updates.reply_sources = freshness.sources
+      }
       const { data: expiredOffers } = await context.supabase.from('approved_offers').select('name, discount, end_date, is_approved').eq('user_id', context.user.id).eq('is_approved', true).lt('end_date', new Date().toISOString()).limit(100)
       const expired = expiredOfferWarning('', String(existing.ai_reply || ''), expiredOffers || [])
       if (expired) return NextResponse.json({ error: `This reply mentions expired offer “${expired.name}”. Edit the reply to remove it before approving.` }, { status: 400 })
