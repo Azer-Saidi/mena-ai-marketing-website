@@ -5,6 +5,7 @@ import { AiProviderError } from '@/lib/ai-provider-error'
 import { handleAiRouteError } from '@/lib/ai-route-helpers'
 import { createClient } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
+import { finishAiRun, startAiRun } from '@/lib/ai/run-tracking'
 
 type GenerateImageRequest = {
   prompt?: string
@@ -112,6 +113,20 @@ export async function POST(request: Request) {
     return apiError(ApiErrorCode.AI_CONFIGURATION_ERROR, 503)
   }
 
+  const runCreation = await startAiRun(supabase, {
+    ownerId: user.id,
+    workflow: 'generate_image',
+    provider: 'cloudflare',
+    promptVersion: 'visual-studio-scene-v1',
+    schemaVersion: 'image-data-uri-v1',
+  })
+  if (runCreation.error || !runCreation.id) {
+    console.error('[Cloudflare image] AI run tracking setup failed:', runCreation.error?.code)
+    return NextResponse.json({ error: 'Apply supabase/migrations/20261124_add_ai_run_tracking.sql, then retry.' }, { status: 503 })
+  }
+  const aiRunId = runCreation.id
+  const generationStartedAt = Date.now()
+
   const styleEnhancer = STYLE_ENHANCERS[style] || STYLE_ENHANCERS.modern
   const enhancedPrompt = [
     prompt,
@@ -141,14 +156,21 @@ export async function POST(request: Request) {
         variationWarning = `Generated ${images.length} of ${variations} requested variations. You can keep using the images that completed.`
         break
       }
-      if (response.status === 429) return apiError(ApiErrorCode.AI_PROVIDER_RATE_LIMIT, 429)
+      if (response.status === 429) {
+        await finishAiRun(supabase, user.id, aiRunId, {
+          status: 'failed', latencyMs: Date.now() - generationStartedAt, outputCount: 0,
+          errorCode: ApiErrorCode.AI_PROVIDER_RATE_LIMIT,
+        })
+        return apiError(ApiErrorCode.AI_PROVIDER_RATE_LIMIT, 429)
+      }
       console.error('[Cloudflare image] provider request failed:', response.status)
-      return apiError(
-        response.status === 400 || response.status === 401 || response.status === 403
-          ? ApiErrorCode.AI_CONFIGURATION_ERROR
-          : ApiErrorCode.GENERATE_IMAGE_FAILED,
-        response.status === 400 || response.status === 401 || response.status === 403 ? 503 : 502,
-      )
+      const errorCode = response.status === 400 || response.status === 401 || response.status === 403
+        ? ApiErrorCode.AI_CONFIGURATION_ERROR
+        : ApiErrorCode.GENERATE_IMAGE_FAILED
+      await finishAiRun(supabase, user.id, aiRunId, {
+        status: 'failed', latencyMs: Date.now() - generationStartedAt, outputCount: 0, errorCode,
+      })
+      return apiError(errorCode, errorCode === ApiErrorCode.AI_CONFIGURATION_ERROR ? 503 : 502)
     }
 
     const data = await response.json()
@@ -166,14 +188,29 @@ export async function POST(request: Request) {
     images.push(`data:image/jpeg;base64,${image}`)
     const { error: usageError } = await supabase.from('usage_logs').insert({
       user_id: user.id,
+      ai_run_id: aiRunId,
       feature: 'generate_image',
       model: `cloudflare:${CLOUDFLARE_IMAGE_MODEL}`,
     })
     if (usageError) {
       console.error('[Cloudflare image] usage log insert failed:', usageError.code, usageError.message)
+      await finishAiRun(supabase, user.id, aiRunId, {
+        status: 'completed', modelVersion: `cloudflare:${CLOUDFLARE_IMAGE_MODEL}`,
+        latencyMs: Date.now() - generationStartedAt, outputCount: images.length,
+        validationCodes: ['usage_log_failed'], resultSaved: false,
+      })
       return NextResponse.json({ error: 'Image quota tracking is unavailable. Apply supabase/migrations/20261121_visual_image_usage.sql in Supabase, then retry.' }, { status: 503 })
     }
     }
+
+    await finishAiRun(supabase, user.id, aiRunId, {
+      status: 'completed',
+      modelVersion: `cloudflare:${CLOUDFLARE_IMAGE_MODEL}`,
+      latencyMs: Date.now() - generationStartedAt,
+      outputCount: images.length,
+      validationCodes: variationWarning ? ['partial_variations'] : [],
+      resultSaved: false,
+    })
 
     return NextResponse.json({
       url: images[0],
@@ -184,9 +221,17 @@ export async function POST(request: Request) {
       warning: variationWarning,
       mode: 'ai',
       model: `cloudflare:${CLOUDFLARE_IMAGE_MODEL}`,
+      runId: aiRunId,
     })
   } catch (error) {
     console.error('[Cloudflare image] generation failed')
+    await finishAiRun(supabase, user.id, aiRunId, {
+      status: 'failed',
+      modelVersion: `cloudflare:${CLOUDFLARE_IMAGE_MODEL}`,
+      latencyMs: Date.now() - generationStartedAt,
+      outputCount: 0,
+      errorCode: error instanceof AiProviderError ? error.code : ApiErrorCode.GENERATE_IMAGE_FAILED,
+    })
     return handleAiRouteError(
       error instanceof AiProviderError
         ? error

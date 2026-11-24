@@ -26,8 +26,10 @@ These features are present, but their coverage and quality still need evaluation
 - [x] Save source table/record IDs, source revision or recorded timestamps, and capture time with Post drafts and Reply Bot records.
 - [x] Add owner-scoped source snapshots to saved Post drafts through `posts.source_snapshot`.
 - [x] Compare source revisions at Inbox approval and Calendar approval/handoff. Changed, deleted, unapproved, or expired sources stop approval.
+- [x] Add `ai_runs` records for Post, Reply, and Image generation, linked to saved drafts and usage logs. Records contain model/prompt versions, latency, outcome, validation codes, and safe error codes; they do not store prompts or customer text.
 - [ ] Define freshness windows and claim-level source references. Current snapshots explicitly say `not_evaluated`; no cutoff is invented because v4 does not specify product, offer, or profile freshness windows.
-- [ ] Design `ai_runs` and draft-claim migrations with owner-scoped RLS and retention.
+- [ ] Design `draft_claims` with owner-scoped access and a retention rule.
+- [ ] Decide and implement `ai_runs` retention. v4 lists 12 months only as an unapproved hypothesis; no cleanup job is configured yet.
 - [ ] Add a small multilingual factual evaluation set and measurable release checks.
 - [ ] Review whether test inbox records are excluded by default in all production views.
 
@@ -40,4 +42,4 @@ These features are present, but their coverage and quality still need evaluation
 
 ## Next implementation slice
 
-Apply `supabase/migrations/20261124_add_offer_revision_tracking.sql` and `supabase/migrations/20261124_add_post_source_snapshot.sql` to the Supabase project. Then define claim-level source mapping and design the `ai_runs`/`draft_claims` migration around these approval checks.
+Apply `supabase/migrations/20261124_add_ai_run_tracking.sql` to the Supabase project. Then define claim-level source mapping; provider token and cost usage are not recorded yet because the current provider adapters do not expose a normalized usage result.

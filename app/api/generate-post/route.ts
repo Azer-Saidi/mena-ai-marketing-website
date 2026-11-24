@@ -6,6 +6,8 @@ import { createClient } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
 import { enforceIpRateLimit, enforceUserRateLimit } from '@/lib/rate-limit'
 import { formatGroundedBusinessContext } from '@/lib/ai/business-context'
+import { finishAiRun, startAiRun } from '@/lib/ai/run-tracking'
+import { AiProviderError } from '@/lib/ai-provider-error'
 
 type GeneratePostRequest = {
   platform?: string
@@ -203,6 +205,19 @@ export async function POST(request: Request) {
   })
 
   const provider = process.env.AI_PROVIDER || 'openrouter'
+  const runCreation = await startAiRun(supabase, {
+    ownerId: user.id,
+    workflow: 'generate_post',
+    provider,
+    promptVersion: 'post-grounded-context-v2',
+    schemaVersion: 'plain-text-caption-v1',
+  })
+  if (runCreation.error || !runCreation.id) {
+    console.error('[Post generation] AI run tracking setup failed:', runCreation.error?.code)
+    return NextResponse.json({ error: 'Apply supabase/migrations/20261124_add_ai_run_tracking.sql, then retry.' }, { status: 503 })
+  }
+  const aiRunId = runCreation.id
+  const generationStartedAt = Date.now()
 
   let generatedText: string
   let model: string
@@ -227,10 +242,24 @@ export async function POST(request: Request) {
     mode = result.mode === 'demo' ? 'demo' : 'ai'
     rejectDemoMode(mode)
   } catch (error) {
+    await finishAiRun(supabase, user.id, aiRunId, {
+      status: 'failed',
+      latencyMs: Date.now() - generationStartedAt,
+      outputCount: 0,
+      errorCode: error instanceof AiProviderError ? error.code : ApiErrorCode.AI_PROVIDER_UNAVAILABLE,
+    })
     return handleAiRouteError(error)
   }
 
   if (mode === 'ai' && !isValidAIResponse(generatedText)) {
+    await finishAiRun(supabase, user.id, aiRunId, {
+      status: 'failed',
+      modelVersion: model,
+      latencyMs: Date.now() - generationStartedAt,
+      outputCount: 0,
+      validationCodes: ['malformed_response'],
+      errorCode: ApiErrorCode.AI_MALFORMED_RESPONSE,
+    })
     return apiError(ApiErrorCode.AI_MALFORMED_RESPONSE, 502)
   }
 
@@ -238,6 +267,7 @@ export async function POST(request: Request) {
     .from('posts')
     .insert({
       user_id: user.id,
+      ai_run_id: aiRunId,
       ...(campaignId ? { campaign_id: campaignId } : {}),
       platform,
       topic,
@@ -256,16 +286,26 @@ export async function POST(request: Request) {
   if (mode === 'ai') {
     await supabase.from('usage_logs').insert({
       user_id: user.id,
+      ai_run_id: aiRunId,
       feature: 'generate_post',
       model,
     })
   }
+
+  await finishAiRun(supabase, user.id, aiRunId, {
+    status: 'completed',
+    modelVersion: model,
+    latencyMs: Date.now() - generationStartedAt,
+    outputCount: 1,
+    resultSaved: !postError,
+  })
 
   return NextResponse.json({
     text: generatedText,
     id: post?.id ?? null,
     saved: !postError,
     mode,
+    runId: aiRunId,
     sources: sourceSnapshot,
     ...(postError
       ? apiWarningFields(

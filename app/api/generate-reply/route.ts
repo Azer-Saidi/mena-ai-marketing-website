@@ -10,6 +10,7 @@ import { enforceIpRateLimit, enforceUserRateLimit } from '@/lib/rate-limit'
 import { enforceReplySafety, filterActiveOffers, findExpiredOfferMention, findUncitedClaims, isPersuasiveClaimAllowed } from '@/lib/reply-bot/rules.mjs'
 import { suggestCurrencyForCountry } from '@/lib/business-profile/constants'
 import { formatGroundedBusinessContext } from '@/lib/ai/business-context'
+import { finishAiRun, startAiRun } from '@/lib/ai/run-tracking'
 
 type GenerateReplyRequest = {
   customerMessage?: string
@@ -158,6 +159,19 @@ export async function POST(request: Request) {
   })
 
   const provider = process.env.AI_PROVIDER || 'openrouter'
+  const runCreation = await startAiRun(supabase, {
+    ownerId: user.id,
+    workflow: 'generate_reply',
+    provider,
+    promptVersion: 'reply-grounded-context-v2',
+    schemaVersion: 'separator-replies-v1',
+  })
+  if (runCreation.error || !runCreation.id) {
+    console.error('[Reply generation] AI run tracking setup failed:', runCreation.error?.code)
+    return NextResponse.json({ error: 'Apply supabase/migrations/20261124_add_ai_run_tracking.sql, then retry.' }, { status: 503 })
+  }
+  const aiRunId = runCreation.id
+  const generationStartedAt = Date.now()
 
   let generatedText: string
   let model: string
@@ -182,10 +196,24 @@ export async function POST(request: Request) {
     mode = result.mode === 'demo' ? 'demo' : 'ai'
     rejectDemoMode(mode)
   } catch (error) {
+    await finishAiRun(supabase, user.id, aiRunId, {
+      status: 'failed',
+      latencyMs: Date.now() - generationStartedAt,
+      outputCount: 0,
+      errorCode: error instanceof AiProviderError ? error.code : ApiErrorCode.AI_PROVIDER_UNAVAILABLE,
+    })
     return handleAiRouteError(error)
   }
 
   if (mode === 'ai' && !isValidAIResponse(generatedText)) {
+    await finishAiRun(supabase, user.id, aiRunId, {
+      status: 'failed',
+      modelVersion: model,
+      latencyMs: Date.now() - generationStartedAt,
+      outputCount: 0,
+      validationCodes: ['malformed_response'],
+      errorCode: ApiErrorCode.AI_MALFORMED_RESPONSE,
+    })
     return apiError(ApiErrorCode.AI_MALFORMED_RESPONSE, 502)
   }
 
@@ -193,6 +221,14 @@ export async function POST(request: Request) {
   try {
     replies = parseReplies(generatedText, count)
   } catch (error) {
+    await finishAiRun(supabase, user.id, aiRunId, {
+      status: 'failed',
+      modelVersion: model,
+      latencyMs: Date.now() - generationStartedAt,
+      outputCount: 0,
+      validationCodes: ['reply_parse_failed'],
+      errorCode: error instanceof AiProviderError ? error.code : ApiErrorCode.AI_MALFORMED_RESPONSE,
+    })
     return handleAiRouteError(error)
   }
 
@@ -216,6 +252,7 @@ export async function POST(request: Request) {
     const needsReview = hasWarnings || customerLanguage.startsWith('darija')
     return {
       user_id: user.id,
+      ai_run_id: aiRunId,
       customer_name: privacyMode ? 'Customer' : customerName.slice(0, 160),
       customer_message: privacyMode ? '' : customerMessage,
       customer_message_hash: createHash('sha256').update(customerMessage).digest('hex'),
@@ -233,20 +270,38 @@ export async function POST(request: Request) {
     }
   })
   const { data: replyRecords, error: saveError } = await supabase.from('conversations').insert(replyRows).select('*')
-  if (saveError) return apiError(ApiErrorCode.SAVE_CONVERSATION_FAILED, 503, undefined, 'Apply the Reply Bot approval and privacy migration, then try again.')
+  const validationCodes = [...new Set(replyRows.flatMap((row) => Object.entries(row.reply_warnings).filter(([, flagged]) => flagged).map(([code]) => code)))]
+  if (saveError) {
+    await finishAiRun(supabase, user.id, aiRunId, {
+      status: 'completed', modelVersion: model, latencyMs: Date.now() - generationStartedAt,
+      outputCount: replies.length, validationCodes, resultSaved: false,
+    })
+    return apiError(ApiErrorCode.SAVE_CONVERSATION_FAILED, 503, undefined, 'Apply the Reply Bot approval and privacy migration, then try again.')
+  }
 
   if (mode === 'ai') {
     await supabase.from('usage_logs').insert({
       user_id: user.id,
+      ai_run_id: aiRunId,
       feature: 'generate_reply',
       model,
     })
   }
 
+  await finishAiRun(supabase, user.id, aiRunId, {
+    status: 'completed',
+    modelVersion: model,
+    latencyMs: Date.now() - generationStartedAt,
+    outputCount: replies.length,
+    validationCodes,
+    resultSaved: true,
+  })
+
   return NextResponse.json({
     replies,
     mode,
     model,
+    runId: aiRunId,
     remaining: plan === 'free' ? FREE_REPLY_LIMIT - used - 1 : null,
     usedProducts: products.map((p) => ({
       id: p.id,
