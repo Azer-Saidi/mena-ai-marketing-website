@@ -114,8 +114,22 @@ export async function POST(request: Request) {
     console.error('[Reply generation] expired customer messages could not be removed:', retentionError.code)
     return NextResponse.json({ error: 'Could not enforce customer message retention. Please retry.' }, { status: 503 })
   }
-  const products = await getUserProductsForReply(supabase, user.id, productId)
-  const allOffers = await getUserApprovedOffers(supabase, user.id) as Array<{ id: string; name: string; discount: string | null; start_date: string; end_date: string; is_approved: boolean }>
+  const [productResult, offerResult] = await Promise.all([
+    getUserProductsForReply(supabase, user.id, productId),
+    getUserApprovedOffers(supabase, user.id),
+  ])
+  if (productResult.error || offerResult.error) {
+    console.error('[Reply generation] grounding context lookup failed:', {
+      products: productResult.error?.code,
+      offers: offerResult.error?.code,
+    })
+    return NextResponse.json(
+      { error: 'Could not load the product catalog and approved offers. Check the database setup, then retry.' },
+      { status: 503 },
+    )
+  }
+  const products = productResult.data
+  const allOffers = offerResult.data as Array<{ id: string; name: string; discount: string | null; start_date: string; end_date: string; is_approved: boolean }>
   const now = new Date()
   const selectedOffer = offerId === 'none' ? null : allOffers.find((offer) => offer.id === offerId)
   const consideredOffers = offerId === 'relevant' ? allOffers : selectedOffer ? [selectedOffer] : []
@@ -298,8 +312,7 @@ async function getUserApprovedOffers(supabase: Awaited<ReturnType<typeof createC
     .eq('user_id', userId)
     .eq('is_approved', true)
     .limit(50)
-  if (error) return []
-  return data ?? []
+  return { data: data ?? [], error }
 }
 
 async function getUserProductsForReply(
@@ -317,8 +330,8 @@ async function getUserProductsForReply(
     query = query.eq('id', selectedProductId)
   }
 
-  const { data } = await query.order('created_at', { ascending: false }).limit(15)
-  return data ?? []
+  const { data, error } = await query.order('created_at', { ascending: false }).limit(15)
+  return { data: data ?? [], error }
 }
 
 function buildReplyPrompt({

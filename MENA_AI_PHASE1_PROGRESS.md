@@ -1,0 +1,39 @@
+# MENA AI Phase 1 Implementation Progress
+
+Reference: `MENA_AI_LLM_RAG_AGENT_SYSTEM_DESIGN_v4.md`
+
+This tracker records repository findings and implementation progress. The design document is a proposal; its statements are not treated as implementation instructions unless selected here.
+
+## Repository review
+
+The v4 document says the repository was not inspected. This review checked the current API routes, Inbox and Reply Bot approval paths, SQL schema, and rate-limit implementation.
+
+Already present in code:
+
+- Reply Bot records catalog, approved-offer, profile, and owner-context source details with each saved reply.
+- Reply Bot checks common unsupported price, stock, delivery, discount, and guarantee claims.
+- Inbox supports server-side claim review, approval, manual sent status, and audit events.
+- Test conversations carry a source value, and the Inbox can filter them.
+- Campaign-linked generated posts and campaign context are present.
+
+These features are present, but their coverage and quality still need evaluation. The current claim checker is heuristic, not a complete claim-to-source proof system.
+
+## Work started
+
+- [x] Fail closed when Reply Bot cannot load the user's products or approved offers. It now returns 503 before calling the model, rather than treating a database query error as an empty catalog or offer list.
+- [ ] Extract a shared, allowlisted business-context builder for supported workflows.
+- [ ] Define source freshness and exact source references for drafts.
+- [ ] Design `ai_runs` and draft-claim migrations with owner-scoped RLS and retention.
+- [ ] Add a small multilingual factual evaluation set and measurable release checks.
+- [ ] Review whether test inbox records are excluded by default in all production views.
+
+## Guardrails retained from v4
+
+- Structured catalog and offer records remain authoritative for price, stock, and offer status.
+- Do not add vector search until approved documents exceed what structured lookup can handle.
+- Do not add autonomous customer messaging, publishing, spending, or offer changes.
+- Keep all business context owner-scoped and avoid recording full prompts or customer message contents in run telemetry.
+
+## Next implementation slice
+
+Specify and implement the shared context contract across Reply Bot and Post Generator before adding persistence tables. This keeps the first architecture change narrow and makes the later `ai_runs`/claim migration support actual workflows rather than speculative fields.
