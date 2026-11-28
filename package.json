@@ -13,6 +13,7 @@
     "test:ai-providers": "node --test tests/ai-provider.test.mjs",
     "test:inbox": "node --test tests/inbox-rules.test.mjs",
     "test:reply-bot": "node --test tests/reply-bot-rules.test.mjs",
+    "test:reply-schema": "node --test tests/reply-structured-output.test.mjs",
     "validate:i18n": "node scripts/validate-i18n.mjs"
   },
   "dependencies": {

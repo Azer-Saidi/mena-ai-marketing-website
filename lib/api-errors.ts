@@ -80,7 +80,7 @@ const FALLBACK_MESSAGES: Record<ApiErrorCode, string> = {
   FREE_PLAN_REPLY_LIMIT: 'Free plan limit reached.',
   AI_MALFORMED_RESPONSE: 'AI provider returned a malformed or invalid response. Please try again.',
   AI_PROVIDER_UNAVAILABLE: 'AI generation is temporarily unavailable. Please try again.',
-  AI_PROVIDER_RATE_LIMIT: 'The image provider is limiting requests. Wait a moment and try again.',
+  AI_PROVIDER_RATE_LIMIT: 'The AI provider is limiting requests. Wait a moment and try again.',
   AI_CONFIGURATION_ERROR: 'AI provider is not configured. Contact support or try again later.',
   GENERATE_IMAGE_FAILED: 'Image generation failed. Please try again.',
   FETCH_CONVERSATIONS_FAILED: 'Failed to fetch conversations.',

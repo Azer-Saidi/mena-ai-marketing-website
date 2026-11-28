@@ -1,0 +1,31 @@
+export type ReplyClaim = {
+  text: string
+  type: 'price' | 'date' | 'stock' | 'delivery' | 'discount' | 'guarantee' | 'other'
+  source_table: 'products' | 'approved_offers' | 'business_profiles' | 'none'
+  source_id: string
+  status: 'sourced' | 'unsourced'
+}
+
+export type ReplyDraft = {
+  text: string
+  language: 'ar' | 'en' | 'fr'
+  claims: ReplyClaim[]
+}
+
+export class ReplySchemaError extends Error {
+  code: string
+}
+
+export const REPLY_SCHEMA_VERSION: 'reply-v1'
+export const REPLY_SIMILARITY_THRESHOLD: number
+
+export function buildReplySetJsonSchema(count: number, language: string): Record<string, unknown>
+export function parseReplySet(
+  text: string,
+  options: { expectedCount: number; language: string; allowedSourceRefs?: Set<string> },
+): { replies: ReplyDraft[] }
+export function parseReplySetWithRepair(
+  text: string,
+  options: { expectedCount: number; language: string; allowedSourceRefs?: Set<string> },
+  repair: (validationCode: string) => Promise<{ text: string; model: string }>,
+): { replies: ReplyDraft[]; repaired: boolean; repairResult: { text: string; model: string } | null }
