@@ -1,6 +1,6 @@
 # MENA AI Phase 1 Implementation Progress
 
-Reference: `MENA_AI_LLM_RAG_AGENT_SYSTEM_DESIGN_v4.md`
+References: `MENA_AI_LLM_RAG_AGENT_SYSTEM_DESIGN_v4.md`, `MENA_AI_BUILD_PLAN.md`, and [current-state register](docs/status/current-state.md)
 
 This tracker records repository findings and implementation progress. The design document is a proposal; its statements are not treated as implementation instructions unless selected here.
 
@@ -20,6 +20,7 @@ These features are present, but their coverage and quality still need evaluation
 
 ## Work started
 
+- [x] Build Plan Step 1 static repository audit recorded in `docs/status/current-state.md`. Production migration state and live behavior remain unverified.
 - [x] Fail closed when Reply Bot cannot load the user's products or approved offers. It now returns 503 before calling the model, rather than treating a database query error as an empty catalog or offer list.
 - [x] Extract a shared, allowlisted business-context formatter used by Reply Bot and Post Generator. It labels profile, catalog, and approved-offer sources and includes unknown stock and offer active dates explicitly.
 - [x] Fail closed when Post Generator cannot load the user's business profile.
@@ -42,4 +43,4 @@ These features are present, but their coverage and quality still need evaluation
 
 ## Next implementation slice
 
-Apply `supabase/migrations/20261124_add_ai_run_tracking.sql` to the Supabase project. Then define claim-level source mapping; provider token and cost usage are not recorded yet because the current provider adapters do not expose a normalized usage result.
+Follow the Build Plan dependencies. Confirm the provider/field-allowlist governance decisions for real data, then build the shared provider adapter before structured output and claim-level source mapping. Continue on test data only until the legal gate is closed. The AI run migration must be applied before generation routes that require it are used; provider token and cost usage are not recorded because current adapters do not expose normalized usage data.

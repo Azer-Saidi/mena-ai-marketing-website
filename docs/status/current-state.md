@@ -1,0 +1,62 @@
+# MENA AI Current-State Register
+
+**Reviewed:** 2026-11-28
+**Basis:** Static repository inspection for Build Plan Step 1. This describes code and checked-in SQL only. Production Supabase migration state, live provider terms, Vercel environment values, and real-user behavior were not queried.
+
+## Executive status
+
+The app already has the main owner-facing workflows: business profile, catalog and offers, campaign briefs, Post Generator, Visual AI Studio, Reply Bot, Inbox, Calendar, and a WhatsApp Web draft helper. It is a modular Next.js app backed by Supabase.
+
+Several Phase 1 foundations are now present in code: structured business-context formatting, source snapshots, revision checks before selected approvals, reply claim warnings, and AI run metadata. They do not yet amount to a complete claim checker. Reply warnings are heuristic; Post Generator has no equivalent claim-level validator; freshness is revision-based rather than time-window-based; and claim-to-source records are not stored.
+
+## Capability register
+
+| Capability | Status | Evidence and boundary |
+|---|---|---|
+| Authentication and business profile | Existing | Supabase auth and owner-scoped `business_profiles`; profile wizard/actions in `app/dashboard/profile/` and `lib/business-profile/`. |
+| Product catalog | Existing | `products` table, owner RLS, manual CRUD, import, and sync routes under `app/api/products/`; `lib/products/`. |
+| Approved offers | Existing | `approved_offers` table and owner-scoped API. Reply generation uses approved active offers. Offer revision tracking is in `supabase/migrations/20261124_add_offer_revision_tracking.sql`; whether it has been applied remotely is unknown. |
+| Campaign briefs | Existing | `campaigns` table and APIs/UI in `app/api/campaigns/` and `components/dashboard/campaign-briefs.tsx`. Campaign records do not have a test/live source flag. |
+| Post Generator | Existing, improve | Provider-specific generation lives in `app/api/generate-post/route.ts`; campaign context and `posts.source_snapshot` are recorded. No claim extraction/checking or claim-level source mapping is present. |
+| Visual AI Studio | Existing, improve | `app/api/generate-image/route.ts` calls Cloudflare image generation and tracks image usage/run metadata. Generated images are returned to the client; this route does not save them to the library. |
+| Reply Bot | Existing, improve | `app/api/generate-reply/route.ts` loads owner-scoped catalog/offers, records reply sources, and flags common unsupported price/stock/delivery/offer claims using `lib/reply-bot/rules.mjs`. This is heuristic and does not create one record per claim. |
+| Client Inbox | Existing, improve | `components/dashboard/inbox-view.tsx`, `app/api/conversations/`, and `reply_audit_events`. Test conversations are hidden by default in the Inbox. Generated replies require server-side approval before copy/mark-sent. |
+| Content Calendar | Existing, improve | Calendar APIs operate on `posts`; past scheduling dates are rejected. The API checks source revisions for approval, handoff, and published status. State transitions are not yet a single explicit state machine, and post state changes do not have a complete audit trail. |
+| WhatsApp Web extension | Existing, limited | `extension/contents/whatsapp-reply.tsx` reads the latest incoming message in the open chat. `extension/background.ts` sends that message to `/api/generate-reply` with preferences and credentials for the signed-in MENA AI site. It can insert a selected draft; it does not send messages. |
+| RAG / vector search | Missing | No `pgvector`, knowledge-source/chunk tables, or retrieval code found. |
+| Business Brain / `business_facts` | Missing | No confirmed/inferred/rejected business-fact store or owner management UI found. |
+| `draft_claims` | Missing | No row per factual claim or source-to-claim linkage exists. |
+| `ai_runs` | Implemented in code; deployment unverified | Migration and owner RLS are in `supabase/migrations/20261124_add_ai_run_tracking.sql`; Post, Reply, and Image routes create/update runs. It stores safe metadata, not prompts/customer text. Token/cost metrics are not populated, and no retention cleanup is configured. |
+| Agents / n8n | Missing | No agent tool runner, action-proposal workflow, n8n config, or queue/scheduler integration found. |
+
+## Database and security inventory
+
+Tables defined in `supabase/schema.sql` include `profiles`, `posts`, `conversations`, `business_profiles`, `approved_offers`, `reply_audit_events`, `usage_logs`, `ai_runs`, `products`, `campaigns`, `content_calendar_items`, and `rate_limit_counters`.
+
+Owner RLS policies are defined for the primary business records, campaigns, posts, conversations, usage logs, audit events, and AI runs. The rate-limit counter table has RLS enabled without client policies; the `consume_rate_limit` function is restricted to `service_role`. The calendar API currently reads/writes `posts`; `content_calendar_items` remains in the schema and appears unused by the current Calendar route.
+
+The checked-in schema has a user-creation trigger and the rate-limit RPC. Relevant recent migrations include source snapshots, offer revision timestamps, and AI run tracking. The repository cannot prove whether these migrations—or the earlier rate-limit migration—have been applied to the Supabase project used by Vercel.
+
+## AI call paths and data handling
+
+- Text generation is implemented inside the Post and Reply API route files. They branch directly between OpenRouter, Groq, Gemini, OpenAI, DeepSeek, and Ollama based on `AI_PROVIDER`; there is no shared provider adapter interface.
+- Image generation is a separate Cloudflare call in `app/api/generate-image/route.ts`.
+- Provider credentials are read server-side from environment variables. The checked-in defaults include model aliases; pinning and provider terms have not been verified.
+- The WhatsApp extension sends the current incoming message text to the selected MENA AI server. No full conversation history is sent by the extension code inspected.
+- `ai_runs` avoids storing prompt/customer text. `usage_logs` has token columns, but the current provider paths do not normalize or populate provider token/cost usage.
+- The current context formatter is an allowlisted serializer. Data loading and retention enforcement remain distributed across route handlers; it is not yet a complete shared Context Builder.
+
+## Tests, queues, and operations
+
+The repository contains rule tests for Visuals, Reply Bot, Inbox, and Calendar under `tests/`, plus i18n and rate-limit scripts. They were not run during this static audit. No job queue, scheduled task runner, `pg_cron`, or n8n setup was found. No evaluation dataset/CI release gate for factual accuracy, injection resistance, or language fit was found.
+
+## Corrections to the Build Plan
+
+1. Build Plan Step 1 is now substantially documented here, but it still needs a technical-owner review and live migration confirmation.
+2. The plan’s “Step 6 is highest priority” conflicts with its own dependency that Step 6 requires Step 5. Follow the ordered dependency: structured output and validation contract first, then claim extraction/checking.
+3. Some statuses in v4 are stale: source references, Inbox approval checks, test-conversation filtering, source revision checks, and AI run tracking already exist in code. Their completeness still needs verification.
+4. The legal gate, provider terms, field-allowlist approval, freshness thresholds, Darija reviewer, and unsupported-claim policy are not established by repository evidence. Real-data pilot readiness cannot be inferred from code.
+
+## Recommended next implementation slice
+
+Proceed in dependency order. First settle the provider and field-allowlist governance decisions needed for real data; then implement Build Plan Step 4's shared provider adapter. After that, do Step 5 for one workflow first—Reply Bot: define a structured reply-set/claim schema, parse and validate it, and retain the existing deterministic checks as a backstop. Only then add `draft_claims` and approval rules against those structured claims. Keep evaluation on test/consented data, and do not expand to agents, RAG, or n8n yet.
