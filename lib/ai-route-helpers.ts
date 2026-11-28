@@ -9,6 +9,8 @@ export function handleAiRouteError(error: unknown): NextResponse {
       error.code === ApiErrorCode.AI_CONFIGURATION_ERROR ||
       error.code === ApiErrorCode.SUPABASE_NOT_CONFIGURED
         ? 503
+        : error.code === ApiErrorCode.AI_PROVIDER_RATE_LIMIT
+          ? 429
         : 502
     return apiError(error.code, status)
   }

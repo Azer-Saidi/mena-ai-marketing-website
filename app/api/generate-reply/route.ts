@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createHash } from 'node:crypto'
 import { ApiErrorCode, apiError } from '@/lib/api-errors'
-import { isDemoFallbackAllowed } from '@/lib/ai-config'
 import { handleAiRouteError, rejectDemoMode } from '@/lib/ai-route-helpers'
 import { AiProviderError } from '@/lib/ai-provider-error'
 import { createClient } from '@/lib/supabase/server'
@@ -11,6 +10,7 @@ import { enforceReplySafety, filterActiveOffers, findExpiredOfferMention, findUn
 import { suggestCurrencyForCountry } from '@/lib/business-profile/constants'
 import { formatGroundedBusinessContext } from '@/lib/ai/business-context'
 import { finishAiRun, startAiRun } from '@/lib/ai/run-tracking'
+import { generateText } from '@/lib/ai/text-provider'
 
 type GenerateReplyRequest = {
   customerMessage?: string
@@ -178,22 +178,15 @@ export async function POST(request: Request) {
   let mode: 'ai' | 'demo'
 
   try {
-    const result =
-      provider === 'deepseek'
-        ? await generateWithDeepSeek(prompt)
-        : provider === 'groq'
-          ? await generateWithGroq(prompt)
-          : provider === 'gemini'
-            ? await generateWithGeminiReply(prompt)
-            : provider === 'openrouter'
-              ? await generateWithOpenRouter(prompt)
-              : provider === 'openai'
-                ? await generateWithOpenAI(prompt)
-                : await generateWithOllama(prompt)
-
-    generatedText = result.generatedText
-    model = result.model
-    mode = result.mode === 'demo' ? 'demo' : 'ai'
+    const result = await generateText({
+      system: 'You are a MENA-focused customer service assistant for small businesses. Generate concise, professional, culturally appropriate reply suggestions.',
+      prompt,
+      temperature: 0.75,
+      maxOutputTokens: 1024,
+    })
+    generatedText = result.text
+    model = `${result.provider}:${result.model}`
+    mode = 'ai'
     rejectDemoMode(mode)
   } catch (error) {
     await finishAiRun(supabase, user.id, aiRunId, {
@@ -522,279 +515,6 @@ function parseReplies(
   }
 
   return replies.slice(0, expectedCount)
-}
-
-function demoProviderFallback(model: string) {
-  if (!isDemoFallbackAllowed()) {
-    throw new AiProviderError(ApiErrorCode.AI_PROVIDER_UNAVAILABLE)
-  }
-  return { generatedText: '', model, mode: 'demo' as const }
-}
-
-async function generateWithDeepSeek(prompt: string) {
-  const apiKey = process.env.DEEPSEEK_API_KEY
-  const model = process.env.DEEPSEEK_MODEL || 'deepseek-chat'
-
-  if (!apiKey) {
-    return demoProviderFallback('deepseek:demo-fallback')
-  }
-
-  try {
-    const response = await fetch('https://api.deepseek.com/chat/completions', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model,
-        temperature: 0.75,
-        max_tokens: 1024,
-        messages: [
-          {
-            role: 'system',
-            content:
-              'You are a MENA-focused customer service assistant for small businesses. Generate concise, professional, culturally appropriate reply suggestions.',
-          },
-          { role: 'user', content: prompt },
-        ],
-      }),
-    })
-
-    if (!response.ok) throw new Error(await response.text())
-
-    const data = await response.json()
-    const generatedText =
-      typeof data?.choices?.[0]?.message?.content === 'string'
-        ? data.choices[0].message.content.trim()
-        : ''
-
-    if (!generatedText) throw new Error('Empty response from DeepSeek.')
-
-    console.log('[DeepSeek/reply] OK | model:', model)
-    return { generatedText, model: `deepseek:${model}`, mode: 'ai' as const }
-  } catch (error) {
-    console.error('[DeepSeek/reply] error:', error)
-    return demoProviderFallback(`deepseek:${model}:demo-fallback`)
-  }
-}
-
-async function generateWithOpenRouter(prompt: string) {
-  const apiKey = process.env.OPENROUTER_API_KEY
-  const model = process.env.OPENROUTER_MODEL || 'meta-llama/llama-3.3-70b-instruct:free'
-
-  if (!apiKey) {
-    return demoProviderFallback('openrouter:demo-fallback')
-  }
-
-  const makeRequest = () =>
-    fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-        'HTTP-Referer': process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000',
-        'X-Title': 'MENA AI',
-      },
-      body: JSON.stringify({
-        model,
-        temperature: 0.75,
-        messages: [
-          {
-            role: 'system',
-            content:
-              'You are a MENA-focused customer service assistant for small businesses. Generate concise, professional, culturally appropriate reply suggestions.',
-          },
-          { role: 'user', content: prompt },
-        ],
-      }),
-    })
-
-  try {
-    let response = await makeRequest()
-
-    if (response.status === 429) {
-      console.warn('[OpenRouter/reply] Rate limited (429), retrying in 3s...')
-      await new Promise((r) => setTimeout(r, 3000))
-      response = await makeRequest()
-    }
-
-    if (!response.ok) throw new Error(await response.text())
-
-    const data = await response.json()
-    const generatedText =
-      typeof data?.choices?.[0]?.message?.content === 'string'
-        ? data.choices[0].message.content.trim()
-        : ''
-
-    if (!generatedText) throw new Error('Empty response from OpenRouter.')
-
-    return { generatedText, model: `openrouter:${model}`, mode: 'ai' as const }
-  } catch (error) {
-    console.error('[OpenRouter/reply] error:', error)
-    return demoProviderFallback(`openrouter:${model}:demo-fallback`)
-  }
-}
-
-async function generateWithOllama(prompt: string) {
-  const baseUrl = process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434'
-  const model = process.env.OLLAMA_MODEL || 'llama3.2'
-
-  try {
-    const response = await fetch(`${baseUrl}/api/generate`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model,
-        stream: false,
-        system:
-          'You are a MENA-focused customer service assistant for small businesses. Generate concise, professional, culturally appropriate reply suggestions.',
-        prompt,
-      }),
-    })
-
-    if (!response.ok) throw new Error(await response.text())
-
-    const data = await response.json()
-    const generatedText = typeof data.response === 'string' ? data.response.trim() : ''
-    if (!generatedText) throw new Error('Empty response from Ollama.')
-
-    return { generatedText, model: `ollama:${model}`, mode: 'ai' as const }
-  } catch {
-    return demoProviderFallback(`ollama:${model}:demo-fallback`)
-  }
-}
-
-async function generateWithOpenAI(prompt: string) {
-  const model = process.env.OPENAI_MODEL || 'gpt-4o-mini'
-  const apiKey = process.env.OPENAI_API_KEY
-
-  if (!apiKey) {
-    return demoProviderFallback('openai:demo-fallback')
-  }
-
-  try {
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model,
-        temperature: 0.75,
-        messages: [
-          {
-            role: 'system',
-            content:
-              'You are a MENA-focused customer service assistant for small businesses. Generate concise, professional, culturally appropriate reply suggestions.',
-          },
-          { role: 'user', content: prompt },
-        ],
-      }),
-    })
-
-    if (!response.ok) throw new Error(await response.text())
-
-    const data = await response.json()
-    const generatedText =
-      typeof data?.choices?.[0]?.message?.content === 'string'
-        ? data.choices[0].message.content.trim()
-        : ''
-
-    if (!generatedText) throw new Error('Empty response from OpenAI.')
-
-    return { generatedText, model: `openai:${model}`, mode: 'ai' as const }
-  } catch {
-    return demoProviderFallback(`openai:${model}:demo-fallback`)
-  }
-}
-
-async function generateWithGroq(prompt: string) {
-  const apiKey = process.env.GROQ_API_KEY
-  const model = process.env.GROQ_MODEL || 'openai/gpt-oss-120b'
-
-  if (!apiKey) {
-    return demoProviderFallback('groq:demo-fallback')
-  }
-
-  try {
-    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model,
-        temperature: 0.75,
-        max_tokens: 1024,
-        messages: [
-          {
-            role: 'system',
-            content:
-              'You are a MENA-focused customer service assistant for small businesses. Generate concise, professional, culturally appropriate reply suggestions.',
-          },
-          { role: 'user', content: prompt },
-        ],
-      }),
-    })
-
-    if (!response.ok) throw new Error(await response.text())
-
-    const data = await response.json()
-    const generatedText =
-      typeof data?.choices?.[0]?.message?.content === 'string'
-        ? data.choices[0].message.content.trim()
-        : ''
-
-    if (!generatedText) throw new Error('Empty response from Groq.')
-
-    console.log('[Groq/reply] OK | model:', model)
-    return { generatedText, model: `groq:${model}`, mode: 'ai' as const }
-  } catch (error) {
-    console.error('[Groq/reply] error:', error)
-    return demoProviderFallback(`groq:${model}:demo-fallback`)
-  }
-}
-
-async function generateWithGeminiReply(prompt: string) {
-  const apiKey = process.env.GEMINI_API_KEY
-  const model = process.env.GEMINI_MODEL || 'gemini-2.0-flash'
-
-  if (!apiKey) {
-    return demoProviderFallback('gemini:demo-fallback')
-  }
-
-  try {
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          systemInstruction: {
-            parts: [
-              {
-                text: 'You are a MENA-focused customer service assistant for small businesses. Generate concise, professional, culturally appropriate reply suggestions.',
-              },
-            ],
-          },
-          generationConfig: { temperature: 0.75, maxOutputTokens: 1024 },
-        }),
-      },
-    )
-
-    if (!response.ok) throw new Error(await response.text())
-
-    const data = await response.json()
-    const generatedText = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ?? ''
-
-    if (!generatedText) throw new Error('Empty response from Gemini.')
-
-    return { generatedText, model: `gemini:${model}`, mode: 'ai' as const }
-  } catch (error) {
-    console.error('[Gemini/reply] error:', error)
-    return demoProviderFallback(`gemini:${model}:demo-fallback`)
-  }
 }
 
 function isValidAIResponse(text: string | null | undefined): boolean {

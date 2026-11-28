@@ -1,13 +1,14 @@
 import { NextResponse } from 'next/server'
 import { ApiErrorCode, ApiWarningCode, apiError, apiWarningFields } from '@/lib/api-errors'
 import { isDemoFallbackAllowed } from '@/lib/ai-config'
-import { handleAiRouteError, rejectDemoMode, assertAiConfigured } from '@/lib/ai-route-helpers'
+import { handleAiRouteError, rejectDemoMode } from '@/lib/ai-route-helpers'
 import { createClient } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
 import { enforceIpRateLimit, enforceUserRateLimit } from '@/lib/rate-limit'
 import { formatGroundedBusinessContext } from '@/lib/ai/business-context'
 import { finishAiRun, startAiRun } from '@/lib/ai/run-tracking'
 import { AiProviderError } from '@/lib/ai-provider-error'
+import { generateText } from '@/lib/ai/text-provider'
 
 type GeneratePostRequest = {
   platform?: string
@@ -224,31 +225,30 @@ export async function POST(request: Request) {
   let mode: 'ai' | 'demo'
 
   try {
-    const result =
-      provider === 'deepseek'
-        ? await generateWithDeepSeek({ prompt, platform, topic, audience, tone, language, length })
-        : provider === 'groq'
-          ? await generateWithGroq({ prompt, platform, topic, audience, tone, language, length })
-          : provider === 'gemini'
-            ? await generateWithGemini({ prompt, platform, topic, audience, tone, language, length })
-            : provider === 'openrouter'
-              ? await generateWithOpenRouter({ prompt, platform, topic, audience, tone, language, length })
-              : provider === 'openai'
-                ? await generateWithOptionalOpenAI({ prompt, platform, topic, audience, tone, language, length })
-                : await generateWithOllama({ prompt, platform, topic, audience, tone, language, length })
-
-    generatedText = result.generatedText
-    model = result.model
-    mode = result.mode === 'demo' ? 'demo' : 'ai'
+    const result = await generateText({
+      system: 'You are a MENA-focused social media copywriter for small and medium businesses. Be practical, local, concise, and commercially useful.',
+      prompt,
+      temperature: 0.7,
+      maxOutputTokens: 1024,
+    })
+    generatedText = result.text
+    model = `${result.provider}:${result.model}`
+    mode = 'ai'
     rejectDemoMode(mode)
   } catch (error) {
-    await finishAiRun(supabase, user.id, aiRunId, {
-      status: 'failed',
-      latencyMs: Date.now() - generationStartedAt,
-      outputCount: 0,
-      errorCode: error instanceof AiProviderError ? error.code : ApiErrorCode.AI_PROVIDER_UNAVAILABLE,
-    })
-    return handleAiRouteError(error)
+    if (isDemoFallbackAllowed()) {
+      generatedText = generateDemoPost({ platform, topic, audience, tone, language, length, dialect })
+      model = `${provider}:demo-fallback`
+      mode = 'demo'
+    } else {
+      await finishAiRun(supabase, user.id, aiRunId, {
+        status: 'failed',
+        latencyMs: Date.now() - generationStartedAt,
+        outputCount: 0,
+        errorCode: error instanceof AiProviderError ? error.code : ApiErrorCode.AI_PROVIDER_UNAVAILABLE,
+      })
+      return handleAiRouteError(error)
+    }
   }
 
   if (mode === 'ai' && !isValidAIResponse(generatedText)) {
@@ -397,255 +397,6 @@ function buildPrompt({
   ].join('\n')
 }
 
-async function generateWithOpenRouter({
-  prompt,
-  platform,
-  topic,
-  audience,
-  tone,
-  language,
-  length,
-}: {
-  prompt: string
-  platform: string
-  topic: string
-  audience: string
-  tone: string
-  language: string
-  length: string
-}) {
-  const apiKey = process.env.OPENROUTER_API_KEY
-  const model = process.env.OPENROUTER_MODEL || 'meta-llama/llama-3.3-70b-instruct:free'
-
-  if (!apiKey) {
-    assertAiConfigured(false)
-    return {
-      generatedText: generateDemoPost({ platform, topic, audience, tone, language, length }),
-      model: 'openrouter:demo-fallback',
-      mode: 'demo',
-    }
-  }
-
-  const makeRequest = () =>
-    fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-        'HTTP-Referer': process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000',
-        'X-Title': 'MENA AI',
-      },
-      body: JSON.stringify({
-        model,
-        temperature: 0.7,
-        messages: [
-          {
-            role: 'system',
-            content:
-              'You are a MENA-focused social media copywriter for small and medium businesses. Be practical, local, concise, and commercially useful.',
-          },
-          { role: 'user', content: prompt },
-        ],
-      }),
-    })
-
-  try {
-    let response = await makeRequest()
-
-    if (response.status === 429) {
-      console.warn('[OpenRouter] Rate limited (429), retrying in 3s...')
-      await new Promise((r) => setTimeout(r, 3000))
-      response = await makeRequest()
-    }
-
-    if (!response.ok) {
-      const errText = await response.text()
-      throw new Error(`OpenRouter error ${response.status}: ${errText}`)
-    }
-
-    const data = await response.json()
-    console.log('[OpenRouter] OK | model:', model)
-    const generatedText =
-      typeof data?.choices?.[0]?.message?.content === 'string'
-        ? data.choices[0].message.content.trim()
-        : ''
-
-    if (!generatedText) {
-      throw new Error('OpenRouter returned an empty response.')
-    }
-
-    return { generatedText, model: `openrouter:${model}`, mode: 'ai' }
-  } catch (error) {
-    console.error('[OpenRouter] generation error:', error)
-    if (!isDemoFallbackAllowed()) throw error
-
-    return {
-      generatedText: generateDemoPost({ platform, topic, audience, tone, language, length }),
-      model: `openrouter:${model}:demo-fallback`,
-      mode: 'demo',
-    }
-  }
-}
-
-async function generateWithOllama({
-  prompt,
-  platform,
-  topic,
-  audience,
-  tone,
-  language,
-  length,
-}: {
-  prompt: string
-  platform: string
-  topic: string
-  audience: string
-  tone: string
-  language: string
-  length: string
-}) {
-  const baseUrl = process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434'
-  const model = process.env.OLLAMA_MODEL || 'llama3.2'
-
-  try {
-    const response = await fetch(`${baseUrl}/api/generate`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model,
-        stream: false,
-        system:
-          'You are a MENA-focused social media copywriter for small and medium businesses. Be practical, local, concise, and commercially useful.',
-        prompt,
-      }),
-    })
-
-    if (!response.ok) {
-      const error = await response.text()
-      throw new Error(error || 'Ollama request failed.')
-    }
-
-    const data = await response.json()
-    const generatedText = typeof data.response === 'string' ? data.response.trim() : ''
-
-    if (!generatedText) {
-      throw new Error('Ollama returned an empty response.')
-    }
-
-    return {
-      generatedText,
-      model: `ollama:${model}`,
-      mode: 'ai',
-    }
-  } catch (error) {
-    if (!isDemoFallbackAllowed()) {
-      throw error
-    }
-
-    return {
-      generatedText: generateDemoPost({ platform, topic, audience, tone, language, length }),
-      model: `ollama:${model}:demo-fallback`,
-      mode: 'demo',
-    }
-  }
-}
-
-async function generateWithOptionalOpenAI({
-  prompt,
-  platform,
-  topic,
-  audience,
-  tone,
-  language,
-  length,
-}: {
-  prompt: string
-  platform: string
-  topic: string
-  audience: string
-  tone: string
-  language: string
-  length: string
-}) {
-  const model = process.env.OPENAI_MODEL || 'gpt-4o-mini'
-  const apiKey = process.env.OPENAI_API_KEY
-
-  if (!apiKey) {
-    assertAiConfigured(false)
-    return {
-      generatedText: generateDemoPost({ platform, topic, audience, tone, language, length }),
-      model: 'openai:demo-fallback',
-      mode: 'demo',
-    }
-  }
-
-  try {
-    const generatedText = await generateWithOpenAI({ apiKey, model, prompt })
-    return {
-      generatedText,
-      model: `openai:${model}`,
-      mode: 'ai',
-    }
-  } catch (error) {
-    if (!isDemoFallbackAllowed()) throw error
-
-    return {
-      generatedText: generateDemoPost({ platform, topic, audience, tone, language, length }),
-      model: `openai:${model}:demo-fallback`,
-      mode: 'demo',
-    }
-  }
-}
-
-async function generateWithOpenAI({
-  apiKey,
-  model,
-  prompt,
-}: {
-  apiKey: string
-  model: string
-  prompt: string
-}) {
-  const response = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model,
-      temperature: 0.7,
-      messages: [
-        {
-          role: 'system',
-          content:
-            'You are a MENA-focused social media copywriter for small and medium businesses. Be practical, local, concise, and commercially useful.',
-        },
-        { role: 'user', content: prompt },
-      ],
-    }),
-  })
-
-  if (!response.ok) {
-    const error = await response.text()
-    throw new Error(error || 'OpenAI request failed.')
-  }
-
-  const data = await response.json()
-  const generatedText =
-    typeof data?.choices?.[0]?.message?.content === 'string'
-      ? data.choices[0].message.content.trim()
-      : ''
-
-  if (!generatedText) {
-    throw new Error('OpenAI returned an empty response.')
-  }
-
-  return generatedText
-}
-
 function generateDemoPost({
   platform,
   topic,
@@ -688,240 +439,6 @@ function generateDemoPost({
 }
 
 // ──── DeepSeek Provider ────
-
-async function generateWithDeepSeek({
-  prompt,
-  platform,
-  topic,
-  audience,
-  tone,
-  language,
-  length,
-}: {
-  prompt: string
-  platform: string
-  topic: string
-  audience: string
-  tone: string
-  language: string
-  length: string
-}) {
-  const apiKey = process.env.DEEPSEEK_API_KEY
-  const model = process.env.DEEPSEEK_MODEL || 'deepseek-chat'
-
-  if (!apiKey) {
-    assertAiConfigured(false)
-    return {
-      generatedText: generateDemoPost({ platform, topic, audience, tone, language, length }),
-      model: 'deepseek:demo-fallback',
-      mode: 'demo',
-    }
-  }
-
-  try {
-    const response = await fetch('https://api.deepseek.com/chat/completions', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model,
-        temperature: 0.7,
-        max_tokens: 1024,
-        messages: [
-          {
-            role: 'system',
-            content:
-              'You are a MENA-focused social media copywriter for small and medium businesses. Be practical, local, concise, and commercially useful.',
-          },
-          { role: 'user', content: prompt },
-        ],
-      }),
-    })
-
-    if (!response.ok) {
-      const errText = await response.text()
-      throw new Error(`DeepSeek error ${response.status}: ${errText}`)
-    }
-
-    const data = await response.json()
-    const generatedText =
-      typeof data?.choices?.[0]?.message?.content === 'string'
-        ? data.choices[0].message.content.trim()
-        : ''
-
-    if (!generatedText) throw new Error('DeepSeek returned an empty response.')
-
-    console.log('[DeepSeek] OK | model:', model)
-    return { generatedText, model: `deepseek:${model}`, mode: 'ai' }
-  } catch (error) {
-    console.error('[DeepSeek] generation error:', error)
-    if (!isDemoFallbackAllowed()) throw error
-
-    return {
-      generatedText: generateDemoPost({ platform, topic, audience, tone, language, length }),
-      model: `deepseek:${model}:demo-fallback`,
-      mode: 'demo',
-    }
-  }
-}
-
-// ──── Groq Provider ────
-
-async function generateWithGroq({
-  prompt,
-  platform,
-  topic,
-  audience,
-  tone,
-  language,
-  length,
-}: {
-  prompt: string
-  platform: string
-  topic: string
-  audience: string
-  tone: string
-  language: string
-  length: string
-}) {
-  const apiKey = process.env.GROQ_API_KEY
-  const model = process.env.GROQ_MODEL || 'openai/gpt-oss-120b'
-
-  if (!apiKey) {
-    assertAiConfigured(false)
-    return {
-      generatedText: generateDemoPost({ platform, topic, audience, tone, language, length }),
-      model: 'groq:demo-fallback',
-      mode: 'demo',
-    }
-  }
-
-  try {
-    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model,
-        temperature: 0.7,
-        max_tokens: 1024,
-        messages: [
-          {
-            role: 'system',
-            content:
-              'You are a MENA-focused social media copywriter for small and medium businesses. Be practical, local, concise, and commercially useful.',
-          },
-          { role: 'user', content: prompt },
-        ],
-      }),
-    })
-
-    if (!response.ok) {
-      const errText = await response.text()
-      throw new Error(`Groq error ${response.status}: ${errText}`)
-    }
-
-    const data = await response.json()
-    const generatedText =
-      typeof data?.choices?.[0]?.message?.content === 'string'
-        ? data.choices[0].message.content.trim()
-        : ''
-
-    if (!generatedText) throw new Error('Groq returned an empty response.')
-
-    console.log('[Groq] OK | model:', model)
-    return { generatedText, model: `groq:${model}`, mode: 'ai' }
-  } catch (error) {
-    console.error('[Groq] generation error:', error)
-    if (!isDemoFallbackAllowed()) throw error
-
-    return {
-      generatedText: generateDemoPost({ platform, topic, audience, tone, language, length }),
-      model: `groq:${model}:demo-fallback`,
-      mode: 'demo',
-    }
-  }
-}
-
-// ──── Gemini Provider ────
-
-async function generateWithGemini({
-  prompt,
-  platform,
-  topic,
-  audience,
-  tone,
-  language,
-  length,
-}: {
-  prompt: string
-  platform: string
-  topic: string
-  audience: string
-  tone: string
-  language: string
-  length: string
-}) {
-  const apiKey = process.env.GEMINI_API_KEY
-  const model = process.env.GEMINI_MODEL || 'gemini-2.0-flash'
-
-  if (!apiKey) {
-    assertAiConfigured(false)
-    return {
-      generatedText: generateDemoPost({ platform, topic, audience, tone, language, length }),
-      model: 'gemini:demo-fallback',
-      mode: 'demo',
-    }
-  }
-
-  try {
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          systemInstruction: {
-            parts: [
-              {
-                text: 'You are a MENA-focused social media copywriter for small and medium businesses. Be practical, local, concise, and commercially useful.',
-              },
-            ],
-          },
-          generationConfig: { temperature: 0.7, maxOutputTokens: 1024 },
-        }),
-      },
-    )
-
-    if (!response.ok) {
-      const errText = await response.text()
-      throw new Error(`Gemini error ${response.status}: ${errText}`)
-    }
-
-    const data = await response.json()
-    const generatedText =
-      data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ?? ''
-
-    if (!generatedText) throw new Error('Gemini returned an empty response.')
-
-    console.log('[Gemini] OK | model:', model)
-    return { generatedText, model: `gemini:${model}`, mode: 'ai' }
-  } catch (error) {
-    console.error('[Gemini] generation error:', error)
-    if (!isDemoFallbackAllowed()) throw error
-
-    return {
-      generatedText: generateDemoPost({ platform, topic, audience, tone, language, length }),
-      model: `gemini:${model}:demo-fallback`,
-      mode: 'demo',
-    }
-  }
-}
 
 function isValidAIResponse(text: string | null | undefined): boolean {
   if (!text || typeof text !== 'string') return false

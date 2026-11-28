@@ -39,8 +39,8 @@ The checked-in schema has a user-creation trigger and the rate-limit RPC. Releva
 
 ## AI call paths and data handling
 
-- Text generation is implemented inside the Post and Reply API route files. They branch directly between OpenRouter, Groq, Gemini, OpenAI, DeepSeek, and Ollama based on `AI_PROVIDER`; there is no shared provider adapter interface.
-- Image generation is a separate Cloudflare call in `app/api/generate-image/route.ts`.
+- Post and Reply now call a shared server-only text interface in `lib/ai/text-provider.ts`. It supports the existing OpenRouter, Groq, Gemini, OpenAI, DeepSeek, and Ollama configurations, with a 30-second total timeout, up to two retries for transient failures, and mapped internal errors. Provider choice and model defaults are unchanged; terms and model pinning still need review.
+- Image generation remains a direct Cloudflare call in `app/api/generate-image/route.ts`; the Step 4 image interface and mock-provider tests are still outstanding.
 - Provider credentials are read server-side from environment variables. The checked-in defaults include model aliases; pinning and provider terms have not been verified.
 - The WhatsApp extension sends the current incoming message text to the selected MENA AI server. No full conversation history is sent by the extension code inspected.
 - `ai_runs` avoids storing prompt/customer text. `usage_logs` has token columns, but the current provider paths do not normalize or populate provider token/cost usage.
@@ -59,4 +59,4 @@ The repository contains rule tests for Visuals, Reply Bot, Inbox, and Calendar u
 
 ## Recommended next implementation slice
 
-Proceed in dependency order. First settle the provider and field-allowlist governance decisions needed for real data; then implement Build Plan Step 4's shared provider adapter. After that, do Step 5 for one workflow first—Reply Bot: define a structured reply-set/claim schema, parse and validate it, and retain the existing deterministic checks as a backstop. Only then add `draft_claims` and approval rules against those structured claims. Keep evaluation on test/consented data, and do not expand to agents, RAG, or n8n yet.
+Finish Step 4 by adding the image interface and mock-provider tests, and complete the provider register/field-allowlist decisions before any real-data pilot. Then do Step 5 for one workflow first—Reply Bot: define a structured reply-set/claim schema, parse and validate it, and retain the existing deterministic checks as a backstop. Only then add `draft_claims` and approval rules against those structured claims. Keep evaluation on test/consented data, and do not expand to agents, RAG, or n8n yet.
