@@ -179,8 +179,10 @@ export async function POST(request: Request) {
 
   try {
     const result = await generateText({
-      system: 'You are a MENA-focused customer service assistant for small businesses. Generate concise, professional, culturally appropriate reply suggestions.',
-      prompt,
+      messages: [
+        { role: 'system', content: 'You are a MENA-focused customer service assistant for small businesses. Generate concise, professional, culturally appropriate reply suggestions.' },
+        { role: 'user', content: prompt },
+      ],
       temperature: 0.75,
       maxOutputTokens: 1024,
     })

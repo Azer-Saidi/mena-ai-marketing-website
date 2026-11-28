@@ -226,8 +226,10 @@ export async function POST(request: Request) {
 
   try {
     const result = await generateText({
-      system: 'You are a MENA-focused social media copywriter for small and medium businesses. Be practical, local, concise, and commercially useful.',
-      prompt,
+      messages: [
+        { role: 'system', content: 'You are a MENA-focused social media copywriter for small and medium businesses. Be practical, local, concise, and commercially useful.' },
+        { role: 'user', content: prompt },
+      ],
       temperature: 0.7,
       maxOutputTokens: 1024,
     })

@@ -30,7 +30,7 @@ These features are present, but their coverage and quality still need evaluation
 - [x] Add `ai_runs` records for Post, Reply, and Image generation, linked to saved drafts and usage logs. Records contain model/prompt versions, latency, outcome, validation codes, and safe error codes; they do not store prompts or customer text.
 - [x] Start Build Plan Step 4: route Post and Reply through a shared server-only text-provider interface with a bounded timeout, transient retries, and internal error mapping. Provider selection and model defaults are unchanged.
 - [x] Add a server-only Cloudflare image-provider interface with a 90-second batch timeout, transient retries, partial-variation handling, and injected mock-fetch tests. The current FLUX.1 schnell model only supports automatic sizing, so ratio-specific dimensions are not claimed.
-- [ ] Add mock-provider tests for the text adapter; confirm the provider register, terms, field allowlist, and production model pin before a real-data pilot.
+- [x] Add mock-provider tests for the shared text/image adapters. The provider register, terms, field allowlist, and production model pin still need approval before a real-data pilot.
 - [ ] Define freshness windows and claim-level source references. Current snapshots explicitly say `not_evaluated`; no cutoff is invented because v4 does not specify product, offer, or profile freshness windows.
 - [ ] Design `draft_claims` with owner-scoped access and a retention rule.
 - [ ] Decide and implement `ai_runs` retention. v4 lists 12 months only as an unapproved hypothesis; no cleanup job is configured yet.

@@ -59,4 +59,4 @@ The repository contains rule tests for Visuals, Reply Bot, Inbox, and Calendar u
 
 ## Recommended next implementation slice
 
-Finish Step 4 with mock tests for the text adapter and a founder-approved provider/model register; confirm the field allowlist before any real-data pilot. Then do Step 5 for one workflow first—Reply Bot: define a structured reply-set/claim schema, parse and validate it, and retain the existing deterministic checks as a backstop. Only then add `draft_claims` and approval rules against those structured claims. Keep evaluation on test/consented data, and do not expand to agents, RAG, or n8n yet.
+Finish Step 4 with a founder-approved provider/model register; confirm the field allowlist before any real-data pilot. Then do Step 5 for one workflow first—Reply Bot: define a structured reply-set/claim schema, parse and validate it, and retain the existing deterministic checks as a backstop. Only then add `draft_claims` and approval rules against those structured claims. Keep evaluation on test/consented data, and do not expand to agents, RAG, or n8n yet.

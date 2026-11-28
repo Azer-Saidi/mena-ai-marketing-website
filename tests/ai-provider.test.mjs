@@ -1,9 +1,20 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { generateCloudflareImages } from '../lib/ai/cloudflare-image-core.mjs'
+import { generateTextWithProvider } from '../lib/ai/text-provider-core.mjs'
 
 const config = { apiToken: 'test-token', accountId: 'test-account', model: '@cf/black-forest-labs/flux-1-schnell' }
 const imageResponse = (image) => new Response(JSON.stringify({ result: { image } }), { status: 200 })
+const textConfig = (provider = 'openrouter') => ({
+  provider,
+  model: 'test-model',
+  apiKey: 'test-key',
+  endpoint: provider === 'gemini'
+    ? 'https://generativelanguage.googleapis.com/v1beta/models'
+    : provider === 'ollama'
+      ? 'http://127.0.0.1:11434/api/generate'
+      : 'https://provider.example/v1/chat/completions',
+})
 
 test('Cloudflare image adapter returns a generated image without contacting the provider', async () => {
   let requestBody
@@ -106,4 +117,124 @@ test('Cloudflare image adapter enforces the total timeout', async () => {
 test('Cloudflare image adapter rejects unsupported size and invalid count', async () => {
   await assert.rejects(generateCloudflareImages({ prompt: 'test', size: 'square', config }))
   await assert.rejects(generateCloudflareImages({ prompt: 'test', count: 5, config }))
+})
+
+test('text adapter normalizes OpenAI-compatible requests and responses', async () => {
+  let request
+  const result = await generateTextWithProvider({
+    config: textConfig(),
+    input: {
+      messages: [{ role: 'system', content: 'system text' }, { role: 'user', content: 'user text' }],
+      temperature: 0.4,
+      maxOutputTokens: 300,
+      siteUrl: 'https://mena.example',
+      outputSchema: { name: 'reply', schema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'], additionalProperties: false } },
+    },
+    fetcher: async (url, init) => {
+      request = { url, init, body: JSON.parse(init.body) }
+      return new Response(JSON.stringify({ choices: [{ message: { content: ' generated text ' } }] }))
+    },
+  })
+
+  assert.equal(result.text, 'generated text')
+  assert.equal(result.model, 'test-model')
+  assert.equal(request.body.messages[0].content, 'system text')
+  assert.equal(request.body.messages[1].content, 'user text')
+  assert.equal(request.body.max_tokens, 300)
+  assert.equal(request.init.headers['HTTP-Referer'], 'https://mena.example')
+  assert.equal(request.body.response_format.json_schema.name, 'reply')
+})
+
+test('text adapter normalizes Gemini response content', async () => {
+  let requestBody
+  const result = await generateTextWithProvider({
+    config: textConfig('gemini'),
+    input: {
+      messages: [{ role: 'system', content: 'system' }, { role: 'user', content: 'prompt' }],
+      temperature: 0.5,
+      maxOutputTokens: 100,
+      outputSchema: { name: 'reply', schema: { type: 'OBJECT', properties: { text: { type: 'STRING' } }, required: ['text'] } },
+    },
+    fetcher: async (_url, init) => {
+      requestBody = JSON.parse(init.body)
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Gemini output' }] } }] }))
+    },
+  })
+
+  assert.equal(result.text, 'Gemini output')
+  assert.equal(requestBody.systemInstruction.parts[0].text, 'system')
+  assert.equal(requestBody.generationConfig.responseMimeType, 'application/json')
+})
+
+test('text adapter normalizes Ollama response content', async () => {
+  let requestBody
+  const result = await generateTextWithProvider({
+    config: textConfig('ollama'),
+    input: { messages: [{ role: 'system', content: 'system' }, { role: 'user', content: 'prompt' }], temperature: 0.25, maxOutputTokens: 80 },
+    fetcher: async (_url, init) => {
+      requestBody = JSON.parse(init.body)
+      return new Response(JSON.stringify({ response: 'Ollama output' }))
+    },
+  })
+
+  assert.equal(result.text, 'Ollama output')
+  assert.equal(requestBody.options.num_predict, 80)
+})
+
+test('text adapter retries 429 and maps non-transient provider errors safely', async () => {
+  let calls = 0
+  const retried = await generateTextWithProvider({
+    config: textConfig(),
+    input: { messages: [{ role: 'user', content: 'p' }], temperature: 0, maxOutputTokens: 20 },
+    fetcher: async () => ++calls === 1
+      ? new Response('{}', { status: 429 })
+      : new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] })),
+  })
+  assert.equal(retried.text, 'ok')
+  assert.equal(calls, 2)
+
+  await assert.rejects(
+    generateTextWithProvider({
+      config: textConfig(),
+      input: { messages: [{ role: 'user', content: 'p' }], temperature: 0, maxOutputTokens: 20 },
+      fetcher: async () => new Response('secret provider details', { status: 403 }),
+    }),
+    (error) => error.code === 'AI_CONFIGURATION_ERROR' && !error.message.includes('secret provider details'),
+  )
+})
+
+test('text adapter limits transient retries to two and maps malformed output', async () => {
+  let calls = 0
+  await assert.rejects(
+    generateTextWithProvider({
+      config: textConfig(),
+      input: { messages: [{ role: 'user', content: 'p' }], temperature: 0, maxOutputTokens: 20 },
+      fetcher: async () => { calls += 1; return new Response('{}', { status: 503 }) },
+    }),
+    (error) => error.code === 'AI_PROVIDER_UNAVAILABLE',
+  )
+  assert.equal(calls, 3)
+
+  await assert.rejects(
+    generateTextWithProvider({
+      config: textConfig(),
+      input: { messages: [{ role: 'user', content: 'p' }], temperature: 0, maxOutputTokens: 20 },
+      fetcher: async () => new Response(JSON.stringify({ choices: [] })),
+    }),
+    (error) => error.code === 'AI_MALFORMED_RESPONSE',
+  )
+})
+
+test('text adapter enforces the total timeout', async () => {
+  let calls = 0
+  await assert.rejects(
+    generateTextWithProvider({
+      config: textConfig(),
+      input: { messages: [{ role: 'user', content: 'p' }], temperature: 0, maxOutputTokens: 20 },
+      timeoutMs: 10,
+      fetcher: async () => { calls += 1; throw new DOMException('timeout', 'TimeoutError') },
+    }),
+    (error) => error.code === 'AI_PROVIDER_UNAVAILABLE',
+  )
+  assert.equal(calls, 1)
 })
