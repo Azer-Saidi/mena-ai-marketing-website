@@ -29,7 +29,8 @@ These features are present, but their coverage and quality still need evaluation
 - [x] Compare source revisions at Inbox approval and Calendar approval/handoff. Changed, deleted, unapproved, or expired sources stop approval.
 - [x] Add `ai_runs` records for Post, Reply, and Image generation, linked to saved drafts and usage logs. Records contain model/prompt versions, latency, outcome, validation codes, and safe error codes; they do not store prompts or customer text.
 - [x] Start Build Plan Step 4: route Post and Reply through a shared server-only text-provider interface with a bounded timeout, transient retries, and internal error mapping. Provider selection and model defaults are unchanged.
-- [ ] Complete Step 4's image-provider interface and mock-provider tests; confirm the provider register, terms, field allowlist, and production model pin before a real-data pilot.
+- [x] Add a server-only Cloudflare image-provider interface with a 90-second batch timeout, transient retries, partial-variation handling, and injected mock-fetch tests. The current FLUX.1 schnell model only supports automatic sizing, so ratio-specific dimensions are not claimed.
+- [ ] Add mock-provider tests for the text adapter; confirm the provider register, terms, field allowlist, and production model pin before a real-data pilot.
 - [ ] Define freshness windows and claim-level source references. Current snapshots explicitly say `not_evaluated`; no cutoff is invented because v4 does not specify product, offer, or profile freshness windows.
 - [ ] Design `draft_claims` with owner-scoped access and a retention rule.
 - [ ] Decide and implement `ai_runs` retention. v4 lists 12 months only as an unapproved hypothesis; no cleanup job is configured yet.
@@ -45,4 +46,4 @@ These features are present, but their coverage and quality still need evaluation
 
 ## Next implementation slice
 
-Finish Step 4's image interface and mock tests. Confirm the provider/field-allowlist governance decisions before a real-data pilot. Then build structured output for Reply Bot before claim-level source mapping. Continue on test/consented data only until the legal gate is closed. The AI run migration must be applied before generation routes that require it are used; provider token and cost usage are not recorded because the text adapter does not yet normalize usage.
+Finish Step 4 with text-adapter mock tests and the approved provider/model register. Confirm provider terms and the field allowlist before a real-data pilot. Then build structured output for Reply Bot before claim-level source mapping. Continue on test/consented data only until the legal gate is closed. The AI run migration must be applied before generation routes that require it are used; provider token and cost usage are not recorded because the text adapter does not yet normalize usage.
