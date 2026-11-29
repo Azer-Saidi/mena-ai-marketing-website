@@ -340,6 +340,10 @@ create policy "draft_claims_insert_own"
   on public.draft_claims for insert
   with check (auth.uid() = user_id);
 
+create policy "draft_claims_delete_own"
+  on public.draft_claims for delete
+  using (auth.uid() = user_id);
+
 create policy "approved_offers_select_own" on public.approved_offers for select using (auth.uid() = user_id);
 create policy "approved_offers_insert_own" on public.approved_offers for insert with check (auth.uid() = user_id);
 create policy "approved_offers_update_own" on public.approved_offers for update using (auth.uid() = user_id) with check (auth.uid() = user_id);

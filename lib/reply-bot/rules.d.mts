@@ -1,5 +1,5 @@
 export type DetectedReplyLanguage = 'ar' | 'darija-ar' | 'darija-latn' | 'fr' | 'en'
-export type GroundingWarning = { uncitedPrice: boolean; uncitedStock: boolean; uncitedDelivery: boolean; uncitedOffer: boolean; uncitedStructuredClaim?: boolean }
+export type GroundingWarning = { uncitedPrice: boolean; uncitedStock: boolean; uncitedDelivery: boolean; uncitedOffer: boolean; uncitedStructuredClaim?: boolean; structuredClaimsInvalidated?: boolean }
 export function detectCustomerLanguage(message?: string): DetectedReplyLanguage
 export function formatWorkspaceCurrency(amount: number, currency?: string, locale?: string): string
 export function findUncitedClaims(reply?: string, products?: Array<Record<string, unknown>>, offers?: Array<Record<string, unknown>>, businessContext?: string): GroundingWarning

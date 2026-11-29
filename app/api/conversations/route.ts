@@ -141,7 +141,23 @@ export async function GET(request: Request) {
       throw error
     }
 
-    let filtered = conversations || []
+    const conversationIds = (conversations || []).map((conversation) => conversation.id).filter(Boolean)
+    let claimsByConversation = new Map<string, Array<Record<string, unknown>>>()
+    if (conversationIds.length > 0) {
+      const { data: claims, error: claimsError } = await supabase.from('draft_claims').select('*').eq('user_id', user.id).in('conversation_id', conversationIds)
+      if (claimsError) return NextResponse.json({ error: 'Could not load reply claims. Apply supabase/migrations/20261129_add_reply_draft_claims.sql, then retry.' }, { status: 503 })
+      claimsByConversation = new Map<string, Array<Record<string, unknown>>>()
+      for (const claim of claims || []) {
+        const rows = claimsByConversation.get(claim.conversation_id) || []
+        rows.push(claim)
+        claimsByConversation.set(claim.conversation_id, rows)
+      }
+    }
+
+    let filtered = (conversations || []).map((conversation) => ({
+      ...conversation,
+      draft_claims: claimsByConversation.get(conversation.id) || [],
+    }))
     const { data: expiredOffers } = await supabase.from('approved_offers').select('name, discount, end_date').eq('user_id', user.id).eq('is_approved', true).lt('end_date', new Date().toISOString()).limit(100)
     filtered = filtered.map((conversation) => {
       const expired = expiredOfferWarning(conversation.customer_message || '', conversation.ai_reply || '', expiredOffers || [])

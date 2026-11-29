@@ -61,6 +61,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
 
     const updates: Record<string, unknown> = { updated_at: new Date().toISOString() }
     let event: 'approved' | 'edited' | 'sent' | null = null
+    let invalidateDraftClaims = false
 
     if (body.action === 'edit-conversation') {
       if ((body.customerName !== undefined && typeof body.customerName !== 'string') || (body.customerHandle !== undefined && typeof body.customerHandle !== 'string') || (body.customerMessage !== undefined && typeof body.customerMessage !== 'string') || (body.aiReply !== undefined && typeof body.aiReply !== 'string') || (body.tags !== undefined && (!Array.isArray(body.tags) || body.tags.some((tag) => typeof tag !== 'string')))) return apiError(ApiErrorCode.INVALID_JSON, 400)
@@ -80,6 +81,10 @@ export async function PATCH(request: Request, { params }: RouteContext) {
         const ownerContext = sources.find((source) => source.name === 'Owner-provided context')?.content
         const warnings = findUncitedClaims(editedReply, products, offers, typeof ownerContext === 'string' ? ownerContext : '')
         if (String(existing.reply_tone).toLowerCase() === 'persuasive' && !isPersuasiveClaimAllowed(editedReply, offers)) warnings.uncitedOffer = true
+        if (existing.generated_by) {
+          warnings.structuredClaimsInvalidated = true
+          invalidateDraftClaims = true
+        }
         updates.ai_reply = editedReply || null
         updates.reply_warnings = warnings
         updates.reply_status = Object.values(warnings).some(Boolean) ? 'needs_review' : 'generated'
@@ -108,6 +113,10 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       const ownerContext = sources.find((source) => source.name === 'Owner-provided context')?.content
       const warnings = findUncitedClaims(editedReply, products, offers, typeof ownerContext === 'string' ? ownerContext : '')
       if (String(existing.reply_tone).toLowerCase() === 'persuasive' && !isPersuasiveClaimAllowed(editedReply, offers)) warnings.uncitedOffer = true
+      if (existing.generated_by) {
+        warnings.structuredClaimsInvalidated = true
+        invalidateDraftClaims = true
+      }
       const hasWarnings = Object.values(warnings).some(Boolean)
       const needsReview = hasWarnings || String(existing.reply_language || '').startsWith('darija')
       updates.ai_reply = editedReply
@@ -167,6 +176,10 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       event = 'sent'
     } else if (body.action !== 'edit-conversation' && body.action !== 'claims-confirm') return NextResponse.json({ error: 'Unsupported reply action.' }, { status: 400 })
 
+    if (invalidateDraftClaims) {
+      const { error: claimDeleteError } = await context.supabase.from('draft_claims').delete().eq('user_id', context.user.id).eq('conversation_id', id)
+      if (claimDeleteError) return NextResponse.json({ error: 'Could not invalidate the old claim checks for this edited reply. Retry the edit.' }, { status: 503 })
+    }
     const { data: conversation, error } = await context.supabase.from('conversations').update(updates).eq('id', id).eq('user_id', context.user.id).select('*').single()
     if (error) throw error
     if (body.action === 'claims-confirm' || (body.action === 'approve' && body.claimsReviewed === true)) {
@@ -176,7 +189,9 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     }
     if (event) await audit(context.supabase, context.user.id, id, event, { channel: body.channel || null })
     if (body.action === 'claims-confirm') await audit(context.supabase, context.user.id, id, 'claims_confirmed', { confirmed_at: updates.claims_confirmed_at })
-    return NextResponse.json({ conversation })
+    const { data: draftClaims, error: draftClaimsError } = await context.supabase.from('draft_claims').select('*').eq('user_id', context.user.id).eq('conversation_id', id)
+    if (draftClaimsError) return NextResponse.json({ error: 'Reply saved, but claim evidence could not be refreshed. Reload the Inbox.' }, { status: 503 })
+    return NextResponse.json({ conversation: { ...conversation, draft_claims: draftClaims || [] } })
   } catch {
     return apiError(ApiErrorCode.UPDATE_CONVERSATION_FAILED, 500)
   }

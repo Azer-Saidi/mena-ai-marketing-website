@@ -27,7 +27,7 @@ import { cn } from '@/lib/utils'
 import { useApp } from '@/components/providers'
 import { formatDate, formatDateTime } from '@/lib/format'
 import { resolveApiError, resolveApiWarning } from '@/lib/resolve-api-message'
-import type { TranslationKey } from '@/lib/i18n'
+import type { Lang, TranslationKey } from '@/lib/i18n'
 import { canApproveInboxReply, canCopyInboxReply, shouldDeleteTestData, shouldShowConversation, updateInboxQuery } from '@/lib/inbox/rules.mjs'
 
 type Conversation = {
@@ -44,6 +44,14 @@ type Conversation = {
   reply_tone?: string | null
   reply_sources?: Array<Record<string, unknown>> | null
   reply_warnings?: Record<string, boolean> | null
+  draft_claims?: Array<{
+    id: string
+    claim_text: string
+    claim_type: string
+    claim_status: 'sourced' | 'unsourced' | 'stale' | 'expired'
+    source_table: string
+    source_id: string
+  }> | null
   claims_confirmed?: boolean
   claims_confirmed_at?: string | null
   approved_at?: string | null
@@ -65,6 +73,21 @@ const channelOptions: { id: string; labelKey: TranslationKey }[] = [
   { id: 'messenger', labelKey: 'form.inbox.channel.messenger' },
   { id: 'email', labelKey: 'form.inbox.channel.email' },
 ]
+
+function claimEvidence(claim: NonNullable<Conversation['draft_claims']>[number], sources: Array<Record<string, unknown>>, lang: Lang) {
+  const source = sources.find((item) => item.source_table === claim.source_table && item.source_id === claim.source_id)
+  if (!source) return 'No matching source snapshot'
+  if (claim.source_table === 'products') {
+    const details = [source.price != null ? `${source.price} ${String(source.currency || '')}`.trim() : null,
+      source.stock_count != null ? `stock ${source.stock_count}` : null].filter(Boolean)
+    return [String(source.name || 'Product'), ...details].join(' · ')
+  }
+  if (claim.source_table === 'approved_offers') {
+    return [String(source.name || 'Offer'), source.discount ? String(source.discount) : null,
+      source.end_date ? `ends ${formatDate(String(source.end_date), lang)}` : null].filter(Boolean).join(' · ')
+  }
+  return String(source.name || 'Business profile')
+}
 
 function StatusIcon({ status }: { status: string }) {
   if (status === 'sent') return <Send className="size-3.5" aria-hidden="true" />
@@ -627,6 +650,7 @@ export function InboxView({ initialFilter }: { initialFilter?: string }) {
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 text-xs"><span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1"><StatusIcon status={statusFor(selectedConversation)} />{statusLabel(statusFor(selectedConversation))}</span>{selectedConversation.reply_language && <span className="rounded-full bg-muted px-2.5 py-1">{selectedConversation.reply_language}</span>}{selectedConversation.reply_tone && <span className="rounded-full bg-muted px-2.5 py-1">{selectedConversation.reply_tone}</span>}</div>
+                  {!!selectedConversation.draft_claims?.length && <section aria-label="Claim checks and evidence" className="space-y-2 rounded-xl border border-border bg-background/70 p-3"><h4 className="text-xs font-semibold">Claim checks and evidence</h4>{selectedConversation.draft_claims.map((claim) => <div key={claim.id} className="rounded-lg border border-border/70 p-2.5"><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{claim.claim_type}</span><span className={cn('rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase', claim.claim_status === 'sourced' ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : claim.claim_status === 'unsourced' ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300' : 'bg-red-500/10 text-red-700 dark:text-red-300')}>{claim.claim_status}</span></div><p className="mt-1 text-xs leading-relaxed">{claim.claim_text}</p><p className="mt-1 text-[11px] text-muted-foreground">Source: {claimEvidence(claim, selectedConversation.reply_sources || [], lang)}</p></div>)}</section>}
                   {selectedConversation.expired_offer_warning && <p role="alert" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200"><AlertTriangle className="me-1 inline size-4" />{selectedConversation.expired_offer ? t('form.inbox.expiredOfferWarning', { name: selectedConversation.expired_offer.name, date: formatDate(selectedConversation.expired_offer.end_date, lang) }) : selectedConversation.expired_offer_warning}</p>}
                   {selectedConversation.reply_warnings && Object.values(selectedConversation.reply_warnings).some(Boolean) && <div role="alert" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200"><AlertTriangle className="me-1 inline size-4" />Not found in your catalog. Check before sending.{selectedConversation.claims_confirmed && selectedConversation.claims_confirmed_at && <span className="ms-1">Confirmed {formatDateTime(selectedConversation.claims_confirmed_at, lang)}</span>}{!selectedConversation.claims_confirmed && <button type="button" onClick={() => void replyAction(selectedConversation, 'claims-confirm')} className="ms-2 min-h-10 rounded-md border border-amber-600/40 px-2 font-semibold underline">I checked and confirm</button>}</div>}
                   <section className="grid gap-2"><h4 className="text-xs font-semibold">{t('form.inbox.sourcesWarnings')}</h4><div className="flex flex-wrap gap-1.5">{(selectedConversation.reply_sources || []).map((source, index) => <span key={`${String(source.id || source.name || source.type)}-${index}`} className="rounded-full border border-border bg-background px-2.5 py-1 text-[11px]">{source.type === 'product' ? t('form.inbox.productSource', { name: String(source.name || 'catalog') }) : source.type === 'offer' ? t('form.inbox.offerSource', { name: String(source.name || ''), date: source.end_date ? formatDate(String(source.end_date), lang) : '' }) : source.name === 'Owner-provided context' ? t('form.inbox.businessContext') : t('form.inbox.genericSource', { name: String(source.name || source.type || '') })}</span>)}{selectedConversation.reply_sources?.some((source) => source.type === 'product' && source.price != null) && <span className="rounded-full border border-border bg-background px-2.5 py-1 text-[11px]">{t('form.inbox.priceCatalog')}</span>}{!selectedConversation.reply_sources?.length && <span className="text-xs text-muted-foreground">{t('form.inbox.noSources')}</span>}</div></section>
