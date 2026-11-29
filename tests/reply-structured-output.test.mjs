@@ -12,8 +12,8 @@ import { replySimilarityCases } from './fixtures/reply-similarity-cases.mjs'
 
 const allowedSourceRefs = new Set(['products:product-1'])
 const validReply = (text, claimList = []) => ({ text, language: 'en', claims: claimList })
-const sourcedClaim = { text: 'Price is 20 TND', type: 'price', source_table: 'products', source_id: 'product-1', status: 'sourced' }
-const unsourcedClaim = { text: 'Delivery is free', type: 'delivery', source_table: 'none', source_id: 'none', status: 'unsourced' }
+const sourcedClaim = { text: 'Price is 20 TND', type: 'price', asserted_value: '20 TND', source_table: 'products', source_id: 'product-1', status: 'sourced' }
+const unsourcedClaim = { text: 'Delivery is free', type: 'delivery', asserted_value: 'free delivery', source_table: 'none', source_id: 'none', status: 'unsourced' }
 
 test('multilingual synthetic set calibrates duplicate threshold without accepting polarity reversals', () => {
   const outcomes = replySimilarityCases.map((example) => ({
@@ -32,6 +32,7 @@ test('reply JSON schema requests all machine-checkable draft fields', () => {
   const schema = buildReplySetJsonSchema(3, 'en')
   assert.equal(schema.properties.replies.type, 'array')
   assert.deepEqual(schema.properties.replies.items.required, ['text', 'language', 'claims'])
+  assert.deepEqual(schema.properties.replies.items.properties.claims.items.required, ['text', 'type', 'asserted_value', 'source_table', 'source_id', 'status'])
 })
 
 test('strict parser accepts distinct replies with sourced and unsourced claims', () => {

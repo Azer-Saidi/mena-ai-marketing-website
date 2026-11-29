@@ -9,6 +9,7 @@ import { enforceIpRateLimit, enforceUserRateLimit } from '@/lib/rate-limit'
 import { enforceReplySafety, filterActiveOffers, findExpiredOfferMention, findUncitedClaims, isPersuasiveClaimAllowed } from '@/lib/reply-bot/rules.mjs'
 import { suggestCurrencyForCountry } from '@/lib/business-profile/constants'
 import { formatGroundedBusinessContext } from '@/lib/ai/business-context'
+import { verifyReplyClaimValues } from '@/lib/ai/claim-value-check.mjs'
 import { finishAiRun, startAiRun } from '@/lib/ai/run-tracking'
 import { generateText } from '@/lib/ai/text-provider'
 import { buildReplySetJsonSchema, parseReplySetWithRepair, REPLY_SCHEMA_VERSION, type ReplyDraft } from '@/lib/ai/reply-schema.mjs'
@@ -164,7 +165,7 @@ export async function POST(request: Request) {
     { role: 'user' as const, content: prompt },
   ]
   const replyJsonSchema = buildReplySetJsonSchema(count, language)
-  const outputSchema = { name: 'mena_reply_set_v1', schema: replyJsonSchema, strict: true }
+  const outputSchema = { name: 'mena_reply_set_v2', schema: replyJsonSchema, strict: true }
   const allowedSourceRefs = new Set([
     ...products.map((product) => `products:${product.id}`),
     ...activeOffers.map((offer) => `approved_offers:${offer.id}`),
@@ -176,7 +177,7 @@ export async function POST(request: Request) {
     ownerId: user.id,
     workflow: 'generate_reply',
     provider,
-    promptVersion: 'reply-grounded-context-v2',
+    promptVersion: 'reply-grounded-context-v3',
     schemaVersion: REPLY_SCHEMA_VERSION,
   })
   if (runCreation.error || !runCreation.id) {
@@ -272,7 +273,11 @@ export async function POST(request: Request) {
   )
   if (selectedProductHasUnknownStock) replies = replies.map((reply) => removeUnknownStockFollowUpPromises(reply, language))
   replies = replies.map((reply) => enforceReplySafety(reply, { tone, language, activeOffers, allOffers, now }))
-  replyDrafts = replyDrafts.map((draft, index) => ({ ...draft, text: replies[index] }))
+  replyDrafts = replyDrafts.map((draft, index) => ({
+    ...draft,
+    text: replies[index],
+    claims: verifyReplyClaimValues(draft.claims, { products, offers: activeOffers, reply: replies[index] }),
+  }))
 
   const replySources = [
     ...products.map((product) => ({ type: 'product', source_table: 'products', source_id: product.id, source_revision_at: product.updated_at, captured_at: contextCapturedAt, freshness_status: 'not_evaluated', id: product.id, name: product.name, price: product.price, currency: product.currency || workspaceCurrency, stock_count: product.stock_count })),
@@ -282,7 +287,7 @@ export async function POST(request: Request) {
   ]
   const replyRows = replies.map((reply, index) => {
     const warnings = findUncitedClaims(reply, products.map((product) => ({ ...product, currency: product.currency || workspaceCurrency })), activeOffers, businessContext)
-    if (replyDrafts[index].claims.some((claim) => claim.status === 'unsourced')) warnings.uncitedStructuredClaim = true
+    if (replyDrafts[index].claims.some((claim) => claim.source_status === 'unsourced' || (claim.value_check_status !== 'verified' && claim.value_check_status !== 'not_applicable'))) warnings.uncitedStructuredClaim = true
     if (persuasive && !isPersuasiveClaimAllowed(reply, activeOffers)) warnings.uncitedOffer = true
     const hasWarnings = Object.values(warnings).some(Boolean)
     const needsReview = hasWarnings || customerLanguage.startsWith('darija')
@@ -326,9 +331,11 @@ export async function POST(request: Request) {
       claim_index: claimIndex,
       claim_text: claim.text,
       claim_type: claim.type,
+      asserted_value: claim.asserted_value,
+      value_check_status: claim.value_check_status || 'pending',
       source_table: claim.source_table,
       source_id: claim.source_id,
-      claim_status: claim.status,
+      claim_status: claim.source_status || claim.status,
       checker_version: REPLY_SCHEMA_VERSION,
     }))
   })
@@ -341,7 +348,7 @@ export async function POST(request: Request) {
         status: 'completed', modelVersion: model, latencyMs: Date.now() - generationStartedAt,
         outputCount: replies.length, validationCodes: [...validationCodes, 'reply_claims_save_failed'], resultSaved: false,
       })
-      return apiError(ApiErrorCode.SAVE_CONVERSATION_FAILED, 503, undefined, 'Apply the draft claims migration, then try again.')
+      return apiError(ApiErrorCode.SAVE_CONVERSATION_FAILED, 503, undefined, 'Apply supabase/migrations/20261129_add_reply_draft_claims.sql and 20261129_add_claim_value_checks.sql, then try again.')
     }
   }
 
@@ -530,6 +537,7 @@ function buildReplyPrompt({
     '',
     'For each reply, return its language and a list of factual claims.',
     'For every factual claim, use a source table and exact record ID from the supplied owner-scoped context when supported. Otherwise set status to unsourced and both source fields to "none".',
+    'For price claims, asserted_value must be the exact catalog amount and currency (for example "200 TND"); for stock use "in_stock" or "out_of_stock"; for discount copy the exact approved offer discount; for offer dates use the source ISO date. Set asserted_value to null when the exact value cannot be represented safely; these claims will require owner review.',
     'Return JSON only in the reply-set schema. Do not include markdown, separators, headings, or text outside the JSON object.',
   ]
     .filter(Boolean)

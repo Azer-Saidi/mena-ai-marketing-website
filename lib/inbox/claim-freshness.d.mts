@@ -1,6 +1,7 @@
 export type DraftClaimStatus = 'sourced' | 'unsourced' | 'stale' | 'expired'
 export type DraftClaimRecord = {
   claim_status: DraftClaimStatus
+  value_check_status?: 'verified' | 'mismatch' | 'manual_review' | 'not_applicable' | 'pending'
   source_table: string
   source_id: string
   checked_at?: string

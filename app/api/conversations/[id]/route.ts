@@ -184,7 +184,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     if (error) throw error
     if (body.action === 'claims-confirm' || (body.action === 'approve' && body.claimsReviewed === true)) {
       const confirmedAt = body.action === 'claims-confirm' ? String(updates.claims_confirmed_at) : new Date().toISOString()
-      const { error: claimConfirmError } = await context.supabase.from('draft_claims').update({ confirmed_at: confirmedAt, confirmed_by: context.user.id }).eq('user_id', context.user.id).eq('conversation_id', id).eq('claim_status', 'unsourced')
+      const { error: claimConfirmError } = await context.supabase.from('draft_claims').update({ confirmed_at: confirmedAt, confirmed_by: context.user.id }).eq('user_id', context.user.id).eq('conversation_id', id).or('claim_status.eq.unsourced,value_check_status.in.(manual_review,pending)')
       if (claimConfirmError) return NextResponse.json({ error: 'The reply was saved, but claim confirmation could not be recorded. Retry the confirmation.' }, { status: 503 })
     }
     if (event) await audit(context.supabase, context.user.id, id, event, { channel: body.channel || null })

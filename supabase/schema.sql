@@ -82,6 +82,8 @@ create table if not exists public.draft_claims (
   claim_index integer not null check (claim_index >= 0),
   claim_text text not null check (char_length(btrim(claim_text)) between 1 and 500),
   claim_type text not null check (claim_type in ('price', 'date', 'stock', 'delivery', 'discount', 'guarantee', 'other')),
+  asserted_value text,
+  value_check_status text not null default 'pending' check (value_check_status in ('verified', 'mismatch', 'manual_review', 'not_applicable', 'pending')),
   source_table text not null check (source_table in ('products', 'approved_offers', 'business_profiles', 'none')),
   source_id text not null,
   claim_status text not null check (claim_status in ('sourced', 'unsourced', 'stale', 'expired')),

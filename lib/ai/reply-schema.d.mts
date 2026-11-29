@@ -1,9 +1,12 @@
 export type ReplyClaim = {
   text: string
   type: 'price' | 'date' | 'stock' | 'delivery' | 'discount' | 'guarantee' | 'other'
+  asserted_value: string | null
   source_table: 'products' | 'approved_offers' | 'business_profiles' | 'none'
   source_id: string
   status: 'sourced' | 'unsourced'
+  value_check_status?: 'verified' | 'mismatch' | 'manual_review' | 'not_applicable'
+  source_status?: 'sourced' | 'unsourced'
 }
 
 export type ReplyDraft = {
@@ -16,7 +19,7 @@ export class ReplySchemaError extends Error {
   code: string
 }
 
-export const REPLY_SCHEMA_VERSION: 'reply-v1'
+export const REPLY_SCHEMA_VERSION: 'reply-v2'
 export const REPLY_SIMILARITY_THRESHOLD: number
 export function calculateReplySimilarity(left: string, right: string): number
 

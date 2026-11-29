@@ -39,4 +39,6 @@ test('owner confirmation only clears the unsourced claim review gate', () => {
   assert.equal(hasUnconfirmedUnsourcedClaims(unsourced, false), true)
   assert.equal(hasUnconfirmedUnsourcedClaims(unsourced, true), false)
   assert.equal(hasUnconfirmedUnsourcedClaims([claim({ claim_status: 'stale' })], true), false)
+  assert.equal(hasUnconfirmedUnsourcedClaims([claim({ value_check_status: 'manual_review' })], false), true)
+  assert.equal(hasBlockingDraftClaims([claim({ value_check_status: 'mismatch' })]), true)
 })
