@@ -10,6 +10,7 @@ import { enforceReplySafety, filterActiveOffers, findExpiredOfferMention, findUn
 import { suggestCurrencyForCountry } from '@/lib/business-profile/constants'
 import { formatGroundedBusinessContext } from '@/lib/ai/business-context'
 import { completeOfferEndDateClaims, verifyReplyClaimValues } from '@/lib/ai/claim-value-check.mjs'
+import { redactCustomerText } from '@/lib/ai/redact-customer-text.mjs'
 import { finishAiRun, startAiRun } from '@/lib/ai/run-tracking'
 import { generateText } from '@/lib/ai/text-provider'
 import { buildReplySetJsonSchema, parseReplySetWithRepair, REPLY_SCHEMA_VERSION, type ReplyDraft } from '@/lib/ai/reply-schema.mjs'
@@ -45,6 +46,7 @@ export async function POST(request: Request) {
   }
 
   const customerMessage = body.customerMessage?.trim()
+  const customerMessageRedaction = customerMessage ? redactCustomerText(customerMessage) : { text: '', redactedCategories: [] }
   const tone = body.tone?.trim() || 'Friendly'
   const language = normalizeReplyLanguage(body.language)
   const businessContext = body.businessContext?.trim() || ''
@@ -147,7 +149,7 @@ export async function POST(request: Request) {
   const contextCapturedAt = new Date().toISOString()
 
   const prompt = buildReplyPrompt({
-    customerMessage,
+    customerMessage: customerMessageRedaction.text,
     tone,
     language,
     businessContext,
@@ -313,6 +315,7 @@ export async function POST(request: Request) {
   const { data: replyRecords, error: saveError } = await supabase.from('conversations').insert(replyRows).select('*')
   const validationCodes = [...new Set([
     ...(schemaRepairAttempted ? ['reply_schema_repaired'] : []),
+    ...customerMessageRedaction.redactedCategories.map((category) => `customer_${category}`),
     ...replyRows.flatMap((row) => Object.entries(row.reply_warnings).filter(([, flagged]) => flagged).map(([code]) => code)),
   ])]
   if (saveError) {

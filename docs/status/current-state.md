@@ -1,6 +1,6 @@
 # MENA AI Current-State Register
 
-**Reviewed:** 2026-11-28
+**Reviewed:** 2026-11-29
 **Basis:** Static repository inspection for Build Plan Step 1. This describes code and checked-in SQL only. Production Supabase migration state, live provider terms, Vercel environment values, and real-user behavior were not queried.
 
 ## Executive status
@@ -19,13 +19,13 @@ Several Phase 1 foundations are now present in code: structured business-context
 | Campaign briefs | Existing | `campaigns` table and APIs/UI in `app/api/campaigns/` and `components/dashboard/campaign-briefs.tsx`. Campaign records do not have a test/live source flag. |
 | Post Generator | Existing, improve | Provider-specific generation lives in `app/api/generate-post/route.ts`; campaign context and `posts.source_snapshot` are recorded. No claim extraction/checking or claim-level source mapping is present. |
 | Visual AI Studio | Existing, improve | `app/api/generate-image/route.ts` calls Cloudflare image generation and tracks image usage/run metadata. Generated images are returned to the client; this route does not save them to the library. |
-| Reply Bot | Existing, structured output in progress | `app/api/generate-reply/route.ts` loads owner-scoped catalog/offers and requests `reply-v1` JSON with text, language, and typed claims. A strict parser checks count, shape, distinctness, and owner-scoped source IDs; it allows one repair attempt. Existing deterministic claim warnings still guard approval. Model claim details are returned to the client but not persisted until the later claim-checker step. |
+| Reply Bot | Existing, grounded claims and PII minimization in progress | `app/api/generate-reply/route.ts` loads owner-scoped catalog/offers and requests `reply-v2` JSON with explicit asserted values. Strict parsing checks shape, source IDs, and distinctness; claims are checked, persisted, and used to guard approval. Common customer emails, phone numbers, labeled addresses, and order references are redacted from model input; pattern coverage needs further labeled review. |
 | Client Inbox | Existing, improve | `components/dashboard/inbox-view.tsx`, `app/api/conversations/`, and `reply_audit_events`. Test conversations are hidden by default in the Inbox. Generated replies require server-side approval before copy/mark-sent. |
 | Content Calendar | Existing, improve | Calendar APIs operate on `posts`; past scheduling dates are rejected. The API checks source revisions for approval, handoff, and published status. State transitions are not yet a single explicit state machine, and post state changes do not have a complete audit trail. |
 | WhatsApp Web extension | Existing, limited | `extension/contents/whatsapp-reply.tsx` reads the latest incoming message in the open chat. `extension/background.ts` sends that message to `/api/generate-reply` with preferences and credentials for the signed-in MENA AI site. It can insert a selected draft; it does not send messages. |
 | RAG / vector search | Missing | No `pgvector`, knowledge-source/chunk tables, or retrieval code found. |
 | Business Brain / `business_facts` | Missing | No confirmed/inferred/rejected business-fact store or owner management UI found. |
-| `draft_claims` | Missing | No row per factual claim or source-to-claim linkage exists. |
+| `draft_claims` | Implemented in code; founder confirmed migration applied | Reply generation persists typed/value-checked claims with source references and owner-scoped RLS. Approval rechecks revisions and expiry. |
 | `ai_runs` | Implemented in code; deployment unverified | Migration and owner RLS are in `supabase/migrations/20261124_add_ai_run_tracking.sql`; Post, Reply, and Image routes create/update runs. It stores safe metadata, not prompts/customer text. Token/cost metrics are not populated, and no retention cleanup is configured. |
 | Agents / n8n | Missing | No agent tool runner, action-proposal workflow, n8n config, or queue/scheduler integration found. |
 
@@ -43,6 +43,7 @@ The checked-in schema has a user-creation trigger and the rate-limit RPC. Releva
 - Image generation now calls the server-only Cloudflare boundary in `lib/ai/image-provider.ts`; the route keeps quotas and usage logging. The interface supports count and `auto` size. The configured FLUX.1 schnell model does not accept dimensions, so exact aspect-ratio generation is not claimed. Mock-fetch tests cover success, retries, partial variations, and safe error mapping.
 - Provider credentials are read server-side from environment variables. The checked-in defaults include model aliases; pinning and provider terms have not been verified.
 - The WhatsApp extension sends the current incoming message text to the selected MENA AI server. No full conversation history is sent by the extension code inspected.
+- Reply Bot redacts common customer identifiers from the model-bound message and records redaction category codes only in `ai_runs.validation_codes`. Original message retention follows the existing privacy-mode and retention settings; redaction does not replace those controls.
 - `ai_runs` avoids storing prompt/customer text. `usage_logs` has token columns, but the current provider paths do not normalize or populate provider token/cost usage.
 - The current context formatter is an allowlisted serializer. Data loading and retention enforcement remain distributed across route handlers; it is not yet a complete shared Context Builder.
 
@@ -59,4 +60,4 @@ The repository contains rule tests for Visuals, Reply Bot, Inbox, and Calendar u
 
 ## Recommended next implementation slice
 
-Reply Bot uses `reply-v2` claims with explicit asserted values. The 15-pair multilingual duplicate fixture calibrates lexical threshold at 0.7; it is not a live-model evaluation. An 18-case synthetic English/French/Arabic fixture tests deterministic claim checking. The Groq-only live evaluation harness now has ten synthetic cases and supports selecting failed cases with `--case`. The latest live run passed its first seven cases (8/8 expected facts), including Tunisian Arabizi, then received one HTTP 400 and two HTTP 429 provider failures. The remaining cases are unscored; this is not a complete release baseline. Rerun only those cases after checking Groq access/rate limits. Defer RAG until a consented owner-document set demonstrates unanswered questions outside structured data. Do not expand to autonomous agents or n8n before the Step 8 baseline and required governance gates are complete.
+Reply Bot uses `reply-v2` claims with explicit asserted values. Its ten-case synthetic Groq benchmark has completed across runs; the successful results had full precision and recall, including multi-fact, Arabizi, and offer-expiry cases. This small set is not a production release gate and still needs native language review. Step 9 has started: common customer identifiers are redacted from Reply Bot model input, but the full per-workflow field allowlist, labeled multilingual redaction measurement, and prompt-minimization checks remain open. Defer RAG until a consented owner-document set demonstrates unanswered questions outside structured data. Do not expand to autonomous agents or n8n before Step 9's governance gates are complete.
