@@ -39,6 +39,11 @@ test('French stock negation and localized offer dates are verified from the repl
     language: 'fr',
     reply: "Le produit Bex n'est pas disponible pour le moment.",
   }).value_check_status, 'verified')
+  assert.equal(verifyClaimValue(frenchStock, {
+    products,
+    language: 'fr',
+    reply: "Non, le Bex n'est pas en stock pour le moment.",
+  }).value_check_status, 'verified')
 
   const offerDate = {
     status: 'sourced', type: 'date', source_table: 'approved_offers', source_id: 'o1', asserted_value: '2026-11-30',
