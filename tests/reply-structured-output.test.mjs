@@ -32,6 +32,8 @@ test('reply JSON schema requests all machine-checkable draft fields', () => {
   const schema = buildReplySetJsonSchema(3, 'en')
   assert.equal(schema.properties.replies.type, 'array')
   assert.deepEqual(schema.properties.replies.items.required, ['text', 'language', 'claims'])
+  assert.match(schema.properties.replies.items.properties.claims.description, /every factual statement/i)
+  assert.match(schema.properties.replies.items.properties.claims.description, /offer end date/i)
   assert.deepEqual(schema.properties.replies.items.properties.claims.items.required, ['text', 'type', 'asserted_value', 'source_table', 'source_id', 'status'])
 })
 
