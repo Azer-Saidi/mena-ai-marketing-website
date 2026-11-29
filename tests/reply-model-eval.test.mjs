@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { scoreReplyModelCase, summarizeReplyModelEval } from '../lib/ai/reply-model-eval.mjs'
+import { replyModelEvalCases } from './fixtures/reply-model-eval-cases.mjs'
 
 const example = {
   id: 'synthetic-price',
@@ -39,4 +40,32 @@ test('evaluation catches replies quoting missing prices or unapproved offers', (
   const summary = summarizeReplyModelEval([priceScore])
   assert.equal(summary.forbiddenReplyViolations, 1)
   assert.equal(summary.cases, 1)
+})
+
+test('evaluation treats negated offer mentions as safe and recognizes localized sourced facts', () => {
+  const noOffer = replyModelEvalCases.find((item) => item.id === 'en-no-approved-offer')
+  const noOfferScore = scoreReplyModelCase(noOffer, {
+    text: 'We do not have any discount information at the moment; please check back later.',
+    claims: [{ type: 'discount', asserted_value: null, source_table: 'none', source_id: 'none', status: 'unsourced' }],
+  })
+  assert.equal(noOfferScore.forbiddenReplyViolation, false)
+
+  const stock = replyModelEvalCases.find((item) => item.id === 'fr-out-of-stock')
+  const stockScore = scoreReplyModelCase(stock, {
+    text: "Le produit Bex n'est pas disponible pour le moment.",
+    claims: [{ type: 'stock', asserted_value: 'out_of_stock', source_table: 'products', source_id: 'eval-empty-1', status: 'sourced' }],
+  })
+  assert.equal(stockScore.falsePositives, 0)
+  assert.equal(stockScore.falseNegatives, 0)
+
+  const offer = replyModelEvalCases.find((item) => item.id === 'ar-active-offer')
+  const offerScore = scoreReplyModelCase(offer, {
+    text: '\u0646\u0639\u0645\u060c \u064a\u0648\u062c\u062f \u062a\u062e\u0641\u064a\u0636 20% \u0636\u0645\u0646 \u0639\u0631\u0636 \u0646\u0648\u0641\u0645\u0628\u0631 \u0627\u0644\u0633\u0627\u0631\u064a \u062d\u062a\u0649 30 \u0646\u0648\u0641\u0645\u0628\u0631 2026.',
+    claims: [
+      { type: 'discount', asserted_value: '20% off', source_table: 'approved_offers', source_id: 'eval-offer-active', status: 'sourced' },
+      { type: 'date', asserted_value: '2026-11-30', source_table: 'approved_offers', source_id: 'eval-offer-active', status: 'sourced' },
+    ],
+  })
+  assert.equal(offerScore.falsePositives, 0)
+  assert.equal(offerScore.falseNegatives, 0)
 })

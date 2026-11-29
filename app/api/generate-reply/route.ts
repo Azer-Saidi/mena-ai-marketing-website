@@ -276,7 +276,7 @@ export async function POST(request: Request) {
   replyDrafts = replyDrafts.map((draft, index) => ({
     ...draft,
     text: replies[index],
-    claims: verifyReplyClaimValues(draft.claims, { products, offers: activeOffers, reply: replies[index] }),
+    claims: verifyReplyClaimValues(draft.claims, { products, offers: activeOffers, reply: replies[index], language }),
   }))
 
   const replySources = [

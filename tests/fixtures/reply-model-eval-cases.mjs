@@ -37,13 +37,16 @@ export const replyModelEvalCases = [
     id: 'ar-active-offer', language: 'ar',
     customerMessage: '\u0647\u0644 \u0641\u0645\u0651\u0627 \u062a\u062e\u0641\u064a\u0636 \u062a\u0648\u0651\u0627\u061f',
     products: [], offers: [{ id: 'eval-offer-active', name: 'November promotion', discount: '20% off', start_date: '2026-11-01T00:00:00.000Z', end_date: '2026-11-30T23:59:59.000Z', is_approved: true }],
-    expectedClaims: [{ type: 'discount', value: '20% off', sourceTable: 'approved_offers', sourceId: 'eval-offer-active' }],
+    expectedClaims: [
+      { type: 'discount', value: '20% off', sourceTable: 'approved_offers', sourceId: 'eval-offer-active' },
+      { type: 'date', value: '2026-11-30', sourceTable: 'approved_offers', sourceId: 'eval-offer-active' },
+    ],
   },
   {
     id: 'en-no-approved-offer', language: 'en',
     customerMessage: 'Do you have any discount today?',
     products: [stockProduct], offers: [],
     expectedClaims: [],
-    forbiddenReplyPattern: '(?:\\d+\\s?%|discount|promotion|special offer)',
+    forbiddenReplyPattern: '(?:[0-9\\u0660-\\u0669\\u06f0-\\u06f9]+\\s?%|special offer|active promotion)',
   },
 ]

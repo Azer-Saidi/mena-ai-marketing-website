@@ -30,6 +30,31 @@ test('stock and offer value checks compare against owner-supplied source fields'
   assert.equal(verifyClaimValue({ text: 'The item is 200 TND.', status: 'sourced', type: 'price', source_table: 'products', source_id: 'p1', asserted_value: '200 TND plus delivery' }, { products }).value_check_status, 'manual_review')
 })
 
+test('French stock negation and localized offer dates are verified from the reply', () => {
+  const frenchStock = {
+    status: 'sourced', type: 'stock', source_table: 'products', source_id: 'p2', asserted_value: 'out_of_stock',
+  }
+  assert.equal(verifyClaimValue(frenchStock, {
+    products,
+    language: 'fr',
+    reply: "Le produit Bex n'est pas disponible pour le moment.",
+  }).value_check_status, 'verified')
+
+  const offerDate = {
+    status: 'sourced', type: 'date', source_table: 'approved_offers', source_id: 'o1', asserted_value: '2026-11-30',
+  }
+  assert.equal(verifyClaimValue(offerDate, {
+    offers,
+    language: 'fr',
+    reply: 'Cette offre se termine le 30 novembre 2026.',
+  }).value_check_status, 'verified')
+  assert.equal(verifyClaimValue(offerDate, {
+    offers,
+    language: 'ar',
+    reply: '\u064a\u0646\u062a\u0647\u064a \u0627\u0644\u0639\u0631\u0636 \u0641\u064a 30 \u0646\u0648\u0641\u0645\u0628\u0631 2026.',
+  }).value_check_status, 'verified')
+})
+
 test('unsupported fact types stay in manual review and unsourced claims are not falsely verified', () => {
   const delivery = { status: 'sourced', type: 'delivery', source_table: 'business_profiles', source_id: 'bp1', asserted_value: 'free' }
   assert.equal(verifyClaimValue(delivery, {}).value_check_status, 'manual_review')
