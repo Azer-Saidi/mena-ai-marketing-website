@@ -236,7 +236,7 @@ test('text adapter classifies bad requests and logs only safe upstream diagnosti
   )
 })
 
-test('text adapter falls back to JSON object mode only when the provider rejects the schema', async () => {
+test('text adapter falls back to JSON object mode after structured-output rejection', async () => {
   const requestFormats = []
   let calls = 0
   const result = await generateTextWithProvider({
@@ -259,6 +259,25 @@ test('text adapter falls back to JSON object mode only when the provider rejects
   assert.equal(requestFormats[0].type, 'json_schema')
   assert.deepEqual(requestFormats[1], { type: 'json_object' })
   assert.equal(result.text, '{"text":"ok"}')
+
+  let genericRejectionCalls = 0
+  const genericRejectionResult = await generateTextWithProvider({
+    config: textConfig('groq'),
+    input: {
+      messages: [{ role: 'user', content: 'Return JSON.' }],
+      temperature: 0.2,
+      maxOutputTokens: 50,
+      outputSchema: { name: 'test_reply', strict: true, schema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'], additionalProperties: false } },
+    },
+    fetcher: async (_url, init) => {
+      genericRejectionCalls += 1
+      if (genericRejectionCalls === 1) return new Response(JSON.stringify({ error: { message: 'Request rejected.' } }), { status: 400 })
+      assert.deepEqual(JSON.parse(init.body).response_format, { type: 'json_object' })
+      return new Response(JSON.stringify({ choices: [{ message: { content: '{"text":"recovered"}' } }] }))
+    },
+  })
+  assert.equal(genericRejectionCalls, 2)
+  assert.equal(genericRejectionResult.text, '{"text":"recovered"}')
 })
 
 test('text adapter limits transient retries to two and maps malformed output', async () => {
