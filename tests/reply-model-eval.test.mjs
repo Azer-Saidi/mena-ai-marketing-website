@@ -69,3 +69,18 @@ test('evaluation treats negated offer mentions as safe and recognizes localized 
   assert.equal(offerScore.falsePositives, 0)
   assert.equal(offerScore.falseNegatives, 0)
 })
+
+test('evaluation summary counts a schema failure without stopping the remaining cases', () => {
+  const failedCase = {
+    ...scoreReplyModelCase(example, { text: '', claims: [] }),
+    schemaValid: false,
+  }
+  const successfulCase = scoreReplyModelCase(example, {
+    text: 'The price is 200 TND.',
+    claims: [{ text: 'The price is 200 TND.', type: 'price', asserted_value: '200 TND', source_table: 'products', source_id: 'p1', status: 'sourced' }],
+  })
+  const summary = summarizeReplyModelEval([failedCase, successfulCase])
+  assert.equal(summary.schemaFailures, 1)
+  assert.equal(summary.cases, 2)
+  assert.equal(summary.truePositives, 1)
+})

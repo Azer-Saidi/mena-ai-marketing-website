@@ -1,4 +1,4 @@
-import { buildReplySetJsonSchema, parseReplySetWithRepair } from '../lib/ai/reply-schema.mjs'
+import { buildReplySetJsonSchema, parseReplySetWithRepair, ReplySchemaError } from '../lib/ai/reply-schema.mjs'
 import { generateTextWithProvider } from '../lib/ai/text-provider-core.mjs'
 import { scoreReplyModelCase, summarizeReplyModelEval } from '../lib/ai/reply-model-eval.mjs'
 import { replyModelEvalCases } from '../tests/fixtures/reply-model-eval-cases.mjs'
@@ -87,14 +87,26 @@ async function generate(example) {
 
 const detailedResults = []
 for (const example of replyModelEvalCases) {
-  const draft = await generate(example)
-  const score = scoreReplyModelCase(example, draft)
-  detailedResults.push({
-    ...score,
-    language: example.language,
-    reply: draft.text,
-    claims: draft.claims.map((claim) => ({ type: claim.type, asserted_value: claim.asserted_value, source_table: claim.source_table, source_id: claim.source_id, status: claim.status })),
-  })
+  try {
+    const draft = await generate(example)
+    const score = scoreReplyModelCase(example, draft)
+    detailedResults.push({
+      ...score,
+      language: example.language,
+      reply: draft.text,
+      claims: draft.claims.map((claim) => ({ type: claim.type, asserted_value: claim.asserted_value, source_table: claim.source_table, source_id: claim.source_id, status: claim.status })),
+    })
+  } catch (error) {
+    if (!(error instanceof ReplySchemaError)) throw error
+    detailedResults.push({
+      ...scoreReplyModelCase(example, { text: '', claims: [] }),
+      schemaValid: false,
+      language: example.language,
+      reply: null,
+      claims: [],
+      errorCode: error.code,
+    })
+  }
   console.log(JSON.stringify(detailedResults.at(-1)))
 }
 
