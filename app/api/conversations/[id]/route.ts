@@ -6,6 +6,7 @@ import { isSupabaseConfigured } from '@/lib/supabase/config'
 import { findUncitedClaims, isPersuasiveClaimAllowed } from '@/lib/reply-bot/rules.mjs'
 import { canApproveInboxReply, expiredOfferWarning } from '@/lib/inbox/rules.mjs'
 import { checkSourceFreshness, type SourceReference } from '@/lib/ai/source-freshness'
+import { hasBlockingDraftClaims, hasUnconfirmedUnsourcedClaims, reconcileDraftClaims } from '@/lib/inbox/claim-freshness.mjs'
 
 type RouteContext = { params: Promise<{ id: string }> }
 
@@ -126,7 +127,17 @@ export async function PATCH(request: Request, { params }: RouteContext) {
         const sources = Array.isArray(existing.reply_sources) ? existing.reply_sources as SourceReference[] : []
         const freshness = await checkSourceFreshness(context.supabase, context.user.id, sources)
         if (freshness.error) return NextResponse.json({ error: 'Could not verify the source records for this reply. Apply supabase/migrations/20261124_add_offer_revision_tracking.sql and retry.' }, { status: 503 })
-        if (freshness.stale.length) return NextResponse.json({ error: 'A product, offer, profile, or campaign changed after this reply was drafted. Generate a fresh reply before approving it.' }, { status: 409 })
+        const { data: storedClaims, error: claimsError } = await context.supabase.from('draft_claims').select('*').eq('user_id', context.user.id).eq('conversation_id', id)
+        if (claimsError) return NextResponse.json({ error: 'Could not verify this reply’s claims. Apply supabase/migrations/20261129_add_reply_draft_claims.sql and retry.' }, { status: 503 })
+        const checkedAt = new Date()
+        const checkedClaims = reconcileDraftClaims(storedClaims || [], freshness.sources, checkedAt)
+        const changedClaims = checkedClaims.filter((claim, index) => claim.claim_status !== storedClaims?.[index]?.claim_status || claim.checked_at !== storedClaims?.[index]?.checked_at)
+        for (const claim of changedClaims) {
+          const { error } = await context.supabase.from('draft_claims').update({ claim_status: claim.claim_status, checked_at: claim.checked_at }).eq('id', claim.id).eq('user_id', context.user.id)
+          if (error) return NextResponse.json({ error: 'Could not save the latest claim check. Try again.' }, { status: 503 })
+        }
+        if (hasBlockingDraftClaims(checkedClaims) || freshness.stale.length) return NextResponse.json({ error: 'A claim source changed, disappeared, or expired after this reply was drafted. Generate a fresh reply before approving it.' }, { status: 409 })
+        if (hasUnconfirmedUnsourcedClaims(checkedClaims, existing.claims_confirmed === true || body.claimsReviewed === true)) return NextResponse.json({ error: 'Review and confirm the unsupported claims before approving this reply.' }, { status: 400 })
         updates.reply_sources = freshness.sources
       }
       const { data: expiredOffers } = await context.supabase.from('approved_offers').select('name, discount, end_date, is_approved').eq('user_id', context.user.id).eq('is_approved', true).lt('end_date', new Date().toISOString()).limit(100)
@@ -158,6 +169,11 @@ export async function PATCH(request: Request, { params }: RouteContext) {
 
     const { data: conversation, error } = await context.supabase.from('conversations').update(updates).eq('id', id).eq('user_id', context.user.id).select('*').single()
     if (error) throw error
+    if (body.action === 'claims-confirm' || (body.action === 'approve' && body.claimsReviewed === true)) {
+      const confirmedAt = body.action === 'claims-confirm' ? String(updates.claims_confirmed_at) : new Date().toISOString()
+      const { error: claimConfirmError } = await context.supabase.from('draft_claims').update({ confirmed_at: confirmedAt, confirmed_by: context.user.id }).eq('user_id', context.user.id).eq('conversation_id', id).eq('claim_status', 'unsourced')
+      if (claimConfirmError) return NextResponse.json({ error: 'The reply was saved, but claim confirmation could not be recorded. Retry the confirmation.' }, { status: 503 })
+    }
     if (event) await audit(context.supabase, context.user.id, id, event, { channel: body.channel || null })
     if (body.action === 'claims-confirm') await audit(context.supabase, context.user.id, id, 'claims_confirmed', { confirmed_at: updates.claims_confirmed_at })
     return NextResponse.json({ conversation })

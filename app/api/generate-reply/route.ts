@@ -280,8 +280,9 @@ export async function POST(request: Request) {
     ...(businessContext ? [{ type: 'business_context', source_table: null, source_id: null, captured_at: contextCapturedAt, freshness_status: 'owner_input', name: 'Owner-provided context', content: businessContext }] : []),
     ...activeOffers.map((offer) => ({ type: 'offer', source_table: 'approved_offers', source_id: offer.id, source_revision_at: offer.updated_at, captured_at: contextCapturedAt, freshness_status: 'not_evaluated', id: offer.id, name: offer.name, discount: offer.discount, end_date: offer.end_date, is_approved: true })),
   ]
-  const replyRows = replies.map((reply) => {
+  const replyRows = replies.map((reply, index) => {
     const warnings = findUncitedClaims(reply, products.map((product) => ({ ...product, currency: product.currency || workspaceCurrency })), activeOffers, businessContext)
+    if (replyDrafts[index].claims.some((claim) => claim.status === 'unsourced')) warnings.uncitedStructuredClaim = true
     if (persuasive && !isPersuasiveClaimAllowed(reply, activeOffers)) warnings.uncitedOffer = true
     const hasWarnings = Object.values(warnings).some(Boolean)
     const needsReview = hasWarnings || customerLanguage.startsWith('darija')
