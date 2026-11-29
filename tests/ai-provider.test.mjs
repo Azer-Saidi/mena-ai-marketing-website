@@ -212,7 +212,7 @@ test('text adapter classifies bad requests and logs only safe upstream diagnosti
       generateTextWithProvider({
         config: textConfig('groq'),
         input: { messages: [{ role: 'user', content: 'p' }], temperature: 0, maxOutputTokens: 20 },
-        fetcher: async () => new Response('private provider body', { status: 400 }),
+        fetcher: async () => new Response(JSON.stringify({ error: { message: 'Invalid JSON schema. private provider body' } }), { status: 400 }),
       }),
       (error) => error.code === 'AI_MALFORMED_RESPONSE',
     )
@@ -222,7 +222,7 @@ test('text adapter classifies bad requests and logs only safe upstream diagnosti
 
   assert.deepEqual(logs, [[
     '[Text provider] upstream request rejected',
-    { provider: 'groq', model: 'test-model', status: 400 },
+    { provider: 'groq', model: 'test-model', status: 400, reason: 'schema_rejected' },
   ]])
   assert.equal(JSON.stringify(logs).includes('private provider body'), false)
 
@@ -234,6 +234,31 @@ test('text adapter classifies bad requests and logs only safe upstream diagnosti
     }),
     (error) => error.code === 'AI_CONFIGURATION_ERROR',
   )
+})
+
+test('text adapter falls back to JSON object mode only when the provider rejects the schema', async () => {
+  const requestFormats = []
+  let calls = 0
+  const result = await generateTextWithProvider({
+    config: textConfig('groq'),
+    input: {
+      messages: [{ role: 'user', content: 'Return JSON.' }],
+      temperature: 0.2,
+      maxOutputTokens: 50,
+      outputSchema: { name: 'test_reply', strict: true, schema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'], additionalProperties: false } },
+    },
+    fetcher: async (_url, init) => {
+      calls += 1
+      requestFormats.push(JSON.parse(init.body).response_format)
+      if (calls === 1) return new Response(JSON.stringify({ error: { message: 'Invalid JSON schema supplied.' } }), { status: 400 })
+      return new Response(JSON.stringify({ choices: [{ message: { content: '{"text":"ok"}' } }] }))
+    },
+  })
+
+  assert.equal(calls, 2)
+  assert.equal(requestFormats[0].type, 'json_schema')
+  assert.deepEqual(requestFormats[1], { type: 'json_object' })
+  assert.equal(result.text, '{"text":"ok"}')
 })
 
 test('text adapter limits transient retries to two and maps malformed output', async () => {

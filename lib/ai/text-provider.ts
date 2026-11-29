@@ -15,7 +15,7 @@ export type TextGenerationInput = {
   temperature: number
   maxOutputTokens: number
   timeoutMs?: number
-  outputSchema?: { name: string; schema: Record<string, unknown>; strict?: boolean }
+  outputSchema?: { name: string; schema: Record<string, unknown>; strict?: boolean; jsonObjectFallback?: boolean }
 }
 
 export type TextGenerationResult = {
