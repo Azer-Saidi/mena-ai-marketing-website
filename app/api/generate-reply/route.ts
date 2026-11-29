@@ -538,6 +538,7 @@ function buildReplyPrompt({
     '',
     'For each reply, return its language and a claim for every factual statement in the reply text.',
     'For every factual claim, use a source table and exact record ID from the supplied owner-scoped context when supported. This includes every offer end date written in the reply. Otherwise set status to unsourced and both source fields to "none".',
+    'For claims with type "other", use status "unsourced" and source table and ID "none" because the checker cannot verify that claim type.',
     'For price claims, asserted_value must be the exact catalog amount and currency (for example "200 TND"); for stock use "in_stock" or "out_of_stock"; for discount copy the exact approved offer discount; for offer dates use the source ISO date. Set asserted_value to null when the exact value cannot be represented safely; these claims will require owner review.',
     'Return JSON only in the reply-set schema. Do not include markdown, separators, headings, or text outside the JSON object.',
   ]

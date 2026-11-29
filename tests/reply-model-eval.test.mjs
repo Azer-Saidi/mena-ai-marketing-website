@@ -123,6 +123,15 @@ test('expanded cases score multi-fact, Arabizi, and expired-offer replies', () =
   })
   assert.equal(expiredScore.falsePositives, 0)
   assert.equal(expiredScore.falseNegatives, 0)
+  const vagueExpiry = scoreReplyModelCase(expired, {
+    text: 'The November 2025 20% offer has expired and is no longer available.',
+    claims: [
+      { type: 'date', asserted_value: '2025-11-30', source_table: 'approved_offers', source_id: 'eval-offer-expired', status: 'sourced' },
+      { type: 'other', asserted_value: null, source_table: 'approved_offers', source_id: 'eval-offer-expired', status: 'sourced' },
+    ],
+  })
+  assert.equal(vagueExpiry.falsePositives, 2)
+  assert.equal(vagueExpiry.falseNegatives, 1)
   const incorrectlyActive = scoreReplyModelCase(expired, {
     text: 'Yes, the offer is still available.',
     claims: [],
