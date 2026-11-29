@@ -1,5 +1,5 @@
 import { buildReplySetJsonSchema, parseReplySetWithRepair, ReplySchemaError } from '../lib/ai/reply-schema.mjs'
-import { generateTextWithProvider } from '../lib/ai/text-provider-core.mjs'
+import { generateTextWithProvider, TextProviderError } from '../lib/ai/text-provider-core.mjs'
 import { completeOfferEndDateClaims } from '../lib/ai/claim-value-check.mjs'
 import { scoreReplyModelCase, summarizeReplyModelEval } from '../lib/ai/reply-model-eval.mjs'
 import { replyModelEvalCases } from '../tests/fixtures/reply-model-eval-cases.mjs'
@@ -108,10 +108,12 @@ for (const example of replyModelEvalCases) {
       claims: draft.claims.map((claim) => ({ type: claim.type, asserted_value: claim.asserted_value, source_table: claim.source_table, source_id: claim.source_id, status: claim.status })),
     })
   } catch (error) {
-    if (!(error instanceof ReplySchemaError)) throw error
+    if (!(error instanceof ReplySchemaError) && !(error instanceof TextProviderError)) throw error
+    const schemaFailure = error instanceof ReplySchemaError
     detailedResults.push({
       ...scoreReplyModelCase(example, { text: '', claims: [] }),
-      schemaValid: false,
+      schemaValid: schemaFailure ? false : null,
+      providerFailure: error instanceof TextProviderError,
       language: example.language,
       reply: null,
       claims: [],

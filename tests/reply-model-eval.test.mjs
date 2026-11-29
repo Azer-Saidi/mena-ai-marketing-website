@@ -85,6 +85,14 @@ test('evaluation summary counts a schema failure without stopping the remaining 
   assert.equal(summary.truePositives, 1)
 })
 
+test('evaluation summary reports provider failures separately from schema failures', () => {
+  const summary = summarizeReplyModelEval([
+    { truePositives: 0, falsePositives: 0, falseNegatives: 0, forbiddenReplyViolation: false, schemaValid: null, providerFailure: true },
+  ])
+  assert.equal(summary.providerFailures, 1)
+  assert.equal(summary.schemaFailures, 0)
+})
+
 test('expanded cases score multi-fact, Arabizi, and expired-offer replies', () => {
   const multiFact = replyModelEvalCases.find((item) => item.id === 'en-price-and-stock')
   const multiFactScore = scoreReplyModelCase(multiFact, {
