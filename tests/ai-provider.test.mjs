@@ -203,6 +203,39 @@ test('text adapter retries 429 and maps non-transient provider errors safely', a
   )
 })
 
+test('text adapter classifies bad requests and logs only safe upstream diagnostics', async () => {
+  const originalConsoleError = console.error
+  const logs = []
+  console.error = (...args) => logs.push(args)
+  try {
+    await assert.rejects(
+      generateTextWithProvider({
+        config: textConfig('groq'),
+        input: { messages: [{ role: 'user', content: 'p' }], temperature: 0, maxOutputTokens: 20 },
+        fetcher: async () => new Response('private provider body', { status: 400 }),
+      }),
+      (error) => error.code === 'AI_MALFORMED_RESPONSE',
+    )
+  } finally {
+    console.error = originalConsoleError
+  }
+
+  assert.deepEqual(logs, [[
+    '[Text provider] upstream request rejected',
+    { provider: 'groq', model: 'test-model', status: 400 },
+  ]])
+  assert.equal(JSON.stringify(logs).includes('private provider body'), false)
+
+  await assert.rejects(
+    generateTextWithProvider({
+      config: textConfig('groq'),
+      input: { messages: [{ role: 'user', content: 'p' }], temperature: 0, maxOutputTokens: 20 },
+      fetcher: async () => new Response('model not found', { status: 404 }),
+    }),
+    (error) => error.code === 'AI_CONFIGURATION_ERROR',
+  )
+})
+
 test('text adapter limits transient retries to two and maps malformed output', async () => {
   let calls = 0
   await assert.rejects(
