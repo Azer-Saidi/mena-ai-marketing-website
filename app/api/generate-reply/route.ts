@@ -317,6 +317,33 @@ export async function POST(request: Request) {
     return apiError(ApiErrorCode.SAVE_CONVERSATION_FAILED, 503, undefined, 'Apply the Reply Bot approval and privacy migration, then try again.')
   }
 
+  const claimRows = (replyRecords || []).flatMap((record) => {
+    const draft = replyDrafts.find((candidate) => candidate.text === record.ai_reply)
+    return (draft?.claims || []).map((claim, claimIndex) => ({
+      user_id: user.id,
+      conversation_id: record.id,
+      claim_index: claimIndex,
+      claim_text: claim.text,
+      claim_type: claim.type,
+      source_table: claim.source_table,
+      source_id: claim.source_id,
+      claim_status: claim.status,
+      checker_version: REPLY_SCHEMA_VERSION,
+    }))
+  })
+  if (claimRows.length > 0) {
+    const { error: claimsSaveError } = await supabase.from('draft_claims').insert(claimRows)
+    if (claimsSaveError) {
+      const conversationIds = (replyRecords || []).map((record) => record.id)
+      await supabase.from('conversations').delete().in('id', conversationIds)
+      await finishAiRun(supabase, user.id, aiRunId, {
+        status: 'completed', modelVersion: model, latencyMs: Date.now() - generationStartedAt,
+        outputCount: replies.length, validationCodes: [...validationCodes, 'reply_claims_save_failed'], resultSaved: false,
+      })
+      return apiError(ApiErrorCode.SAVE_CONVERSATION_FAILED, 503, undefined, 'Apply the draft claims migration, then try again.')
+    }
+  }
+
   if (mode === 'ai') {
     await supabase.from('usage_logs').insert({
       user_id: user.id,

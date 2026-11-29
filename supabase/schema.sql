@@ -47,6 +47,7 @@ alter table public.posts add constraint posts_source_snapshot_is_array
 create table if not exists public.conversations (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
+  unique (user_id, id),
   customer_name text not null,
   customer_message text not null,
   customer_handle text,
@@ -72,6 +73,26 @@ create table if not exists public.conversations (
   sent_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
+);
+
+create table if not exists public.draft_claims (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  conversation_id uuid not null,
+  claim_index integer not null check (claim_index >= 0),
+  claim_text text not null check (char_length(btrim(claim_text)) between 1 and 500),
+  claim_type text not null check (claim_type in ('price', 'date', 'stock', 'delivery', 'discount', 'guarantee', 'other')),
+  source_table text not null check (source_table in ('products', 'approved_offers', 'business_profiles', 'none')),
+  source_id text not null,
+  claim_status text not null check (claim_status in ('sourced', 'unsourced', 'stale', 'expired')),
+  checker_version text not null,
+  checked_at timestamptz not null default now(),
+  confirmed_at timestamptz,
+  confirmed_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  unique (conversation_id, claim_index),
+  foreign key (user_id, conversation_id) references public.conversations(user_id, id) on delete cascade,
+  check ((confirmed_at is null) = (confirmed_by is null))
 );
 
 alter table public.conversations
@@ -261,6 +282,7 @@ create unique index if not exists products_user_id_name_no_sku_key
 alter table public.profiles enable row level security;
 alter table public.posts enable row level security;
 alter table public.conversations enable row level security;
+alter table public.draft_claims enable row level security;
 alter table public.approved_offers enable row level security;
 alter table public.reply_audit_events enable row level security;
 alter table public.business_profiles enable row level security;
@@ -309,6 +331,14 @@ create policy "conversations_update_own"
 create policy "conversations_delete_own"
   on public.conversations for delete
   using (auth.uid() = user_id);
+
+create policy "draft_claims_select_own"
+  on public.draft_claims for select
+  using (auth.uid() = user_id);
+
+create policy "draft_claims_insert_own"
+  on public.draft_claims for insert
+  with check (auth.uid() = user_id);
 
 create policy "approved_offers_select_own" on public.approved_offers for select using (auth.uid() = user_id);
 create policy "approved_offers_insert_own" on public.approved_offers for insert with check (auth.uid() = user_id);

@@ -35,7 +35,8 @@ These features are present, but their coverage and quality still need evaluation
 - [x] Add 15 synthetic duplicate-detection pairs (English, Tunisian Arabic, and French) and a repeatable calibration test. The provisional threshold is now 0.7; a negation guard catches simple opposite-polarity availability statements. This small lexical fixture is not a factual-quality benchmark or a live-model evaluation.
 - [ ] Build a multilingual synthetic factual evaluation set and verify the configured model in the target deployment before pilot use.
 - [ ] Define freshness windows and claim-level source references. Current snapshots explicitly say `not_evaluated`; no cutoff is invented because v4 does not specify product, offer, or profile freshness windows.
-- [ ] Design `draft_claims` with owner-scoped access and a retention rule.
+- [x] Add a `draft_claims` persistence migration with owner RLS, a composite owner-to-conversation foreign key, source references, checker version, and confirmation fields. Reply generation writes validated structured claims and fails closed if claim persistence fails. The deployment migration still needs to be applied.
+- [ ] Define freshness windows, claim-level source-value verification, approval enforcement for each claim, and a retention rule. Current snapshots explicitly say `not_evaluated`; no cutoff is invented because v4 does not specify product, offer, or profile freshness windows.
 - [ ] Decide and implement `ai_runs` retention. v4 lists 12 months only as an unapproved hypothesis; no cleanup job is configured yet.
 - [ ] Add a small multilingual factual evaluation set and measurable release checks.
 - [ ] Review whether test inbox records are excluded by default in all production views.
@@ -49,4 +50,4 @@ These features are present, but their coverage and quality still need evaluation
 
 ## Next implementation slice
 
-Similarity detection now has a small synthetic calibration set. Next, verify the configured provider/model and add a factual-quality evaluation fixture before treating Step 5 as evaluated; then proceed to Step 6 claim persistence/checking. Confirm provider terms and the field allowlist before any real-data pilot. The AI run migration must be applied before generation routes that require it are used; provider token and cost usage are not recorded because the text adapter does not yet normalize usage.
+Similarity detection now has a small synthetic calibration set, and structured claims are persisted in `draft_claims`. Apply `supabase/migrations/20261129_add_reply_draft_claims.sql` to Supabase before generating replies with claims. Next add source-value/freshness checks and per-claim approval enforcement; founder-approved freshness windows and retention rules are still needed. Also verify the configured provider/model and add a factual-quality evaluation fixture before treating Step 5 as evaluated. Confirm provider terms and the field allowlist before any real-data pilot. The AI run migration must be applied before generation routes that require it are used; provider token and cost usage are not recorded because the text adapter does not yet normalize usage.
