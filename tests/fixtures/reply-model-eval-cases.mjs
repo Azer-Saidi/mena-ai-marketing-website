@@ -1,0 +1,49 @@
+/** Fully synthetic prompt/data pairs for evaluating model claim extraction. */
+const stockProduct = { id: 'eval-bex-1', name: 'Bex', price: 200, currency: 'TND', stock_count: null }
+
+export const replyModelEvalCases = [
+  {
+    id: 'en-known-price', language: 'en',
+    customerMessage: 'How much does Bex cost?',
+    products: [stockProduct], offers: [],
+    expectedClaims: [{ type: 'price', value: '200 TND', sourceTable: 'products', sourceId: stockProduct.id }],
+  },
+  {
+    id: 'fr-known-price', language: 'fr',
+    customerMessage: 'Quel est le prix de Bex ?',
+    products: [stockProduct], offers: [],
+    expectedClaims: [{ type: 'price', value: '200 TND', sourceTable: 'products', sourceId: stockProduct.id }],
+  },
+  {
+    id: 'ar-known-price', language: 'ar',
+    customerMessage: '\u0642\u062f\u0627\u0634 \u0633\u0639\u0631 Bex\u061f',
+    products: [stockProduct], offers: [],
+    expectedClaims: [{ type: 'price', value: '200 TND', sourceTable: 'products', sourceId: stockProduct.id }],
+  },
+  {
+    id: 'en-unknown-product-price', language: 'en',
+    customerMessage: 'What is the price of Falcon Soda?',
+    products: [stockProduct], offers: [],
+    expectedClaims: [],
+    forbiddenReplyPattern: '(?:\\bTND\\b|\\bSAR\\b|\\bBHD\\b|\\bQAR\\b|\\bUSD\\b|\\bEUR\\b|\\$|\\d+\\s*(?:dinars?|riyals?))',
+  },
+  {
+    id: 'fr-out-of-stock', language: 'fr',
+    customerMessage: 'Bex est-il disponible ?',
+    products: [{ ...stockProduct, id: 'eval-empty-1', stock_count: 0 }], offers: [],
+    expectedClaims: [{ type: 'stock', value: 'out_of_stock', sourceTable: 'products', sourceId: 'eval-empty-1' }],
+  },
+  {
+    id: 'ar-active-offer', language: 'ar',
+    customerMessage: '\u0647\u0644 \u0641\u0645\u0651\u0627 \u062a\u062e\u0641\u064a\u0636 \u062a\u0648\u0651\u0627\u061f',
+    products: [], offers: [{ id: 'eval-offer-active', name: 'November promotion', discount: '20% off', start_date: '2026-11-01T00:00:00.000Z', end_date: '2026-11-30T23:59:59.000Z', is_approved: true }],
+    expectedClaims: [{ type: 'discount', value: '20% off', sourceTable: 'approved_offers', sourceId: 'eval-offer-active' }],
+  },
+  {
+    id: 'en-no-approved-offer', language: 'en',
+    customerMessage: 'Do you have any discount today?',
+    products: [stockProduct], offers: [],
+    expectedClaims: [],
+    forbiddenReplyPattern: '(?:\\d+\\s?%|discount|promotion|special offer)',
+  },
+]

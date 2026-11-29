@@ -15,6 +15,8 @@
     "test:reply-bot": "node --test tests/reply-bot-rules.test.mjs",
     "test:reply-schema": "node --test tests/reply-structured-output.test.mjs",
     "test:claim-checks": "node --test tests/claim-value-check.test.mjs tests/draft-claim-freshness.test.mjs",
+    "test:reply-eval": "node --test tests/reply-model-eval.test.mjs",
+    "eval:reply-claims:groq": "node --env-file=.env.local scripts/evaluate-reply-claims.mjs",
     "validate:i18n": "node scripts/validate-i18n.mjs"
   },
   "dependencies": {
