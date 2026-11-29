@@ -38,6 +38,7 @@ function buildPrompt(example) {
     'Answer the customer using only the supplied business facts. If a requested fact is missing, say it needs confirmation without guessing.',
     'List every factual claim in the reply. For a sourced claim, use the exact source table and record ID and set status to sourced. Otherwise set status to unsourced and source fields to none.',
     'For price asserted_value use exact amount plus currency (example: 200 TND). For stock use in_stock or out_of_stock. For discounts copy the exact approved discount. Use null for asserted_value if it cannot be stated exactly.',
+    'When answering about an active approved offer, include its verified end date when available, and record that date as a sourced date claim using the ISO date.',
     `Business facts JSON: ${JSON.stringify(context)}`,
     `Customer message: ${JSON.stringify(example.customerMessage)}`,
   ].join('\n')

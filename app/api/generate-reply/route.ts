@@ -525,6 +525,7 @@ function buildReplyPrompt({
     '- Base factual answers only on the owner-scoped source records provided above.',
     '- Product prices are factual only when present in the product catalog data. Do not invent amounts or substitute currency.',
     '- Use discounts only when an approved offer is active at generation time. Never invent a discount, guarantee, result, stock claim, or delivery time.',
+    '- When an active approved offer is relevant to the customer question, include its verified end date when available so the customer knows when it expires; list the date as a sourced date claim.',
     '- For Persuasive tone, remain persuasive through wording, not by adding unsupported discounts, promises, guarantees, or delivery dates.',
     ...(persuasive ? ['- Persuasive tone was explicitly selected: the above restriction is mandatory.'] : []),
     '- ONLY quote prices, discounts, and availability that are explicitly verified in the catalog.',
