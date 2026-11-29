@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { verifyClaimValue, verifyReplyClaimValues } from '../lib/ai/claim-value-check.mjs'
+import { completeOfferEndDateClaims, verifyClaimValue, verifyReplyClaimValues } from '../lib/ai/claim-value-check.mjs'
 import { claimValueEvalCases } from './fixtures/claim-value-eval-cases.mjs'
 
 const products = [
@@ -58,6 +58,22 @@ test('French stock negation and localized offer dates are verified from the repl
     language: 'ar',
     reply: '\u064a\u0646\u062a\u0647\u064a \u0627\u0644\u0639\u0631\u0636 \u0641\u064a 30 \u0646\u0648\u0641\u0645\u0628\u0631 2026.',
   }).value_check_status, 'verified')
+})
+
+test('missing offer expiry claims are completed only when the reply states the approved date', () => {
+  const draft = { text: 'نعم، هناك تخفيض حتى 30 نوفمبر 2026.', claims: [] }
+  const completed = completeOfferEndDateClaims(draft, [
+    { id: 'o1', end_date: '2026-11-30T23:59:59Z' },
+  ], 'ar')
+  assert.equal(completed.addedClaims.length, 1)
+  assert.equal(completed.claims[0].type, 'date')
+  assert.equal(completed.claims[0].asserted_value, '2026-11-30')
+  assert.equal(completed.claims[0].source_id, 'o1')
+
+  const withoutDate = completeOfferEndDateClaims({ text: 'نعم، هناك تخفيض 20%.', claims: [] }, [
+    { id: 'o1', end_date: '2026-11-30T23:59:59Z' },
+  ], 'ar')
+  assert.equal(withoutDate.addedClaims.length, 0)
 })
 
 test('unsupported fact types stay in manual review and unsourced claims are not falsely verified', () => {

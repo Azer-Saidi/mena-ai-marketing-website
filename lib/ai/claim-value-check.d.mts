@@ -1,4 +1,4 @@
-import type { ReplyClaim } from './reply-schema.mjs'
+import type { ReplyClaim, ReplyDraft } from './reply-schema.mjs'
 
 export type ClaimValueCheckStatus = 'verified' | 'mismatch' | 'manual_review' | 'not_applicable'
 export type CheckedReplyClaim = ReplyClaim & { value_check_status?: ClaimValueCheckStatus; source_status?: 'sourced' | 'unsourced' }
@@ -10,3 +10,4 @@ export type ClaimValueContext = {
 }
 export function verifyClaimValue(claim: ReplyClaim, context?: ClaimValueContext): { value_check_status: ClaimValueCheckStatus; source_status: 'sourced' | 'unsourced' }
 export function verifyReplyClaimValues(claims?: ReplyClaim[], context?: ClaimValueContext): CheckedReplyClaim[]
+export function completeOfferEndDateClaims(replyDraft: Pick<ReplyDraft, 'text' | 'claims'>, offers?: NonNullable<ClaimValueContext['offers']>, language?: 'ar' | 'fr' | 'en'): { claims: ReplyClaim[]; addedClaims: ReplyClaim[] }

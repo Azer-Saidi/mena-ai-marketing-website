@@ -9,7 +9,7 @@ import { enforceIpRateLimit, enforceUserRateLimit } from '@/lib/rate-limit'
 import { enforceReplySafety, filterActiveOffers, findExpiredOfferMention, findUncitedClaims, isPersuasiveClaimAllowed } from '@/lib/reply-bot/rules.mjs'
 import { suggestCurrencyForCountry } from '@/lib/business-profile/constants'
 import { formatGroundedBusinessContext } from '@/lib/ai/business-context'
-import { verifyReplyClaimValues } from '@/lib/ai/claim-value-check.mjs'
+import { completeOfferEndDateClaims, verifyReplyClaimValues } from '@/lib/ai/claim-value-check.mjs'
 import { finishAiRun, startAiRun } from '@/lib/ai/run-tracking'
 import { generateText } from '@/lib/ai/text-provider'
 import { buildReplySetJsonSchema, parseReplySetWithRepair, REPLY_SCHEMA_VERSION, type ReplyDraft } from '@/lib/ai/reply-schema.mjs'
@@ -276,7 +276,7 @@ export async function POST(request: Request) {
   replyDrafts = replyDrafts.map((draft, index) => ({
     ...draft,
     text: replies[index],
-    claims: verifyReplyClaimValues(draft.claims, { products, offers: activeOffers, reply: replies[index], language }),
+    claims: verifyReplyClaimValues(completeOfferEndDateClaims({ ...draft, text: replies[index] }, activeOffers, language).claims, { products, offers: activeOffers, reply: replies[index], language }),
   }))
 
   const replySources = [

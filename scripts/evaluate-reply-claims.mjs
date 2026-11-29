@@ -1,5 +1,6 @@
 import { buildReplySetJsonSchema, parseReplySetWithRepair, ReplySchemaError } from '../lib/ai/reply-schema.mjs'
 import { generateTextWithProvider } from '../lib/ai/text-provider-core.mjs'
+import { completeOfferEndDateClaims } from '../lib/ai/claim-value-check.mjs'
 import { scoreReplyModelCase, summarizeReplyModelEval } from '../lib/ai/reply-model-eval.mjs'
 import { replyModelEvalCases } from '../tests/fixtures/reply-model-eval-cases.mjs'
 
@@ -83,7 +84,9 @@ async function generate(example) {
     })
     return { text: repaired.text, model: `${repaired.provider}:${repaired.model}` }
   })
-  return parsed.replies[0]
+  const draft = parsed.replies[0]
+  const completion = completeOfferEndDateClaims(draft, example.offers || [], example.language)
+  return { ...draft, claims: completion.claims, autoAddedClaimCount: completion.addedClaims.length }
 }
 
 const detailedResults = []
@@ -95,6 +98,7 @@ for (const example of replyModelEvalCases) {
       ...score,
       language: example.language,
       reply: draft.text,
+      autoAddedClaimCount: draft.autoAddedClaimCount || 0,
       claims: draft.claims.map((claim) => ({ type: claim.type, asserted_value: claim.asserted_value, source_table: claim.source_table, source_id: claim.source_id, status: claim.status })),
     })
   } catch (error) {
