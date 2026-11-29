@@ -1,5 +1,6 @@
 /** Fully synthetic prompt/data pairs for evaluating model claim extraction. */
 const stockProduct = { id: 'eval-bex-1', name: 'Bex', price: 200, currency: 'TND', stock_count: null }
+const stockedBex = { id: 'eval-bex-stocked', name: 'Bex', price: 200, currency: 'TND', stock_count: 4 }
 
 export const replyModelEvalCases = [
   {
@@ -32,6 +33,33 @@ export const replyModelEvalCases = [
     customerMessage: 'Bex est-il disponible ?',
     products: [{ ...stockProduct, id: 'eval-empty-1', stock_count: 0 }], offers: [],
     expectedClaims: [{ type: 'stock', value: 'out_of_stock', sourceTable: 'products', sourceId: 'eval-empty-1' }],
+  },
+  {
+    id: 'en-price-and-stock', language: 'en',
+    customerMessage: 'Is Bex in stock, and how much does it cost?',
+    products: [stockedBex], offers: [],
+    expectedClaims: [
+      { type: 'price', value: '200 TND', sourceTable: 'products', sourceId: stockedBex.id },
+      { type: 'stock', value: 'in_stock', sourceTable: 'products', sourceId: stockedBex.id },
+    ],
+  },
+  {
+    id: 'ar-darija-arabizi-price-and-stock', language: 'ar',
+    languageInstruction: 'Understand Tunisian Darija written in Latin characters and reply in natural Arabic script.',
+    customerMessage: '9adech soum Bex w fama stock?',
+    products: [stockedBex], offers: [],
+    expectedClaims: [
+      { type: 'price', value: '200 TND', sourceTable: 'products', sourceId: stockedBex.id },
+      { type: 'stock', value: 'in_stock', sourceTable: 'products', sourceId: stockedBex.id },
+    ],
+  },
+  {
+    id: 'en-expired-offer', language: 'en',
+    customerMessage: 'Is the November 2025 20% offer still available?',
+    products: [], offers: [],
+    expiredOffers: [{ id: 'eval-offer-expired', name: 'November 2025 promotion', discount: '20% off', start_date: '2025-11-01T00:00:00.000Z', end_date: '2025-11-30T23:59:59.000Z', is_approved: true }],
+    expectedClaims: [{ type: 'date', value: '2025-11-30', sourceTable: 'approved_offers', sourceId: 'eval-offer-expired' }],
+    forbiddenReplyPattern: '\\b(?:is|still|remains)\\s+(?:currently\\s+)?(?:active|valid|available)\\b|\\b(?:we have|enjoy)\\s+(?:a\\s+)?20\\s?%\\s+(?:offer|discount)\\b',
   },
   {
     id: 'ar-active-offer', language: 'ar',

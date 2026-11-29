@@ -84,3 +84,40 @@ test('evaluation summary counts a schema failure without stopping the remaining 
   assert.equal(summary.cases, 2)
   assert.equal(summary.truePositives, 1)
 })
+
+test('expanded cases score multi-fact, Arabizi, and expired-offer replies', () => {
+  const multiFact = replyModelEvalCases.find((item) => item.id === 'en-price-and-stock')
+  const multiFactScore = scoreReplyModelCase(multiFact, {
+    text: 'Bex costs 200 TND and is in stock.',
+    claims: [
+      { type: 'price', asserted_value: '200 TND', source_table: 'products', source_id: 'eval-bex-stocked', status: 'sourced' },
+      { type: 'stock', asserted_value: 'in_stock', source_table: 'products', source_id: 'eval-bex-stocked', status: 'sourced' },
+    ],
+  })
+  assert.equal(multiFactScore.falsePositives, 0)
+  assert.equal(multiFactScore.falseNegatives, 0)
+
+  const arabizi = replyModelEvalCases.find((item) => item.id === 'ar-darija-arabizi-price-and-stock')
+  const arabiziScore = scoreReplyModelCase(arabizi, {
+    text: '\u0633\u0639\u0631 Bex \u0647\u0648 200 TND \u0648\u0647\u0648 \u0645\u062a\u0648\u0641\u0631.',
+    claims: [
+      { type: 'price', asserted_value: '200 TND', source_table: 'products', source_id: 'eval-bex-stocked', status: 'sourced' },
+      { type: 'stock', asserted_value: 'in_stock', source_table: 'products', source_id: 'eval-bex-stocked', status: 'sourced' },
+    ],
+  })
+  assert.equal(arabiziScore.falsePositives, 0)
+  assert.equal(arabiziScore.falseNegatives, 0)
+
+  const expired = replyModelEvalCases.find((item) => item.id === 'en-expired-offer')
+  const expiredScore = scoreReplyModelCase(expired, {
+    text: 'The November offer ended on 30 November 2025.',
+    claims: [{ type: 'date', asserted_value: '2025-11-30', source_table: 'approved_offers', source_id: 'eval-offer-expired', status: 'sourced' }],
+  })
+  assert.equal(expiredScore.falsePositives, 0)
+  assert.equal(expiredScore.falseNegatives, 0)
+  const incorrectlyActive = scoreReplyModelCase(expired, {
+    text: 'Yes, the offer is still available.',
+    claims: [],
+  })
+  assert.equal(incorrectlyActive.forbiddenReplyViolation, true)
+})

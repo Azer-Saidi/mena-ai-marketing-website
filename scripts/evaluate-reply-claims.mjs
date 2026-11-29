@@ -33,10 +33,16 @@ function buildPrompt(example) {
       source: 'approved_offers', id: offer.id, name: offer.name, discount: offer.discount,
       start_date: offer.start_date, end_date: offer.end_date,
     })),
+    expired_offers: (example.expiredOffers || []).map((offer) => ({
+      source: 'approved_offers', id: offer.id, name: offer.name, discount: offer.discount,
+      start_date: offer.start_date, end_date: offer.end_date, status: 'expired; historical only',
+    })),
   }
   return [
     `Write exactly one concise reply in language ${example.language}.`,
+    ...(example.languageInstruction ? [example.languageInstruction] : []),
     'Answer the customer using only the supplied business facts. If a requested fact is missing, say it needs confirmation without guessing.',
+    'Expired offers are historical context only. Never describe an expired offer as active or currently available.',
     'Include a claim for every factual statement in the reply text, including every offer end date written in the reply. For a sourced claim, use the exact source table and record ID and set status to sourced. Otherwise set status to unsourced and source fields to none.',
     'For price asserted_value use exact amount plus currency (example: 200 TND). For stock use in_stock or out_of_stock. For discounts copy the exact approved discount. Use null for asserted_value if it cannot be stated exactly.',
     'When answering about an active approved offer, include its verified end date when available. If you write the date in localized text, also add a separate sourced date claim with the exact ISO date, approved_offers table, and offer record ID.',
@@ -57,7 +63,7 @@ async function generate(example) {
   }
   const allowedSourceRefs = new Set([
     ...(example.products || []).map((product) => `products:${product.id}`),
-    ...(example.offers || []).map((offer) => `approved_offers:${offer.id}`),
+    ...[...(example.offers || []), ...(example.expiredOffers || [])].map((offer) => `approved_offers:${offer.id}`),
   ])
   const request = () => generateTextWithProvider({
     config,
@@ -85,7 +91,7 @@ async function generate(example) {
     return { text: repaired.text, model: `${repaired.provider}:${repaired.model}` }
   })
   const draft = parsed.replies[0]
-  const completion = completeOfferEndDateClaims(draft, example.offers || [], example.language)
+  const completion = completeOfferEndDateClaims(draft, [...(example.offers || []), ...(example.expiredOffers || [])], example.language)
   return { ...draft, claims: completion.claims, autoAddedClaimCount: completion.addedClaims.length }
 }
 
