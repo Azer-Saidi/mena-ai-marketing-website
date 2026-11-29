@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { verifyClaimValue, verifyReplyClaimValues } from '../lib/ai/claim-value-check.mjs'
+import { claimValueEvalCases } from './fixtures/claim-value-eval-cases.mjs'
 
 const products = [
   { id: 'p1', price: 200, currency: 'TND', stock_count: 4 },
@@ -36,4 +37,24 @@ test('unsupported fact types stay in manual review and unsourced claims are not 
   assert.equal(verifyClaimValue(unsourced, {}).value_check_status, 'not_applicable')
   const results = verifyReplyClaimValues([delivery], {})
   assert.equal(results[0].source_status, 'unsourced')
+})
+
+test('multilingual synthetic evaluation set matches expected claim-check outcomes', () => {
+  const results = claimValueEvalCases.map((example) => ({
+    ...example,
+    actual: verifyClaimValue(example.claim, {
+      products: example.products || [],
+      offers: example.offers || [],
+      reply: example.reply,
+    }).value_check_status,
+  }))
+
+  assert.deepEqual(
+    results.filter((item) => item.actual !== item.expected).map(({ id, expected, actual }) => ({ id, expected, actual })),
+    [],
+  )
+  assert.equal(results.length, 18)
+  assert.equal(results.filter((item) => item.actual === 'verified').length, 13)
+  assert.equal(results.filter((item) => item.actual === 'mismatch').length, 3)
+  assert.equal(results.filter((item) => item.actual === 'manual_review').length, 2)
 })

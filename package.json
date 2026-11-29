@@ -14,6 +14,7 @@
     "test:inbox": "node --test tests/inbox-rules.test.mjs",
     "test:reply-bot": "node --test tests/reply-bot-rules.test.mjs",
     "test:reply-schema": "node --test tests/reply-structured-output.test.mjs",
+    "test:claim-checks": "node --test tests/claim-value-check.test.mjs tests/draft-claim-freshness.test.mjs",
     "validate:i18n": "node scripts/validate-i18n.mjs"
   },
   "dependencies": {
