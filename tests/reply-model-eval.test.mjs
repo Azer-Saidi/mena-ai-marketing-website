@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { scoreReplyModelCase, summarizeReplyModelEval } from '../lib/ai/reply-model-eval.mjs'
+import { scoreReplyModelCase, selectReplyModelEvalCases, summarizeReplyModelEval } from '../lib/ai/reply-model-eval.mjs'
 import { replyModelEvalCases } from './fixtures/reply-model-eval-cases.mjs'
 
 const example = {
@@ -128,4 +128,11 @@ test('expanded cases score multi-fact, Arabizi, and expired-offer replies', () =
     claims: [],
   })
   assert.equal(incorrectlyActive.forbiddenReplyViolation, true)
+})
+
+test('evaluation harness can rerun selected cases and rejects unknown IDs', () => {
+  const selected = selectReplyModelEvalCases(replyModelEvalCases, ['--case', 'en-expired-offer', '--case=ar-active-offer'])
+  assert.deepEqual(selected.map((item) => item.id), ['en-expired-offer', 'ar-active-offer'])
+  assert.throws(() => selectReplyModelEvalCases(replyModelEvalCases, ['--case', 'missing-case']), /Unknown evaluation case ID/)
+  assert.throws(() => selectReplyModelEvalCases(replyModelEvalCases, ['--case']), /Usage:/)
 })

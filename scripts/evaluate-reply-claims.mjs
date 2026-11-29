@@ -1,7 +1,7 @@
 import { buildReplySetJsonSchema, parseReplySetWithRepair, ReplySchemaError } from '../lib/ai/reply-schema.mjs'
 import { generateTextWithProvider, TextProviderError } from '../lib/ai/text-provider-core.mjs'
 import { completeOfferEndDateClaims } from '../lib/ai/claim-value-check.mjs'
-import { scoreReplyModelCase, summarizeReplyModelEval } from '../lib/ai/reply-model-eval.mjs'
+import { scoreReplyModelCase, selectReplyModelEvalCases, summarizeReplyModelEval } from '../lib/ai/reply-model-eval.mjs'
 import { replyModelEvalCases } from '../tests/fixtures/reply-model-eval-cases.mjs'
 
 const provider = (process.env.AI_PROVIDER || 'groq').toLowerCase()
@@ -95,8 +95,16 @@ async function generate(example) {
   return { ...draft, claims: completion.claims, autoAddedClaimCount: completion.addedClaims.length }
 }
 
+let selectedCases
+try {
+  selectedCases = selectReplyModelEvalCases(replyModelEvalCases, process.argv.slice(2))
+} catch (error) {
+  console.error(error.message)
+  process.exit(2)
+}
+
 const detailedResults = []
-for (const example of replyModelEvalCases) {
+for (const example of selectedCases) {
   try {
     const draft = await generate(example)
     const score = scoreReplyModelCase(example, draft)
