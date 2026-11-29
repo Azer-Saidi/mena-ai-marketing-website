@@ -59,4 +59,4 @@ The repository contains rule tests for Visuals, Reply Bot, Inbox, and Calendar u
 
 ## Recommended next implementation slice
 
-Step 5's initial Reply Bot schema, parser, single repair, and mock tests are implemented. Next build a multilingual synthetic evaluation set, calibrate the provisional 0.9 similarity threshold, and verify the configured Groq model in the target environment. Then continue to Step 6 claim persistence/checking. Keep evaluation on test/consented data and do not expand to agents, RAG, or n8n yet.
+Step 5's initial Reply Bot schema, parser, single repair, and mock tests are implemented. A 15-pair multilingual synthetic duplicate-detection fixture now calibrates the threshold at 0.7 and checks simple negation/polarity reversals. This lexical check is not a factual-quality benchmark or live-model evaluation. Next add a multilingual synthetic factual evaluation set and verify the configured provider/model in the target environment, then continue to Step 6 claim persistence/checking. Keep evaluation on test/consented data and do not expand to agents, RAG, or n8n yet.

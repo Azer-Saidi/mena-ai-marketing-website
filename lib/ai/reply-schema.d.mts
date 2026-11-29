@@ -18,6 +18,7 @@ export class ReplySchemaError extends Error {
 
 export const REPLY_SCHEMA_VERSION: 'reply-v1'
 export const REPLY_SIMILARITY_THRESHOLD: number
+export function calculateReplySimilarity(left: string, right: string): number
 
 export function buildReplySetJsonSchema(count: number, language: string): Record<string, unknown>
 export function parseReplySet(

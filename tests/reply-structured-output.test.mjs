@@ -1,11 +1,32 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { buildReplySetJsonSchema, parseReplySet, parseReplySetWithRepair, ReplySchemaError } from '../lib/ai/reply-schema.mjs'
+import {
+  buildReplySetJsonSchema,
+  calculateReplySimilarity,
+  parseReplySet,
+  parseReplySetWithRepair,
+  REPLY_SIMILARITY_THRESHOLD,
+  ReplySchemaError,
+} from '../lib/ai/reply-schema.mjs'
+import { replySimilarityCases } from './fixtures/reply-similarity-cases.mjs'
 
 const allowedSourceRefs = new Set(['products:product-1'])
 const validReply = (text, claimList = []) => ({ text, language: 'en', claims: claimList })
 const sourcedClaim = { text: 'Price is 20 TND', type: 'price', source_table: 'products', source_id: 'product-1', status: 'sourced' }
 const unsourcedClaim = { text: 'Delivery is free', type: 'delivery', source_table: 'none', source_id: 'none', status: 'unsourced' }
+
+test('multilingual synthetic set calibrates duplicate threshold without accepting polarity reversals', () => {
+  const outcomes = replySimilarityCases.map((example) => ({
+    ...example,
+    detectedDuplicate: calculateReplySimilarity(example.left, example.right) >= REPLY_SIMILARITY_THRESHOLD,
+  }))
+  const falsePositives = outcomes.filter((item) => !item.duplicate && item.detectedDuplicate)
+  const falseNegatives = outcomes.filter((item) => item.duplicate && !item.detectedDuplicate)
+
+  assert.deepEqual(falsePositives.map((item) => item.id), [])
+  assert.deepEqual(falseNegatives.map((item) => item.id), [])
+  assert.equal(outcomes.length, 15)
+})
 
 test('reply JSON schema requests all machine-checkable draft fields', () => {
   const schema = buildReplySetJsonSchema(3, 'en')

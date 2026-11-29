@@ -32,7 +32,8 @@ These features are present, but their coverage and quality still need evaluation
 - [x] Add a server-only Cloudflare image-provider interface with a 90-second batch timeout, transient retries, partial-variation handling, and injected mock-fetch tests. The current FLUX.1 schnell model only supports automatic sizing, so ratio-specific dimensions are not claimed.
 - [x] Add mock-provider tests for the shared text/image adapters. The provider register, terms, field allowlist, and production model pin still need approval before a real-data pilot.
 - [x] Start Build Plan Step 5 for Reply Bot: add `reply-v1` JSON Schema, strict shape/source-ID parsing, duplicate detection, one repair attempt, and mock tests. The route still returns legacy `replies` strings for existing clients and adds structured `replyDrafts`; claim details are not persisted yet.
-- [ ] Build a multilingual synthetic factual evaluation set and calibrate the provisional 0.9 reply similarity threshold. Verify the configured model in the target deployment before pilot use.
+- [x] Add 15 synthetic duplicate-detection pairs (English, Tunisian Arabic, and French) and a repeatable calibration test. The provisional threshold is now 0.7; a negation guard catches simple opposite-polarity availability statements. This small lexical fixture is not a factual-quality benchmark or a live-model evaluation.
+- [ ] Build a multilingual synthetic factual evaluation set and verify the configured model in the target deployment before pilot use.
 - [ ] Define freshness windows and claim-level source references. Current snapshots explicitly say `not_evaluated`; no cutoff is invented because v4 does not specify product, offer, or profile freshness windows.
 - [ ] Design `draft_claims` with owner-scoped access and a retention rule.
 - [ ] Decide and implement `ai_runs` retention. v4 lists 12 months only as an unapproved hypothesis; no cleanup job is configured yet.
@@ -48,4 +49,4 @@ These features are present, but their coverage and quality still need evaluation
 
 ## Next implementation slice
 
-Evaluate Step 5 with multilingual synthetic cases, verify the configured provider/model, and calibrate similarity detection. Then proceed to Step 6 claim persistence/checking. Confirm provider terms and the field allowlist before any real-data pilot. The AI run migration must be applied before generation routes that require it are used; provider token and cost usage are not recorded because the text adapter does not yet normalize usage.
+Similarity detection now has a small synthetic calibration set. Next, verify the configured provider/model and add a factual-quality evaluation fixture before treating Step 5 as evaluated; then proceed to Step 6 claim persistence/checking. Confirm provider terms and the field allowlist before any real-data pilot. The AI run migration must be applied before generation routes that require it are used; provider token and cost usage are not recorded because the text adapter does not yet normalize usage.
