@@ -6,6 +6,7 @@ import { handleAiRouteError } from '@/lib/ai-route-helpers'
 import { createClient } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
 import { finishAiRun, startAiRun } from '@/lib/ai/run-tracking'
+import { redactSensitiveText } from '@/lib/ai/redact-customer-text.mjs'
 import { generateCloudflareImages, getCloudflareImageModel, isCloudflareImageConfigured } from '@/lib/ai/image-provider'
 
 type GenerateImageRequest = {
@@ -112,7 +113,7 @@ export async function POST(request: Request) {
     ownerId: user.id,
     workflow: 'generate_image',
     provider: 'cloudflare',
-    promptVersion: 'visual-studio-scene-v1',
+    promptVersion: 'visual-studio-scene-v2-pii-minimized',
     schemaVersion: 'image-data-uri-v1',
   })
   if (runCreation.error || !runCreation.id) {
@@ -129,10 +130,16 @@ export async function POST(request: Request) {
     styleEnhancer,
     'Create a polished commercial product photograph for a social media campaign. Keep the product as the clear hero and preserve its real-world shape and proportions. Use a clean, intentional composition with uncluttered negative space near the top for a headline added later. Do not render words, letters, numbers, logos, labels, watermarks, or typography; use blank unbranded packaging wherever a label is visible.',
   ].join('. ')
+  const promptRedaction = redactSensitiveText(enhancedPrompt)
+  const promptRedactionCodes = promptRedaction.redactedCategories.map((category) => `prompt_${category}`)
+  const imagePrompt = promptRedaction.text
+    .replace(/\[(?:EMAIL|PHONE|ADDRESS|ORDER_REFERENCE)_REDACTED\]/gu, ' ')
+    .replace(/\s+/gu, ' ')
+    .trim()
 
   try {
     const generated = await generateCloudflareImages({
-      prompt: enhancedPrompt,
+      prompt: imagePrompt,
       size: 'auto',
       count: variations,
     })
@@ -150,7 +157,7 @@ export async function POST(request: Request) {
         await finishAiRun(supabase, user.id, aiRunId, {
           status: 'completed', modelVersion: generated.model,
           latencyMs: Date.now() - generationStartedAt, outputCount: images.length,
-          validationCodes: ['usage_log_failed'], resultSaved: false,
+          validationCodes: [...promptRedactionCodes, 'usage_log_failed'], resultSaved: false,
         })
         return NextResponse.json({ error: 'Image quota tracking is unavailable. Apply supabase/migrations/20261121_visual_image_usage.sql in Supabase, then retry.' }, { status: 503 })
       }
@@ -161,7 +168,7 @@ export async function POST(request: Request) {
       modelVersion: generated.model,
       latencyMs: Date.now() - generationStartedAt,
       outputCount: images.length,
-      validationCodes: generated.warning ? ['partial_variations'] : [],
+      validationCodes: [...promptRedactionCodes, ...(generated.warning ? ['partial_variations'] : [])],
       resultSaved: false,
     })
 
@@ -183,6 +190,7 @@ export async function POST(request: Request) {
       modelVersion: imageModel,
       latencyMs: Date.now() - generationStartedAt,
       outputCount: 0,
+      validationCodes: promptRedactionCodes,
       errorCode: error instanceof AiProviderError ? error.code : ApiErrorCode.GENERATE_IMAGE_FAILED,
     })
     return handleAiRouteError(

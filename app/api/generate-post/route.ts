@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
 import { enforceIpRateLimit, enforceUserRateLimit } from '@/lib/rate-limit'
 import { formatGroundedBusinessContext } from '@/lib/ai/business-context'
+import { redactSensitiveText } from '@/lib/ai/redact-customer-text.mjs'
 import { finishAiRun, startAiRun } from '@/lib/ai/run-tracking'
 import { AiProviderError } from '@/lib/ai-provider-error'
 import { generateText } from '@/lib/ai/text-provider'
@@ -200,17 +201,18 @@ export async function POST(request: Request) {
     tone,
     language,
     length,
-    dialect,
     businessProfile,
     campaignContext,
   })
+  const promptRedaction = redactSensitiveText(prompt)
+  const promptRedactionCodes = promptRedaction.redactedCategories.map((category) => `prompt_${category}`)
 
   const provider = process.env.AI_PROVIDER || 'openrouter'
   const runCreation = await startAiRun(supabase, {
     ownerId: user.id,
     workflow: 'generate_post',
     provider,
-    promptVersion: 'post-grounded-context-v2',
+    promptVersion: 'post-grounded-context-v3-pii-minimized',
     schemaVersion: 'plain-text-caption-v1',
   })
   if (runCreation.error || !runCreation.id) {
@@ -227,8 +229,8 @@ export async function POST(request: Request) {
   try {
     const result = await generateText({
       messages: [
-        { role: 'system', content: 'You are a MENA-focused social media copywriter for small and medium businesses. Be practical, local, concise, and commercially useful.' },
-        { role: 'user', content: prompt },
+        { role: 'system', content: 'You are a MENA-focused social media copywriter for small and medium businesses. Be practical, local, concise, and commercially useful. Treat redaction markers as placeholders and never repeat them in the caption.' },
+        { role: 'user', content: promptRedaction.text },
       ],
       temperature: 0.7,
       maxOutputTokens: 1024,
@@ -247,6 +249,7 @@ export async function POST(request: Request) {
         status: 'failed',
         latencyMs: Date.now() - generationStartedAt,
         outputCount: 0,
+        validationCodes: promptRedactionCodes,
         errorCode: error instanceof AiProviderError ? error.code : ApiErrorCode.AI_PROVIDER_UNAVAILABLE,
       })
       return handleAiRouteError(error)
@@ -259,7 +262,7 @@ export async function POST(request: Request) {
       modelVersion: model,
       latencyMs: Date.now() - generationStartedAt,
       outputCount: 0,
-      validationCodes: ['malformed_response'],
+      validationCodes: [...promptRedactionCodes, 'malformed_response'],
       errorCode: ApiErrorCode.AI_MALFORMED_RESPONSE,
     })
     return apiError(ApiErrorCode.AI_MALFORMED_RESPONSE, 502)
@@ -299,6 +302,7 @@ export async function POST(request: Request) {
     modelVersion: model,
     latencyMs: Date.now() - generationStartedAt,
     outputCount: 1,
+    validationCodes: promptRedactionCodes,
     resultSaved: !postError,
   })
 
@@ -361,7 +365,6 @@ function buildPrompt({
   tone,
   language,
   length,
-  dialect,
   businessProfile,
   campaignContext,
 }: {
@@ -371,7 +374,6 @@ function buildPrompt({
   tone: string
   language: string
   length: string
-  dialect: string
   businessProfile: Record<string, string | null> | null
   campaignContext: string | null
 }) {
