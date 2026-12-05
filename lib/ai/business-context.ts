@@ -1,3 +1,5 @@
+import { AI_CONTEXT_FIELD_LIMITS } from './context-limits.mjs'
+
 type BusinessProfileFact = {
   id?: string
   business_name?: string | null
@@ -32,6 +34,10 @@ type OfferFact = {
   is_approved: boolean
 }
 
+function boundContextText(value: string | null | undefined, maximum: number) {
+  return typeof value === 'string' ? value.slice(0, maximum) : value
+}
+
 /**
  * Serialize only allowlisted business facts for an AI prompt. The caller must
  * load these records using the authenticated owner's scope. Values remain
@@ -57,13 +63,13 @@ export function formatGroundedBusinessContext(
           industry: input.profile.industry,
           country: input.profile.country,
           city: input.profile.city,
-          target_customers: input.profile.target_customers,
+          target_customers: boundContextText(input.profile.target_customers, AI_CONTEXT_FIELD_LIMITS.profile.target_customers),
           brand_tone: input.profile.brand_tone,
           primary_language: input.profile.primary_language,
           arabic_dialect: input.profile.arabic_dialect,
-          business_description: input.profile.business_description,
-          operating_hours: input.profile.operating_hours,
-          avoid_mentioning: input.profile.avoid_mentioning,
+          business_description: boundContextText(input.profile.business_description, AI_CONTEXT_FIELD_LIMITS.profile.business_description),
+          operating_hours: boundContextText(input.profile.operating_hours, AI_CONTEXT_FIELD_LIMITS.profile.operating_hours),
+          avoid_mentioning: boundContextText(input.profile.avoid_mentioning, AI_CONTEXT_FIELD_LIMITS.profile.avoid_mentioning),
           currency: input.profile.currency || input.currency || null,
         }).filter(([, value]) => value != null && value !== ''),
       )

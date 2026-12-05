@@ -9,6 +9,7 @@ import type {
   PrimaryLanguage,
 } from '@/lib/business-profile/types'
 import { isBusinessProfileComplete } from '@/lib/business-profile/completion'
+import { AI_CONTEXT_FIELD_LIMITS } from '@/lib/ai/context-limits.mjs'
 import { createClient } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
 import {
@@ -99,6 +100,17 @@ export async function saveBusinessProfile(
   _prevState: BusinessProfileFormState,
   formData: FormData,
 ): Promise<BusinessProfileFormState> {
+  const oversizedContextField = Object.entries(AI_CONTEXT_FIELD_LIMITS.profile).find(
+    ([field, limit]) => value(formData, field).length > limit,
+  )
+  if (oversizedContextField) {
+    return {
+      status: 'error',
+      message: null,
+      messageKey: 'form.wizard.error.aiContextTooLong',
+    }
+  }
+
   if (!isSupabaseConfigured) {
     return { status: 'error', message: 'Supabase is not configured yet.', messageKey: 'form.wizard.error.supabase' }
   }

@@ -41,6 +41,7 @@ import {
   type StepValidation,
 } from '@/lib/business-profile/completion'
 import { suggestCurrencyForCountry } from '@/lib/business-profile/constants'
+import { AI_CONTEXT_FIELD_LIMITS } from '@/lib/ai/context-limits.mjs'
 import type { BusinessProfile, BusinessProfileFormState } from '@/lib/business-profile/types'
 import { WIZARD_STEP_KEYS } from '@/lib/form-options'
 import type { TranslationKey } from '@/lib/i18n'
@@ -208,6 +209,7 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
             {t('form.wizard.title')}
           </CardTitle>
           <CardDescription className="max-w-2xl leading-6 sm:ps-[3.25rem]">{t('form.wizard.subtitle')}</CardDescription>
+          <CardDescription className="max-w-2xl leading-6 sm:ps-[3.25rem]">{t('form.wizard.aiContextDisclosure')}</CardDescription>
         </CardHeader>
         <CardContent className="px-5 pb-5 sm:px-7 sm:pb-7">
           <ProfileWizardStepper currentStep={currentStep} completedSteps={completedSteps} />
@@ -442,12 +444,13 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
                   <FormField
                     label={t('form.wizard.field.targetCustomers')}
                     htmlFor="target_customers"
-                    hint={optionalHint}
+                    hint={`${optionalHint} · ${t('form.wizard.hint.aiContextLimit', { limit: String(AI_CONTEXT_FIELD_LIMITS.profile.target_customers) })}`}
                   >
                     <Textarea
                       id="target_customers"
                       value={draft.target_customers ?? ''}
                       onChange={(e) => patchField('target_customers', e.target.value)}
+                      maxLength={AI_CONTEXT_FIELD_LIMITS.profile.target_customers}
                       placeholder={t('form.wizard.placeholder.targetCustomers')}
                       className="min-h-24"
                     />
@@ -456,11 +459,13 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
                   <FormField
                     label={`${t('form.wizard.field.businessDescription')} *`}
                     htmlFor="business_description"
+                    hint={t('form.wizard.hint.aiContextLimit', { limit: String(AI_CONTEXT_FIELD_LIMITS.profile.business_description) })}
                   >
                     <Textarea
                       id="business_description"
                       value={draft.business_description ?? ''}
                       onChange={(e) => patchField('business_description', e.target.value)}
+                      maxLength={AI_CONTEXT_FIELD_LIMITS.profile.business_description}
                       placeholder={t('form.wizard.placeholder.businessDescription')}
                       className="min-h-32"
                     />
@@ -497,12 +502,13 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
                   <FormField
                     label={t('form.wizard.field.avoidMentioning')}
                     htmlFor="avoid_mentioning"
-                    hint={t('form.wizard.hint.avoidMentioning')}
+                    hint={`${t('form.wizard.hint.avoidMentioning')} · ${t('form.wizard.hint.aiContextLimit', { limit: String(AI_CONTEXT_FIELD_LIMITS.profile.avoid_mentioning) })}`}
                   >
                     <Input
                       id="avoid_mentioning"
                       value={draft.avoid_mentioning ?? ''}
                       onChange={(e) => patchField('avoid_mentioning', e.target.value)}
+                      maxLength={AI_CONTEXT_FIELD_LIMITS.profile.avoid_mentioning}
                       placeholder={t('form.wizard.placeholder.avoidMentioning')}
                     />
                   </FormField>
@@ -534,12 +540,13 @@ export function BusinessProfileWizard({ profile, productsSyncToken }: BusinessPr
                   <FormField
                     label={t('form.wizard.field.operatingHours')}
                     htmlFor="operating_hours"
-                    hint={t('form.wizard.hint.operatingHours')}
+                    hint={`${t('form.wizard.hint.operatingHours')} · ${t('form.wizard.hint.aiContextLimit', { limit: String(AI_CONTEXT_FIELD_LIMITS.profile.operating_hours) })}`}
                   >
                     <Input
                       id="operating_hours"
                       value={draft.operating_hours ?? ''}
                       onChange={(e) => patchField('operating_hours', e.target.value)}
+                      maxLength={AI_CONTEXT_FIELD_LIMITS.profile.operating_hours}
                       placeholder={t('form.wizard.placeholder.operatingHours')}
                     />
                   </FormField>

@@ -102,6 +102,8 @@ export const formDictionaries = {
     'form.reply.customerPlaceholder.fr':
       'Bonjour, ce produit est-il encore disponible ? Quel est le prix ?',
     'form.reply.businessContext': 'Business context',
+    'form.reply.aiContextDisclosure': 'This text is sent to the AI provider and saved with the reply for review. Do not include personal or customer details.',
+    'form.reply.aiContextCharacterCount': '{count}/{max} characters',
     'form.reply.settings': 'Reply Settings',
     'form.reply.settingsHint': 'Configure the AI response style',
     'form.reply.generate': 'Generate replies',
@@ -228,6 +230,8 @@ export const formDictionaries = {
     'form.wizard.step.wrapUp.desc': 'Optional extras for scheduling and inventory.',
     'form.wizard.subtitle':
       'Complete the required steps to unlock Post Generator, Reply Bot, and Visual Studio.',
+    'form.wizard.aiContextDisclosure':
+      'Selected profile details may be sent to AI providers to draft content. Avoid personal or customer information.',
     'form.common.back': 'Back',
     'form.common.remove': 'Remove',
     'form.common.select': 'Select…',
@@ -269,6 +273,7 @@ export const formDictionaries = {
     'form.wizard.placeholder.avoidMentioning': 'Competitor X, discount guarantees, political topics…',
     'form.wizard.hint.avoidMentioning':
       'Optional — competitor names, banned words, or sensitive topics.',
+    'form.wizard.hint.aiContextLimit': 'Character limit: {limit}.',
     'form.wizard.placeholder.selectCurrency': 'Select currency',
     'form.wizard.placeholder.selectRange': 'Select range',
     'form.wizard.wrapUp.optional':
@@ -287,6 +292,7 @@ export const formDictionaries = {
     'form.wizard.validation.missingVoice': 'Add your {fields} to continue.',
     'form.wizard.saved': 'Progress saved.',
     'form.wizard.error.incomplete': 'Complete all required profile fields before finishing setup.',
+    'form.wizard.error.aiContextTooLong': 'One or more AI context fields exceed their character limits. Shorten them and save again.',
     'form.wizard.error.supabase': 'Supabase is not configured yet.',
     'form.wizard.error.saveFailed': 'Could not save your business profile.',
     'form.wizard.error.loadFailed': 'Could not load your saved profile.',
@@ -514,6 +520,8 @@ export const formDictionaries = {
     'form.reply.customerPlaceholder.en': 'مرحباً، هل المنتج متوفر؟ ما السعر؟',
     'form.reply.customerPlaceholder.fr': 'Bonjour, ce produit est-il disponible ? Quel est le prix ?',
     'form.reply.businessContext': 'سياق النشاط',
+    'form.reply.aiContextDisclosure': 'يُرسل هذا النص إلى مزوّد الذكاء الاصطناعي ويُحفظ مع الرد للمراجعة. لا تُدخل معلومات شخصية أو بيانات عملاء.',
+    'form.reply.aiContextCharacterCount': '{count}/{max} حرفًا',
     'form.reply.settings': 'إعدادات الرد',
     'form.reply.settingsHint': 'اضبط أسلوب رد الذكاء الاصطناعي',
     'form.reply.generate': 'إنشاء ردود',
@@ -634,6 +642,8 @@ export const formDictionaries = {
     'form.wizard.step.wrapUp.desc': 'إضافات اختيارية للجدولة والمخزون.',
     'form.wizard.subtitle':
       'أكمل الخطوات المطلوبة لفتح مولّد المنشورات وروبوت الردود والاستوديو المرئي.',
+    'form.wizard.aiContextDisclosure':
+      'قد تُرسل تفاصيل النشاط المحددة إلى مزوّدي الذكاء الاصطناعي لصياغة المحتوى. تجنّب إدخال معلومات شخصية أو بيانات العملاء.',
     'form.common.back': 'رجوع',
     'form.common.remove': 'إزالة',
     'form.common.select': 'اختر…',
@@ -673,6 +683,7 @@ export const formDictionaries = {
       'ما تبيعه، ما يميزك، وما يجب أن يتذكره العملاء.',
     'form.wizard.placeholder.avoidMentioning': 'منافس X، ضمانات خصم، مواضيع حساسة…',
     'form.wizard.hint.avoidMentioning': 'اختياري — أسماء منافسين، كلمات محظورة، أو مواضيع حساسة.',
+    'form.wizard.hint.aiContextLimit': 'الحد الأقصى: {limit} حرفًا.',
     'form.wizard.placeholder.selectCurrency': 'اختر العملة',
     'form.wizard.placeholder.selectRange': 'اختر النطاق',
     'form.wizard.wrapUp.optional':
@@ -690,6 +701,7 @@ export const formDictionaries = {
     'form.wizard.validation.missingVoice': 'أضف {fields} للمتابعة.',
     'form.wizard.saved': 'تم حفظ التقدم.',
     'form.wizard.error.incomplete': 'أكمل جميع الحقول المطلوبة قبل إنهاء الإعداد.',
+    'form.wizard.error.aiContextTooLong': 'تجاوز حقل أو أكثر من حقول سياق الذكاء الاصطناعي الحد المسموح. اختصرها ثم احفظ مجددًا.',
     'form.wizard.error.supabase': 'Supabase غير مُعدّ بعد.',
     'form.wizard.error.saveFailed': 'تعذّر حفظ ملف النشاط.',
     'form.wizard.error.loadFailed': 'تعذّر تحميل ملفك المحفوظ.',
@@ -915,6 +927,8 @@ export const formDictionaries = {
     'form.reply.customerPlaceholder.en': 'Bonjour, ce produit est-il disponible ? Quel est le prix ?',
     'form.reply.customerPlaceholder.fr': 'Bonjour, ce produit est-il disponible ? Quel est le prix ?',
     'form.reply.businessContext': 'Contexte entreprise',
+    'form.reply.aiContextDisclosure': 'Ce texte est envoyé au fournisseur IA et enregistré avec la réponse pour révision. N’incluez pas de données personnelles ou client.',
+    'form.reply.aiContextCharacterCount': '{count}/{max} caractères',
     'form.reply.settings': 'Paramètres de réponse',
     'form.reply.settingsHint': 'Configurez le style de réponse IA',
     'form.reply.generate': 'Générer des réponses',
@@ -1039,6 +1053,8 @@ export const formDictionaries = {
     'form.wizard.step.wrapUp.desc': 'Extras optionnels pour planification et inventaire.',
     'form.wizard.subtitle':
       'Complétez les étapes requises pour débloquer le générateur, le bot de réponses et le studio visuel.',
+    'form.wizard.aiContextDisclosure':
+      'Certaines informations du profil peuvent être envoyées aux fournisseurs IA pour rédiger du contenu. Évitez les données personnelles ou clients.',
     'form.common.back': 'Retour',
     'form.common.remove': 'Supprimer',
     'form.common.select': 'Sélectionner…',
@@ -1080,6 +1096,7 @@ export const formDictionaries = {
     'form.wizard.placeholder.avoidMentioning': 'Concurrent X, garanties de remise, sujets sensibles…',
     'form.wizard.hint.avoidMentioning':
       'Facultatif — noms de concurrents, mots interdits ou sujets sensibles.',
+    'form.wizard.hint.aiContextLimit': 'Limite : {limit} caractères.',
     'form.wizard.placeholder.selectCurrency': 'Choisir la devise',
     'form.wizard.placeholder.selectRange': 'Choisir la gamme',
     'form.wizard.wrapUp.optional':
@@ -1101,6 +1118,8 @@ export const formDictionaries = {
     'form.wizard.saved': 'Progression enregistrée.',
     'form.wizard.error.incomplete':
       'Complétez tous les champs requis avant de terminer la configuration.',
+    'form.wizard.error.aiContextTooLong':
+      'Un ou plusieurs champs de contexte IA dépassent leur limite. Raccourcissez-les puis réessayez.',
     'form.wizard.error.supabase': 'Supabase n’est pas encore configuré.',
     'form.wizard.error.saveFailed': 'Impossible d’enregistrer le profil entreprise.',
     'form.wizard.error.loadFailed': 'Impossible de charger votre profil enregistré.',

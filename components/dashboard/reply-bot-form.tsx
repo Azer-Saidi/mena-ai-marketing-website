@@ -5,6 +5,7 @@ import { Check, Clipboard, Clock3, Copy, Loader2, MessageCircle, Package, Plus, 
 import { useApp } from '@/components/providers'
 import { FormFeedback } from '@/components/dashboard/form-feedback'
 import { REPLY_TONES } from '@/lib/form-options'
+import { AI_CONTEXT_FIELD_LIMITS } from '@/lib/ai/context-limits.mjs'
 import type { TranslationKey } from '@/lib/i18n'
 import { resolveApiError } from '@/lib/resolve-api-message'
 import { detectCustomerLanguage, findUncitedClaims, formatWorkspaceCurrency, hasUnresolvedClaims, isPersuasiveClaimAllowed, isReplyApprovedForCopy } from '@/lib/reply-bot/rules.mjs'
@@ -281,7 +282,9 @@ export function ReplyBotForm({ initialProductId, currency = 'TND', locale = 'en-
             <button type="submit" disabled={isAddingProduct || !newProductName.trim()} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50 sm:col-span-2">{isAddingProduct ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}{t('form.reply.saveProduct')}</button>
           </form>}
           <label htmlFor="business-context" className="mt-4 mb-1 block text-xs font-medium">{t('form.reply.businessContext')} <span className="font-normal text-muted-foreground">({t('form.common.optional')})</span></label>
-          <textarea id="business-context" value={businessContext} onChange={(event) => setBusinessContext(event.target.value)} placeholder={tx(`Approved business policies, hours, delivery terms${currency ? ` (${currency})` : ''}…`, 'سياسات النشاط المعتمدة وساعات العمل والتوصيل…', 'Politiques validées, horaires, livraison…')} className="min-h-20 w-full resize-y rounded-lg border border-border bg-background p-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" />
+          <textarea id="business-context" value={businessContext} maxLength={AI_CONTEXT_FIELD_LIMITS.replyOwnerContext} onChange={(event) => setBusinessContext(event.target.value)} placeholder={tx(`Approved business policies, hours, delivery terms${currency ? ` (${currency})` : ''}…`, 'سياسات النشاط المعتمدة وساعات العمل والتوصيل…', 'Politiques validées, horaires, livraison…')} className="min-h-20 w-full resize-y rounded-lg border border-border bg-background p-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" />
+          <p className="text-end text-xs text-muted-foreground">{t('form.reply.aiContextCharacterCount', { count: String(businessContext.length), max: String(AI_CONTEXT_FIELD_LIMITS.replyOwnerContext) })}</p>
+          <div className="rounded-lg border border-amber-500/25 bg-amber-500/5 px-3 py-2 text-xs text-muted-foreground">{t('form.reply.aiContextDisclosure')}</div>
           <div className="mt-3 flex items-start gap-2 rounded-lg bg-muted/20 p-3 text-xs text-muted-foreground"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" />{tx('Replies use only catalog, approved offers, and the business profile. Missing facts are marked for owner review.', 'تستخدم الردود الكتالوج والعروض المعتمدة وملف النشاط فقط. تُعلَّم المعلومات الناقصة لمراجعتها.', 'Les réponses utilisent le catalogue, les offres approuvées et le profil. Les faits manquants sont signalés.')}</div>
         </section>
       </section>

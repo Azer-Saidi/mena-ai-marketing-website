@@ -20,16 +20,16 @@ For Reply Bot, the profile query also loads `customer_message_retention_days`, b
 
 ## Free-text and persistence considerations
 
-- `target_customers`, `business_description`, `operating_hours`, and `avoid_mentioning` are owner-entered text and currently have no explicit maximum length at the AI context serializer.
-- Reply Bot's optional owner-provided context is arbitrary free text. It is marked unverified in the prompt, redacted before provider use, and currently included in `reply_sources` with the saved conversation so owners can review/edit grounding later.
+- `target_customers`, `business_description`, `operating_hours`, and `avoid_mentioning` are owner-entered text. They may still contain personal details or instructions despite the new limits.
+- Reply Bot's optional owner-provided context is arbitrary free text, capped at 1,200 characters. It is marked unverified in the prompt, redacted before provider use, and currently included in `reply_sources` with the saved conversation so owners can review/edit grounding later.
 - Customer messages are sent after pattern-based redaction. The original message may still be stored in the conversation according to the existing privacy mode and retention settings; prompt redaction does not change storage behavior.
 - AI run records store redaction categories and operational metadata, not raw prompts.
 
 ## Recommended decisions
 
 1. Keep the fields needed to write localized content: business name, industry, country/city, language/dialect, brand tone, product facts, and approved offers.
-2. Approve or remove the four owner-entered profile text fields (`target_customers`, `business_description`, `operating_hours`, `avoid_mentioning`) for each workflow. They can contain personal details or instructions and are not bounded today.
-3. Decide whether owner-provided Reply Bot context should continue to be stored with conversation source snapshots. If retained, keep the UI disclosure explicit and set a maximum length.
+2. The four owner-entered profile text fields (`target_customers`, `business_description`, `operating_hours`, `avoid_mentioning`) now have character limits in the profile UI and server action, and are bounded again when serialized into prompts: 500, 1,000, 240, and 300 characters respectively.
+3. Reply Bot's optional owner context is limited to 1,200 characters at the UI and API. The UI discloses that this text is sent to the provider and stored with the reply for review. Founder/privacy review should still confirm whether this storage behavior is acceptable.
 4. Confirm that current provider processing and retention terms are acceptable before real customer data is used. This inventory does not replace legal/privacy review.
 
 ## Review checklist

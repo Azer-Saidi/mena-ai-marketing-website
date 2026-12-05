@@ -45,7 +45,7 @@ The checked-in schema has a user-creation trigger and the rate-limit RPC. Releva
 - The WhatsApp extension sends the current incoming message text to the selected MENA AI server. No full conversation history is sent by the extension code inspected.
 - Reply Bot, Post Generator, and Visual Studio redact common identifiers in route prompts and again at the shared text/image provider adapters. The routes record detected redaction category codes only in `ai_runs.validation_codes`. Original Reply Bot message retention follows existing privacy-mode and retention settings; prompt redaction does not replace those controls. The synthetic regression set does not prove real-world recall.
 - `ai_runs` avoids storing prompt/customer text. `usage_logs` has token columns, but the current provider paths do not normalize or populate provider token/cost usage.
-- The context formatter is an allowlisted serializer. Post generation omits source labels/IDs, while Reply retains IDs required for sourced claims; model context no longer includes source update timestamps. Data loading and retention enforcement remain distributed across route handlers; this is not yet a complete shared Context Builder.
+- The context formatter is an allowlisted serializer. Post generation omits source labels/IDs, while Reply retains IDs required for sourced claims; model context no longer includes source update timestamps. Free-text profile context is bounded by field, and optional Reply Bot owner context has a UI/API length limit and disclosure. Data loading and retention enforcement remain distributed across route handlers; this is not yet a complete shared Context Builder.
 
 ## Tests, queues, and operations
 

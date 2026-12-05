@@ -5,6 +5,7 @@ const ERROR_KEY_MAP: Record<ApiErrorCode, TranslationKey> = {
   AUTH_REQUIRED: 'api.error.authRequired',
   TOPIC_REQUIRED: 'api.error.topicRequired',
   CUSTOMER_MESSAGE_REQUIRED: 'api.error.customerMessageRequired',
+  AI_CONTEXT_TOO_LONG: 'api.error.aiContextTooLong',
   PROMPT_REQUIRED: 'api.error.promptRequired',
   POST_ID_SCHEDULE_REQUIRED: 'api.error.postIdScheduleRequired',
   SYNC_TOKEN_REQUIRED: 'api.error.syncTokenRequired',

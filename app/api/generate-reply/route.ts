@@ -9,6 +9,7 @@ import { enforceIpRateLimit, enforceUserRateLimit } from '@/lib/rate-limit'
 import { enforceReplySafety, filterActiveOffers, findExpiredOfferMention, findUncitedClaims, isPersuasiveClaimAllowed } from '@/lib/reply-bot/rules.mjs'
 import { suggestCurrencyForCountry } from '@/lib/business-profile/constants'
 import { formatGroundedBusinessContext } from '@/lib/ai/business-context'
+import { AI_CONTEXT_FIELD_LIMITS } from '@/lib/ai/context-limits.mjs'
 import { completeOfferEndDateClaims, verifyReplyClaimValues } from '@/lib/ai/claim-value-check.mjs'
 import { redactSensitiveText } from '@/lib/ai/redact-customer-text.mjs'
 import { finishAiRun, startAiRun } from '@/lib/ai/run-tracking'
@@ -43,6 +44,13 @@ export async function POST(request: Request) {
     body = parsedBody as GenerateReplyRequest
   } catch {
     return apiError(ApiErrorCode.INVALID_JSON, 400)
+  }
+
+  if (body.businessContext !== undefined && typeof body.businessContext !== 'string') {
+    return apiError(ApiErrorCode.INVALID_JSON, 400)
+  }
+  if ((body.businessContext?.length ?? 0) > AI_CONTEXT_FIELD_LIMITS.replyOwnerContext) {
+    return apiError(ApiErrorCode.AI_CONTEXT_TOO_LONG, 400, { limit: AI_CONTEXT_FIELD_LIMITS.replyOwnerContext })
   }
 
   const customerMessage = body.customerMessage?.trim()
