@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { redactCustomerText } from '../lib/ai/redact-customer-text.mjs'
+import { redactCustomerText, redactProviderImagePrompt, redactProviderMessages } from '../lib/ai/redact-customer-text.mjs'
 
 test('redacts English customer email, address, phone, and order reference', () => {
   const input = 'Deliver to my address: 12 Avenue Habib Bourguiba, Tunis. Phone: +216 22 123 456. Email: owner@example.com. Order #ORD-202611.'
@@ -42,4 +42,24 @@ test('does not redact dates, prices, or unrelated questions as phone numbers', (
   const result = redactCustomerText('The promotion ends 2026-11-30. Bex costs 200 TND. Is it in stock?')
   assert.equal(result.text, 'The promotion ends 2026-11-30. Bex costs 200 TND. Is it in stock?')
   assert.deepEqual(result.redactedCategories, [])
+})
+
+test('provider boundary redacts every text message while preserving message metadata', () => {
+  const result = redactProviderMessages([
+    { role: 'user', content: 'Call me at +216 22 123 456 or owner@example.com', name: 'customer' },
+    { role: 'assistant', content: 'Order #ORD-2048 is ready.' },
+  ])
+  assert.equal(result.messages[0].name, 'customer')
+  assert.equal(result.messages[0].content.includes('+216 22 123 456'), false)
+  assert.equal(result.messages[0].content.includes('owner@example.com'), false)
+  assert.equal(result.messages[1].content.includes('ORD-2048'), false)
+  assert.deepEqual(new Set(result.redactedCategories), new Set(['phone_redacted', 'email_redacted', 'order_reference_redacted']))
+})
+
+test('image provider boundary removes private values and redaction markers', () => {
+  const result = redactProviderImagePrompt('Create a delivery scene for address: 12 Main Street. Customer phone: +216 22 123 456.')
+  assert.equal(result.prompt.includes('12 Main Street'), false)
+  assert.equal(result.prompt.includes('+216 22 123 456'), false)
+  assert.equal(result.prompt.includes('_REDACTED'), false)
+  assert.deepEqual(new Set(result.redactedCategories), new Set(['address_redacted', 'phone_redacted']))
 })

@@ -1,6 +1,7 @@
 import 'server-only'
 import { ApiErrorCode } from '@/lib/api-errors'
 import { AiProviderError } from '@/lib/ai-provider-error'
+import { redactProviderImagePrompt } from './redact-customer-text.mjs'
 import { CloudflareImageProviderError, generateCloudflareImages as generateImages } from './cloudflare-image-core.mjs'
 
 export type ImageGenerationInput = {
@@ -28,6 +29,7 @@ export async function generateCloudflareImages(input: ImageGenerationInput): Pro
   try {
     return await generateImages({
       ...input,
+      prompt: redactProviderImagePrompt(input.prompt).prompt,
       config: {
         apiToken: process.env.CLOUDFLARE_API_TOKEN,
         accountId: process.env.CLOUDFLARE_ACCOUNT_ID,

@@ -1,6 +1,7 @@
 import 'server-only'
 import { ApiErrorCode } from '@/lib/api-errors'
 import { AiProviderError } from '@/lib/ai-provider-error'
+import { redactProviderMessages } from './redact-customer-text.mjs'
 import { TextProviderError, generateTextWithProvider } from './text-provider-core.mjs'
 
 export type TextProvider = 'openrouter' | 'openai' | 'groq' | 'deepseek' | 'gemini' | 'ollama'
@@ -84,9 +85,10 @@ function getProviderConfig(): ProviderConfig {
 /** Server-only provider boundary shared by text generation workflows. */
 export async function generateText(input: TextGenerationInput): Promise<TextGenerationResult> {
   try {
+    const { messages } = redactProviderMessages(input.messages)
     const result = await generateTextWithProvider({
       config: getProviderConfig(),
-      input: { ...input, siteUrl: process.env.NEXT_PUBLIC_SITE_URL },
+      input: { ...input, messages, siteUrl: process.env.NEXT_PUBLIC_SITE_URL },
     })
     return { ...result, provider: result.provider as TextProvider }
   } catch (error) {
