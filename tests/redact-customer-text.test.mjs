@@ -17,16 +17,25 @@ test('redacts English customer email, address, phone, and order reference', () =
 })
 
 test('redacts French contact details and Tunisian Arabic numerals', () => {
-  const french = redactCustomerText('Mon adresse est 15 rue de Paris, Sfax. Téléphone: 22 123 456. Email: client@example.tn.')
+  const french = redactCustomerText('Mon adresse est 15 rue de Paris, Sfax. Téléphone: 22 123 456. Email: client@example.tn. Réf: CMD-2048.')
   assert.equal(french.text.includes('15 rue de Paris'), false)
   assert.equal(french.text.includes('22 123 456'), false)
   assert.equal(french.text.includes('client@example.tn'), false)
+  assert.equal(french.text.includes('CMD-2048'), false)
 
-  const arabic = redactCustomerText('عنوان التوصيل: نهج الحبيب بورقيبة 12. هاتف: ٢٢ ١٢٣ ٤٥٦.')
+  const arabic = redactCustomerText('عنوان التوصيل: نهج الحبيب بورقيبة 12. رقم الهاتف: ٢٢ ١٢٣ ٤٥٦.')
   assert.equal(arabic.text.includes('نهج الحبيب بورقيبة'), false)
   assert.equal(arabic.text.includes('٢٢ ١٢٣ ٤٥٦'), false)
   assert.match(arabic.text, /\[ADDRESS_REDACTED\]/)
   assert.match(arabic.text, /\[PHONE_REDACTED\]/)
+})
+
+test('redacts Tunisian Arabizi address, phone, and order reference labels', () => {
+  const result = redactCustomerText('3onweni: 8 rue de Marseille, Sousse. num tel: 98 765 432. r9m commande: TN-2026-51.')
+  assert.equal(result.text.includes('8 rue de Marseille'), false)
+  assert.equal(result.text.includes('98 765 432'), false)
+  assert.equal(result.text.includes('TN-2026-51'), false)
+  assert.deepEqual(new Set(result.redactedCategories), new Set(['address_redacted', 'phone_redacted', 'order_reference_redacted']))
 })
 
 test('does not redact dates, prices, or unrelated questions as phone numbers', () => {
