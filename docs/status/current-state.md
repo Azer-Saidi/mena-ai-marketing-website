@@ -58,6 +58,8 @@ The repository contains rule tests for Visuals, Reply Bot, Inbox, and Calendar u
 3. Some statuses in v4 are stale: source references, Inbox approval checks, test-conversation filtering, source revision checks, and AI run tracking already exist in code. Their completeness still needs verification.
 4. The legal gate, provider terms, field-allowlist approval, freshness thresholds, Darija reviewer, and unsupported-claim policy are not established by repository evidence. Real-data pilot readiness cannot be inferred from code.
 
+The current provider-bound data inventory and founder/privacy decisions are listed in [AI Provider Data Allowlist Review](../security/llm-data-allowlist-review.md). It is an engineering inventory, not legal approval.
+
 ## Recommended next implementation slice
 
 Reply Bot uses `reply-v2` claims with explicit asserted values. Its ten-case synthetic Groq benchmark has completed across runs; the successful results had full precision and recall, including multi-fact, Arabizi, and offer-expiry cases. This small set is not a production release gate and still needs native language review. Step 9 redacts common customer identifiers at route and provider boundaries, with synthetic English, French, Arabic, and Arabizi regression coverage. Founder/legal approval of the per-workflow field allowlist and native Darija review remain open; these tests do not establish production recall. Defer RAG until a consented owner-document set demonstrates unanswered questions outside structured data. Do not expand to autonomous agents or n8n before Step 9's governance gates are complete.
