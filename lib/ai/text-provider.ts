@@ -23,6 +23,7 @@ export type TextGenerationResult = {
   provider: TextProvider
   model: string
   text: string
+  usage: { inputTokens: number; outputTokens: number } | null
 }
 
 type ProviderConfig = {

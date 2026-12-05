@@ -192,6 +192,8 @@ create table if not exists public.ai_runs (
   prompt_version text not null,
   schema_version text not null,
   latency_ms integer check (latency_ms is null or latency_ms >= 0),
+  input_tokens integer check (input_tokens is null or input_tokens >= 0),
+  output_tokens integer check (output_tokens is null or output_tokens >= 0),
   output_count integer not null default 0 check (output_count >= 0),
   validation_codes jsonb not null default '[]'::jsonb check (jsonb_typeof(validation_codes) = 'array'),
   error_code text,

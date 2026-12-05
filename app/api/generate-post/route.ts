@@ -226,6 +226,7 @@ export async function POST(request: Request) {
   let generatedText: string
   let model: string
   let mode: 'ai' | 'demo'
+  let providerUsage: { inputTokens: number; outputTokens: number } | null = null
 
   try {
     const result = await generateText({
@@ -237,6 +238,7 @@ export async function POST(request: Request) {
       maxOutputTokens: 1024,
     })
     generatedText = result.text
+    providerUsage = result.usage
     model = `${result.provider}:${result.model}`
     mode = 'ai'
     rejectDemoMode(mode)
@@ -265,6 +267,8 @@ export async function POST(request: Request) {
       outputCount: 0,
       validationCodes: [...promptRedactionCodes, 'malformed_response'],
       errorCode: ApiErrorCode.AI_MALFORMED_RESPONSE,
+      inputTokens: providerUsage?.inputTokens,
+      outputTokens: providerUsage?.outputTokens,
     })
     return apiError(ApiErrorCode.AI_MALFORMED_RESPONSE, 502)
   }
@@ -305,6 +309,8 @@ export async function POST(request: Request) {
     outputCount: 1,
     validationCodes: promptRedactionCodes,
     resultSaved: !postError,
+    inputTokens: providerUsage?.inputTokens,
+    outputTokens: providerUsage?.outputTokens,
   })
 
   return NextResponse.json({

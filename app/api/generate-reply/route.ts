@@ -205,6 +205,22 @@ export async function POST(request: Request) {
   let generatedText: string
   let model: string
   let mode: 'ai' | 'demo'
+  let providerCallCount = 0
+  let tokenUsageComplete = true
+  let inputTokenTotal = 0
+  let outputTokenTotal = 0
+  const recordUsage = (usage: { inputTokens: number; outputTokens: number } | null) => {
+    providerCallCount += 1
+    if (!usage) {
+      tokenUsageComplete = false
+      return
+    }
+    inputTokenTotal += usage.inputTokens
+    outputTokenTotal += usage.outputTokens
+  }
+  const tokenUsage = () => providerCallCount > 0 && tokenUsageComplete
+    ? { inputTokens: inputTokenTotal, outputTokens: outputTokenTotal }
+    : {}
 
   try {
     const result = await generateText({
@@ -213,6 +229,7 @@ export async function POST(request: Request) {
       maxOutputTokens: 1024,
       outputSchema,
     })
+    recordUsage(result.usage)
     generatedText = result.text
     model = `${result.provider}:${result.model}`
     mode = 'ai'
@@ -224,6 +241,7 @@ export async function POST(request: Request) {
       outputCount: 0,
       validationCodes: promptRedactionCodes,
       errorCode: error instanceof AiProviderError ? error.code : ApiErrorCode.AI_PROVIDER_UNAVAILABLE,
+      ...tokenUsage(),
     })
     return handleAiRouteError(error)
   }
@@ -236,6 +254,7 @@ export async function POST(request: Request) {
       outputCount: 0,
       validationCodes: [...promptRedactionCodes, 'malformed_response'],
       errorCode: ApiErrorCode.AI_MALFORMED_RESPONSE,
+      ...tokenUsage(),
     })
     return apiError(ApiErrorCode.AI_MALFORMED_RESPONSE, 502)
   }
@@ -258,6 +277,7 @@ export async function POST(request: Request) {
         maxOutputTokens: 1024,
         outputSchema,
       })
+        recordUsage(repairResult.usage)
         return { text: repairResult.text, model: `${repairResult.provider}:${repairResult.model}` }
       },
     )
@@ -278,6 +298,7 @@ export async function POST(request: Request) {
       outputCount: 0,
       validationCodes: [schemaRepairAttempted ? 'reply_schema_repair_failed' : 'reply_schema_validation_failed'],
       errorCode: validationError.code,
+      ...tokenUsage(),
     })
     return handleAiRouteError(validationError)
   }
@@ -336,6 +357,7 @@ export async function POST(request: Request) {
     await finishAiRun(supabase, user.id, aiRunId, {
       status: 'completed', modelVersion: model, latencyMs: Date.now() - generationStartedAt,
       outputCount: replies.length, validationCodes, resultSaved: false,
+      ...tokenUsage(),
     })
     return apiError(ApiErrorCode.SAVE_CONVERSATION_FAILED, 503, undefined, 'Apply the Reply Bot approval and privacy migration, then try again.')
   }
@@ -364,6 +386,7 @@ export async function POST(request: Request) {
       await finishAiRun(supabase, user.id, aiRunId, {
         status: 'completed', modelVersion: model, latencyMs: Date.now() - generationStartedAt,
         outputCount: replies.length, validationCodes: [...validationCodes, 'reply_claims_save_failed'], resultSaved: false,
+        ...tokenUsage(),
       })
       return apiError(ApiErrorCode.SAVE_CONVERSATION_FAILED, 503, undefined, 'Apply supabase/migrations/20261129_add_reply_draft_claims.sql and 20261129_add_claim_value_checks.sql, then try again.')
     }
@@ -385,6 +408,7 @@ export async function POST(request: Request) {
     outputCount: replies.length,
     validationCodes,
     resultSaved: true,
+    ...tokenUsage(),
   })
 
   return NextResponse.json({

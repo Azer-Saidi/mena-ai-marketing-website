@@ -26,7 +26,7 @@ Several Phase 1 foundations are now present in code: structured business-context
 | RAG / vector search | Missing | No `pgvector`, knowledge-source/chunk tables, or retrieval code found. |
 | Business Brain / `business_facts` | Missing | No confirmed/inferred/rejected business-fact store or owner management UI found. |
 | `draft_claims` | Implemented in code; founder confirmed migration applied | Reply generation persists typed/value-checked claims with source references and owner-scoped RLS. Approval rechecks revisions and expiry. |
-| `ai_runs` | Implemented in code; deployment unverified | Migration and owner RLS are in `supabase/migrations/20261124_add_ai_run_tracking.sql`; Post, Reply, and Image routes create/update runs. It stores safe metadata, not prompts/customer text. Token/cost metrics are not populated, and no retention cleanup is configured. |
+| `ai_runs` | Implemented in code; token tracking added, deployment unverified | Migration and owner RLS are in `supabase/migrations/20261124_add_ai_run_tracking.sql`; Post, Reply, and Image routes create/update runs. It stores safe metadata, not prompts/customer text. Text-provider input/output token counts are recorded when returned; image token counts and provider cost are not available/populated. Apply `supabase/migrations/20261205_add_ai_run_token_usage.sql` to existing projects. No retention cleanup is configured. |
 | Agents / n8n | Missing | No agent tool runner, action-proposal workflow, n8n config, or queue/scheduler integration found. |
 
 ## Database and security inventory
@@ -44,7 +44,7 @@ The checked-in schema has a user-creation trigger and the rate-limit RPC. Releva
 - Provider credentials are read server-side from environment variables. The checked-in defaults include model aliases; pinning and provider terms have not been verified.
 - The WhatsApp extension sends the current incoming message text to the selected MENA AI server. No full conversation history is sent by the extension code inspected.
 - Reply Bot, Post Generator, and Visual Studio redact common identifiers in route prompts and again at the shared text/image provider adapters. The routes record detected redaction category codes only in `ai_runs.validation_codes`. Original Reply Bot message retention follows existing privacy-mode and retention settings; prompt redaction does not replace those controls. The synthetic regression set does not prove real-world recall.
-- `ai_runs` avoids storing prompt/customer text. `usage_logs` has token columns, but the current provider paths do not normalize or populate provider token/cost usage.
+- `ai_runs` avoids storing prompt/customer text. Text providers' input/output usage is normalized into `ai_runs` when returned by the provider; multi-call Reply repairs are summed only when every call reports usage. Unknown usage remains null. Image token counts and provider cost are not tracked. `usage_logs` token columns remain unpopulated.
 - The context formatter is an allowlisted serializer. Post generation omits source labels/IDs, while Reply retains IDs required for sourced claims; model context no longer includes source update timestamps. Free-text profile context is bounded by field, and optional Reply Bot owner context has a UI/API length limit and disclosure. Data loading and retention enforcement remain distributed across route handlers; this is not yet a complete shared Context Builder.
 
 ## Tests, queues, and operations
