@@ -1,6 +1,5 @@
 type BusinessProfileFact = {
   id?: string
-  updated_at?: string | null
   business_name?: string | null
   industry?: string | null
   country?: string | null
@@ -17,7 +16,6 @@ type BusinessProfileFact = {
 
 type ProductFact = {
   id?: string
-  updated_at?: string | null
   name: string
   price?: number | null
   currency?: string | null
@@ -27,7 +25,6 @@ type ProductFact = {
 
 type OfferFact = {
   id?: string
-  updated_at?: string | null
   name: string
   discount?: string | null
   start_date: string
@@ -48,9 +45,11 @@ export function formatGroundedBusinessContext(
     offers?: OfferFact[]
     currency?: string
     now?: Date
+    includeSourceRefs?: boolean
   },
 ): string {
   const now = input.now ?? new Date()
+  const includeSourceRefs = input.includeSourceRefs !== false
   const profile = input.profile
     ? Object.fromEntries(
         Object.entries({
@@ -74,16 +73,18 @@ export function formatGroundedBusinessContext(
     {
       profile: profile
         ? {
-            source: 'business_profiles',
-            source_id: input.profile?.id ?? null,
-            source_updated_at: input.profile?.updated_at ?? null,
+            ...(includeSourceRefs ? {
+              source: 'business_profiles',
+              source_id: input.profile?.id ?? null,
+            } : {}),
             fields: profile,
           }
         : null,
       products: (input.products ?? []).map((product) => ({
-        source: 'product_catalog',
-        id: product.id ?? null,
-        source_updated_at: product.updated_at ?? null,
+        ...(includeSourceRefs ? {
+          source: 'product_catalog',
+          id: product.id ?? null,
+        } : {}),
         name: product.name,
         price: product.price ?? null,
         currency: product.currency || input.currency || null,
@@ -97,9 +98,10 @@ export function formatGroundedBusinessContext(
         category: product.category ?? null,
       })),
       offers: (input.offers ?? []).filter((offer) => offer.is_approved).map((offer) => ({
-        source: 'approved_offers',
-        id: offer.id ?? null,
-        source_updated_at: offer.updated_at ?? null,
+        ...(includeSourceRefs ? {
+          source: 'approved_offers',
+          id: offer.id ?? null,
+        } : {}),
         name: offer.name,
         discount: offer.discount ?? null,
         starts_at: offer.start_date,
