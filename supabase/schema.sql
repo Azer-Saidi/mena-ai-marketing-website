@@ -215,9 +215,51 @@ drop policy if exists "ai_runs_update_own" on public.ai_runs;
 create policy "ai_runs_update_own" on public.ai_runs for update using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
 
 create index if not exists ai_runs_owner_started_idx on public.ai_runs(owner_id, started_at desc);
+create index if not exists ai_runs_completed_at_idx on public.ai_runs(completed_at)
+  where status in ('completed', 'failed');
 create index if not exists posts_ai_run_idx on public.posts(ai_run_id) where ai_run_id is not null;
 create index if not exists conversations_ai_run_idx on public.conversations(ai_run_id) where ai_run_id is not null;
 create index if not exists usage_logs_ai_run_idx on public.usage_logs(ai_run_id) where ai_run_id is not null;
+
+-- Manual-only cleanup. Review the matching row count before invoking this function.
+create or replace function public.delete_old_ai_runs(p_keep_days integer)
+returns bigint
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+  v_deleted bigint := 0;
+  v_batch_count integer;
+begin
+  if p_keep_days is null or p_keep_days < 30 or p_keep_days > 3650 then
+    raise exception 'p_keep_days must be between 30 and 3650';
+  end if;
+
+  loop
+    with victims as (
+      select id
+      from public.ai_runs
+      where status in ('completed', 'failed')
+        and completed_at < pg_catalog.now() - pg_catalog.make_interval(days => p_keep_days)
+      order by completed_at
+      limit 1000
+    )
+    delete from public.ai_runs as runs
+    using victims
+    where runs.id = victims.id;
+
+    get diagnostics v_batch_count = row_count;
+    v_deleted := v_deleted + v_batch_count;
+    exit when v_batch_count = 0;
+  end loop;
+
+  return v_deleted;
+end;
+$$;
+
+revoke all on function public.delete_old_ai_runs(integer) from public, anon, authenticated;
+grant execute on function public.delete_old_ai_runs(integer) to service_role;
 
 -- Keep existing installations able to record and enforce image-generation quotas.
 alter table public.usage_logs drop constraint if exists usage_logs_feature_check;
