@@ -32,3 +32,9 @@ The function is executable only by `service_role` (and database administrators).
 4. Record the selected retention period and review it periodically. Do not schedule the call until the owner has approved the duration and operational process.
 
 This is an engineering mechanism, not legal advice or a complete data-retention policy. It applies only to `ai_runs`; customer-message retention is controlled separately.
+
+## Related Reply Bot data
+
+`draft_claims` rows are linked to a conversation with `ON DELETE CASCADE`, so deleting an expired conversation also deletes its claim text and source snapshot. The current Reply generation route purges conversations older than the account's configured `customer_message_retention_days` before creating a new reply. There is no scheduled purge: an account that does not generate another reply will keep those rows past the configured age until another cleanup path runs. `reply_audit_events` are retained separately; deleting a conversation nulls the event's conversation reference, while retaining its event type, actor, and timestamp. The current audit metadata for these actions is empty.
+
+This behavior is documented for review; the retention trigger and audit-event lifetime still need an owner decision before adding scheduled deletion.
