@@ -95,7 +95,7 @@ export async function GET(request: Request) {
       .eq('user_id', user.id)
       .order('created_at', { ascending: false })
 
-    if (!showTestData) selectQuery = selectQuery.neq('source', 'test')
+    if (!showTestData || replyBotMode) selectQuery = selectQuery.neq('source', 'test')
     if (replyBotMode) selectQuery = selectQuery.contains('tags', ['reply_bot']).limit(10)
 
     if (channel && channel !== 'all') {

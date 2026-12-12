@@ -74,7 +74,8 @@ async function getDashboardMetrics(
     supabase
       .from('conversations')
       .select('id', { count: 'exact', head: true })
-      .eq('user_id', userId),
+      .eq('user_id', userId)
+      .neq('source', 'test'),
     supabase.from('profiles').select('plan').eq('id', userId).maybeSingle(),
   ])
 
@@ -131,6 +132,7 @@ async function getOnboardingState(
       .from('conversations')
       .select('id', { count: 'exact', head: true })
       .eq('user_id', userId)
+      .neq('source', 'test')
       .not('ai_reply', 'is', null)
       .neq('ai_reply', ''),
   ])
@@ -215,12 +217,14 @@ async function getRecentConversations(
       .from('conversations')
       .select('id, customer_name, customer_message, ai_reply, channel, created_at')
       .eq('user_id', userId)
+      .neq('source', 'test')
       .order('created_at', { ascending: false })
       .limit(5),
     supabase
       .from('conversations')
       .select('id', { count: 'exact', head: true })
       .eq('user_id', userId)
+      .neq('source', 'test')
       .or('ai_reply.is.null,ai_reply.eq.""'),
   ])
 

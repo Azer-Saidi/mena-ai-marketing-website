@@ -49,7 +49,7 @@ These features are present, but their coverage and quality still need evaluation
 - [ ] Expand localized number/stock/date parsing beyond the tested forms and evaluate model claim extraction against a labeled factual set. `draft_claims` follow conversation deletion through `ON DELETE CASCADE`. A daily Supabase Cron migration now uses each account's configured retention (30 days by default) and preserves audit-event metadata; the hosted migration/job still needs application and verification. Current checks send unsupported or ambiguous claims to manual review.
 - [x] Add an explicit, manual-only `ai_runs` cleanup migration and operator runbook. It accepts a chosen retention period from 30 to 3650 days, deletes only completed/failed runs in batches, and is not scheduled. The user reports the migration runs successfully; no retention duration has been selected and no cleanup execution is confirmed.
 - [ ] Add a small multilingual factual evaluation set and measurable release checks.
-- [ ] Review whether test inbox records are excluded by default in all production views.
+- [x] Review test-record visibility in production views: Inbox excludes test rows unless explicitly shown; Reply Bot always excludes them; Overview counts, onboarding, recent conversations, and unanswered counts exclude them. This was a static code review; no runtime test was run.
 
 ## Guardrails retained from v4
 
