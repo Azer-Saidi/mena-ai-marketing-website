@@ -101,8 +101,8 @@ test('multilingual synthetic evaluation set matches expected claim-check outcome
     results.filter((item) => item.actual !== item.expected).map(({ id, expected, actual }) => ({ id, expected, actual })),
     [],
   )
-  assert.equal(results.length, 26)
-  assert.equal(results.filter((item) => item.actual === 'verified').length, 19)
+  assert.equal(results.length, 28)
+  assert.equal(results.filter((item) => item.actual === 'verified').length, 21)
   assert.equal(results.filter((item) => item.actual === 'mismatch').length, 5)
   assert.equal(results.filter((item) => item.actual === 'manual_review').length, 2)
 })

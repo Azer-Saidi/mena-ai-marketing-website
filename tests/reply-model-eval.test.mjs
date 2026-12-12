@@ -175,6 +175,20 @@ test('expanded multilingual cases catch incorrect stock quantities and unknown s
   assert.equal(inventedStock.forbiddenReplyViolation, true)
 })
 
+test('Arabic dinar abbreviation and stock count coexist without confusing price verification', () => {
+  const arabizi = replyModelEvalCases.find((item) => item.id === 'ar-darija-arabizi-price-and-stock')
+  const result = scoreReplyModelCase(arabizi, {
+    text: 'سعر Bex هو 200\u202fد.ت. ويوجد مخزون (4 وحدات).',
+    claims: [
+      { type: 'price', asserted_value: '200 TND', source_table: 'products', source_id: 'eval-bex-stocked', status: 'sourced' },
+      { type: 'stock', asserted_value: 'in_stock', source_table: 'products', source_id: 'eval-bex-stocked', status: 'sourced' },
+    ],
+  })
+  assert.equal(result.truePositives, 2)
+  assert.equal(result.falsePositives, 0)
+  assert.equal(result.falseNegatives, 0)
+})
+
 test('evaluation harness can rerun selected cases and rejects unknown IDs', () => {
   const selected = selectReplyModelEvalCases(replyModelEvalCases, ['--case', 'en-expired-offer', '--case=ar-active-offer'])
   assert.deepEqual(selected.map((item) => item.id), ['en-expired-offer', 'ar-active-offer'])
