@@ -93,6 +93,7 @@ test('multilingual synthetic evaluation set matches expected claim-check outcome
       products: example.products || [],
       offers: example.offers || [],
       reply: example.reply,
+      language: example.language,
     }).value_check_status,
   }))
 
@@ -100,8 +101,8 @@ test('multilingual synthetic evaluation set matches expected claim-check outcome
     results.filter((item) => item.actual !== item.expected).map(({ id, expected, actual }) => ({ id, expected, actual })),
     [],
   )
-  assert.equal(results.length, 18)
-  assert.equal(results.filter((item) => item.actual === 'verified').length, 13)
-  assert.equal(results.filter((item) => item.actual === 'mismatch').length, 3)
+  assert.equal(results.length, 26)
+  assert.equal(results.filter((item) => item.actual === 'verified').length, 19)
+  assert.equal(results.filter((item) => item.actual === 'mismatch').length, 5)
   assert.equal(results.filter((item) => item.actual === 'manual_review').length, 2)
 })
