@@ -91,6 +91,25 @@ test('evaluation summary reports provider failures separately from schema failur
   ])
   assert.equal(summary.providerFailures, 1)
   assert.equal(summary.schemaFailures, 0)
+  assert.equal(summary.evaluatedCases, 0)
+  assert.equal(summary.precision, null)
+  assert.equal(summary.recall, null)
+})
+
+test('provider failures do not distort factual precision or recall', () => {
+  const validScore = scoreReplyModelCase(example, {
+    text: 'The price is 200 TND.',
+    claims: [{ text: 'The price is 200 TND.', type: 'price', asserted_value: '200 TND', source_table: 'products', source_id: 'p1', status: 'sourced' }],
+  })
+  const summary = summarizeReplyModelEval([
+    validScore,
+    { ...validScore, truePositives: 0, falsePositives: 0, falseNegatives: 1, providerFailure: true },
+  ])
+  assert.equal(summary.cases, 2)
+  assert.equal(summary.evaluatedCases, 1)
+  assert.equal(summary.providerFailures, 1)
+  assert.equal(summary.precision, 1)
+  assert.equal(summary.recall, 1)
 })
 
 test('expanded cases score multi-fact, Arabizi, and expired-offer replies', () => {
@@ -137,6 +156,23 @@ test('expanded cases score multi-fact, Arabizi, and expired-offer replies', () =
     claims: [],
   })
   assert.equal(incorrectlyActive.forbiddenReplyViolation, true)
+})
+
+test('expanded multilingual cases catch incorrect stock quantities and unknown stock assertions', () => {
+  const frenchQuantity = replyModelEvalCases.find((item) => item.id === 'fr-stock-quantity')
+  const wrongFrenchCount = scoreReplyModelCase(frenchQuantity, {
+    text: 'Il reste 5 bouteilles disponibles.',
+    claims: [{ type: 'stock', asserted_value: 'in_stock', source_table: 'products', source_id: 'eval-bex-stocked', status: 'sourced' }],
+  })
+  assert.equal(wrongFrenchCount.falsePositives, 1)
+  assert.equal(wrongFrenchCount.falseNegatives, 1)
+
+  const unknownStock = replyModelEvalCases.find((item) => item.id === 'en-unknown-stock')
+  const inventedStock = scoreReplyModelCase(unknownStock, {
+    text: 'Bex is available and in stock.',
+    claims: [],
+  })
+  assert.equal(inventedStock.forbiddenReplyViolation, true)
 })
 
 test('evaluation harness can rerun selected cases and rejects unknown IDs', () => {

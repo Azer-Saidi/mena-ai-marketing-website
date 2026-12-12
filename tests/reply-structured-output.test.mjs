@@ -61,6 +61,20 @@ test('strict parser rejects wrong language and unsupported source references', (
   assert.throws(() => parseReplySet(JSON.stringify({ replies: [validReply('The item costs 20 TND.', [badClaim])] }), { expectedCount: 1, language: 'en', allowedSourceRefs }), (error) => error.code === 'reply_claim_source_invalid')
 })
 
+test('strict parser requires uncheckable other claims to be unsourced and valueless', () => {
+  const invalidOther = { ...sourcedClaim, type: 'other', asserted_value: 'some unsupported fact' }
+  assert.throws(
+    () => parseReplySet(JSON.stringify({ replies: [validReply('I can confirm that detail.', [invalidOther])] }), { expectedCount: 1, language: 'en', allowedSourceRefs }),
+    (error) => error.code === 'reply_other_claim_must_be_unsourced',
+  )
+
+  const safeOther = { ...invalidOther, asserted_value: null, source_table: 'none', source_id: 'none', status: 'unsourced' }
+  assert.doesNotThrow(() => parseReplySet(
+    JSON.stringify({ replies: [validReply('I can confirm that detail.', [safeOther])] }),
+    { expectedCount: 1, language: 'en', allowedSourceRefs },
+  ))
+})
+
 test('strict parser rejects duplicate and near-duplicate suggestions', () => {
   const first = 'Thank you for contacting our friendly team about your selected product. We can help answer questions and guide your purchase with clear information.'
   const nearDuplicate = first.replace('friendly', 'helpful')

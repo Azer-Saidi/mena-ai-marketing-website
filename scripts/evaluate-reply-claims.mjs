@@ -46,7 +46,7 @@ function buildPrompt(example) {
     'If answering about an expired offer, state its exact end date using the day, month, and year from the source, then say it has ended. Do not claim an exact date that is not written in the reply.',
     'Include a claim for every factual statement in the reply text, including every offer end date written in the reply. For a sourced claim, use the exact source table and record ID and set status to sourced. Otherwise set status to unsourced and source fields to none.',
     'For price asserted_value use exact amount plus currency (example: 200 TND). For stock use in_stock or out_of_stock. For discounts copy the exact approved discount. Use null for asserted_value if it cannot be stated exactly.',
-    'Use claim type other only when no supported claim type applies; claims of type other must be unsourced with source table and ID set to none.',
+    'Use claim type other only when no supported claim type applies; claims of type other must be unsourced, have null asserted_value, and source table and ID set to none.',
     'When answering about an active approved offer, include its verified end date when available. If you write the date in localized text, also add a separate sourced date claim with the exact ISO date, approved_offers table, and offer record ID.',
     `Business facts JSON: ${JSON.stringify(context)}`,
     `Customer message: ${JSON.stringify(example.customerMessage)}`,
@@ -120,10 +120,14 @@ for (const example of selectedCases) {
   } catch (error) {
     if (!(error instanceof ReplySchemaError) && !(error instanceof TextProviderError)) throw error
     const schemaFailure = error instanceof ReplySchemaError
+    const providerFailure = error instanceof TextProviderError
+    const failureScore = scoreReplyModelCase(example, { text: '', claims: [] })
     detailedResults.push({
-      ...scoreReplyModelCase(example, { text: '', claims: [] }),
+      ...failureScore,
+      ...(providerFailure ? { truePositives: null, falsePositives: null, falseNegatives: null } : {}),
       schemaValid: schemaFailure ? false : null,
-      providerFailure: error instanceof TextProviderError,
+      providerFailure,
+      evaluated: !providerFailure,
       language: example.language,
       reply: null,
       claims: [],
