@@ -132,6 +132,7 @@ for (const example of selectedCases) {
       reply: null,
       claims: [],
       errorCode: error.code,
+      ...(schemaFailure && error.details ? { validationCodes: error.details } : {}),
     })
   }
   console.log(JSON.stringify(detailedResults.at(-1)))
