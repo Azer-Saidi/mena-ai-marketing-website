@@ -5,8 +5,12 @@ export type SourceReference = {
   id?: string | null
   source_revision_at?: string | null
   freshness_status?: string
+  inventory_freshness_status?: 'current' | 'stale'
+  inventory_last_synced_at?: string | null
   [key: string]: unknown
 }
+
+export const PRODUCT_STOCK_FRESHNESS_MS = 24 * 60 * 60 * 1000
 
 const REVISION_TABLES = new Set(['products', 'approved_offers', 'business_profiles', 'campaigns'])
 
@@ -14,6 +18,7 @@ type CurrentSourceRow = {
   id: string
   updated_at?: string | null
   is_active?: boolean
+  last_synced_at?: string | null
   is_approved?: boolean
   start_date?: string
   end_date?: string
@@ -36,6 +41,7 @@ export async function checkSourceFreshness(
   supabase: Awaited<ReturnType<typeof import('@/lib/supabase/server').createClient>>,
   userId: string,
   sources: SourceReference[],
+  now = new Date(),
 ): Promise<{ sources: SourceReference[]; stale: SourceReference[]; error: boolean }> {
   const idsByTable = new Map<string, Set<string>>()
   for (const source of sources) {
@@ -48,12 +54,13 @@ export async function checkSourceFreshness(
 
   const currentRevisions = new Map<string, string>()
   const currentValidity = new Map<string, boolean>()
+  const currentInventorySyncs = new Map<string, string | null>()
   let error = false
   await Promise.all([...idsByTable.entries()].map(async ([table, ids]) => {
     let rows: CurrentSourceRow[] = []
     let queryFailed = false
     if (table === 'products') {
-      const result = await supabase.from('products').select('id, updated_at, is_active').eq('user_id', userId).in('id', [...ids])
+      const result = await supabase.from('products').select('id, updated_at, is_active, last_synced_at').eq('user_id', userId).in('id', [...ids])
       queryFailed = Boolean(result.error)
       rows = (result.data ?? []) as unknown as CurrentSourceRow[]
     } else if (table === 'approved_offers') {
@@ -76,6 +83,7 @@ export async function checkSourceFreshness(
     for (const row of rows) {
       const key = `${table}:${row.id}`
       if (typeof row.updated_at === 'string') currentRevisions.set(key, row.updated_at)
+      if (table === 'products') currentInventorySyncs.set(key, typeof row.last_synced_at === 'string' ? row.last_synced_at : null)
       const validProduct = table !== 'products' || row.is_active === true
       const validOffer = table !== 'approved_offers' || (
         row.is_approved === true &&
@@ -94,12 +102,19 @@ export async function checkSourceFreshness(
     const capturedRevision = source.source_revision_at
     const key = table && id ? `${table}:${id}` : ''
     const current = Boolean(capturedRevision && currentRevision && capturedRevision === currentRevision && currentValidity.get(key) !== false)
+    const inventoryLastSyncedAt = table === 'products' ? currentInventorySyncs.get(key) ?? null : null
+    const inventorySyncTime = inventoryLastSyncedAt ? new Date(inventoryLastSyncedAt).getTime() : Number.NaN
+    const inventoryCurrent = Number.isFinite(inventorySyncTime) && inventorySyncTime <= now.getTime() && now.getTime() - inventorySyncTime <= PRODUCT_STOCK_FRESHNESS_MS
     return {
       ...source,
       source_table: table,
       source_id: id ?? null,
       current_revision_at: currentRevision ?? null,
       freshness_status: current ? 'current_at_approval' : 'stale',
+      ...(table === 'products' ? {
+        inventory_last_synced_at: inventoryLastSyncedAt,
+        inventory_freshness_status: inventoryCurrent ? 'current' as const : 'stale' as const,
+      } : {}),
     }
   })
   return {

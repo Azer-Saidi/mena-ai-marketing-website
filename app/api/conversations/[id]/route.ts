@@ -145,7 +145,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
           const { error } = await context.supabase.from('draft_claims').update({ claim_status: claim.claim_status, checked_at: claim.checked_at }).eq('id', claim.id).eq('user_id', context.user.id)
           if (error) return NextResponse.json({ error: 'Could not save the latest claim check. Try again.' }, { status: 503 })
         }
-        if (hasBlockingDraftClaims(checkedClaims) || freshness.stale.length) return NextResponse.json({ error: 'A claim source changed, disappeared, or expired after this reply was drafted. Generate a fresh reply before approving it.' }, { status: 409 })
+        if (hasBlockingDraftClaims(checkedClaims) || freshness.stale.length) return NextResponse.json({ error: 'A claim source changed, disappeared, expired, or its stock data is older than 24 hours. Refresh the catalog and generate a fresh reply before approving it.' }, { status: 409 })
         if (hasUnconfirmedUnsourcedClaims(checkedClaims, existing.claims_confirmed === true || body.claimsReviewed === true)) return NextResponse.json({ error: 'Review and confirm the unsupported claims before approving this reply.' }, { status: 400 })
         updates.reply_sources = freshness.sources
       }

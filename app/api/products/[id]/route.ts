@@ -55,7 +55,8 @@ export async function PATCH(
   if (lookupError) return apiError(ApiErrorCode.GENERIC, 500)
   if (!existing) return apiError(ApiErrorCode.GENERIC, 404, undefined, 'Product not found.')
 
-  const update: Record<string, string | number | boolean | null> = { updated_at: new Date().toISOString() }
+  const updatedAt = new Date().toISOString()
+  const update: Record<string, string | number | boolean | null> = { updated_at: updatedAt }
   if ('name' in body) {
     if (typeof body.name !== 'string' || body.name.trim().length < 2 || body.name.trim().length > 120) {
       return apiError(ApiErrorCode.GENERIC, 400, undefined, 'Product name must be between 2 and 120 characters.')
@@ -92,6 +93,7 @@ export async function PATCH(
       return apiError(ApiErrorCode.GENERIC, 400, undefined, 'Stock quantity must be a whole number zero or greater.')
     }
     update.stock_count = stock
+    update.last_synced_at = updatedAt
   }
 
   for (const field of ['category', 'sku'] as const) {
