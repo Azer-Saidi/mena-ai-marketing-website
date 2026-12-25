@@ -26,7 +26,7 @@ These features are present, but their coverage and quality still need evaluation
 - [x] Fail closed when Post Generator cannot load the user's business profile.
 - [x] Save source table/record IDs, source revision or recorded timestamps, and capture time with Post drafts and Reply Bot records.
 - [x] Add owner-scoped source snapshots to saved Post drafts through `posts.source_snapshot`.
-- [x] Compare source revisions at Inbox approval and Calendar approval/handoff. Changed, deleted, unapproved, or expired sources stop approval.
+- [x] Compare source revisions at Inbox approval and Calendar approval/handoff. Changed, deleted, unapproved, or expired sources stop approval. CSV/XLSX product imports now update both `updated_at` and `last_synced_at`, so imported price and stock edits invalidate older source snapshots.
 - [x] Add `ai_runs` records for Post, Reply, and Image generation, linked to saved drafts and usage logs. Records contain model/prompt versions, latency, outcome, validation codes, and safe error codes; they do not store prompts or customer text.
 - [x] Start Build Plan Step 4: route Post and Reply through a shared server-only text-provider interface with a bounded timeout, transient retries, and internal error mapping. Provider selection and model defaults are unchanged.
 - [x] Add a server-only Cloudflare image-provider interface with a 90-second batch timeout, transient retries, partial-variation handling, and injected mock-fetch tests. The current FLUX.1 schnell model only supports automatic sizing, so ratio-specific dimensions are not claimed.

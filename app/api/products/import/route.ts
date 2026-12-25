@@ -55,6 +55,7 @@ export async function POST(request: Request) {
     const sku = typeof row.sku === 'string' ? row.sku.trim() || null : null
     const category = typeof row.category === 'string' ? row.category.trim() || null : null
     const match = (sku && bySku.get(sku.toLocaleLowerCase())) ?? byName.get(name.toLocaleLowerCase())
+    const importedAt = new Date().toISOString()
     const values = {
       name,
       ...(Object.hasOwn(row, 'price') ? { price } : {}),
@@ -63,7 +64,8 @@ export async function POST(request: Request) {
       ...(Object.hasOwn(row, 'category') ? { category } : {}),
       ...(Object.hasOwn(row, 'sku') ? { sku } : {}),
       ...(typeof row.is_active === 'boolean' ? { is_active: row.is_active } : {}),
-      last_synced_at: new Date().toISOString(),
+      last_synced_at: importedAt,
+      updated_at: importedAt,
     }
     const result = match
       ? await supabase.from('products').update(values).eq('id', match.id).eq('user_id', user.id).select('id').single()

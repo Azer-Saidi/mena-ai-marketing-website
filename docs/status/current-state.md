@@ -14,7 +14,7 @@ Several Phase 1 foundations are now present in code: structured business-context
 | Capability | Status | Evidence and boundary |
 |---|---|---|
 | Authentication and business profile | Existing | Supabase auth and owner-scoped `business_profiles`; profile wizard/actions in `app/dashboard/profile/` and `lib/business-profile/`. |
-| Product catalog | Existing | `products` table, owner RLS, manual CRUD, import, and sync routes under `app/api/products/`; `lib/products/`. |
+| Product catalog | Existing | `products` table, owner RLS, manual CRUD, import, and sync routes under `app/api/products/`; `lib/products/`. Manual edits, sync updates, and CSV/XLSX imports update `updated_at`, which the source revision checks use before approval. |
 | Approved offers | Existing | `approved_offers` table and owner-scoped API. Reply generation uses approved active offers. Offer revision tracking is in `supabase/migrations/20261124_add_offer_revision_tracking.sql`; whether it has been applied remotely is unknown. |
 | Campaign briefs | Existing | `campaigns` table and APIs/UI in `app/api/campaigns/` and `components/dashboard/campaign-briefs.tsx`. Campaign records do not have a test/live source flag. |
 | Post Generator | Existing, improve | Provider-specific generation lives in `app/api/generate-post/route.ts`; campaign context and `posts.source_snapshot` are recorded. No claim extraction/checking or claim-level source mapping is present. |
